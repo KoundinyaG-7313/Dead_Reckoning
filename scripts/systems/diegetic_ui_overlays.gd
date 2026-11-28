@@ -1607,3 +1607,99 @@ func _show_toast(msg: String) -> void:
 	_toast_lbl.text = msg
 	_toast_pill.visible = true
 	_toast_timer = 3.0
+
+
+# Phase 5 — Finale sequence: fade to black, typewriter HF message, roll credits, quit
+func play_finale_sequence() -> void:
+	# Lock all sheets
+	open_sheet(ActiveSheet.NONE)
+	if _overlay_backdrop != null:
+		_overlay_backdrop.visible = false
+
+	# Build fullscreen black fade panel on top of everything
+	var finale_layer := CanvasLayer.new()
+	finale_layer.layer = 128
+	add_child(finale_layer)
+
+	var fade_rect := ColorRect.new()
+	fade_rect.color = Color(0.0, 0.0, 0.0, 0.0)
+	fade_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	finale_layer.add_child(fade_rect)
+
+	# Typewriter label centred on screen
+	var msg_lbl := RichTextLabel.new()
+	msg_lbl.bbcode_enabled = true
+	msg_lbl.scroll_active = false
+	msg_lbl.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	msg_lbl.custom_minimum_size = Vector2(680, 320)
+	msg_lbl.offset_left = -340; msg_lbl.offset_top = -160
+	msg_lbl.offset_right = 340; msg_lbl.offset_bottom = 160
+	msg_lbl.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	msg_lbl.add_theme_font_override("normal_font", DetourUITheme.font(DetourUITheme.FONT_MONO))
+	msg_lbl.add_theme_font_size_override("normal_font_size", 15)
+	msg_lbl.add_theme_color_override("default_color", DetourUITheme.C_BONE)
+	finale_layer.add_child(msg_lbl)
+
+	var credits_lbl := RichTextLabel.new()
+	credits_lbl.bbcode_enabled = true
+	credits_lbl.scroll_active = false
+	credits_lbl.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	credits_lbl.custom_minimum_size = Vector2(560, 420)
+	credits_lbl.offset_left = -280; credits_lbl.offset_top = -210
+	credits_lbl.offset_right = 280; credits_lbl.offset_bottom = 210
+	credits_lbl.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	credits_lbl.add_theme_font_override("normal_font", DetourUITheme.font(DetourUITheme.FONT_STAMP))
+	credits_lbl.add_theme_font_size_override("normal_font_size", 17)
+	credits_lbl.add_theme_color_override("default_color", DetourUITheme.C_SILVER)
+	finale_layer.add_child(credits_lbl)
+
+	# Phase 1: Fade to black (1.8s)
+	var tw_fade := fade_rect.create_tween()
+	tw_fade.tween_property(fade_rect, "color:a", 1.0, 1.8)
+	await tw_fade.finished
+	await get_tree().create_timer(0.6).timeout
+
+	# Phase 2: HF message typewriter (hold 6s)
+	msg_lbl.text = ""
+	var msg_full: String = (
+		"[center][color=#a8d8a8]— DEAD RECKONING —[/color]\n\n" +
+		"[color=#c8c8b8]HF signal acquired on 156.80 MHz.[/color]\n\n" +
+		"[i]Forestry District Dispatch responding...[/i]\n\n" +
+		"[color=#e0e8e0]\"We have your coordinates. Hold position.[/color]\n" +
+		"[color=#e0e8e0]Extraction team ETA: 40 minutes.\"[/color][/center]"
+	)
+	var tw_msg_in := msg_lbl.create_tween()
+	tw_msg_in.tween_property(msg_lbl, "modulate:a", 1.0, 0.9)
+	await tw_msg_in.finished
+	msg_lbl.text = msg_full
+	await get_tree().create_timer(5.5).timeout
+
+	# Fade out HF message
+	var tw_msg_out := msg_lbl.create_tween()
+	tw_msg_out.tween_property(msg_lbl, "modulate:a", 0.0, 1.2)
+	await tw_msg_out.finished
+	await get_tree().create_timer(0.8).timeout
+
+	# Phase 3: Credits
+	credits_lbl.text = (
+		"[center][color=#8ab8a8]DEAD RECKONING[/color]\n\n" +
+		"[color=#787870]A wilderness survival experience\n" +
+		"built in Godot 4.7 · Forward+\n\n" +
+		"3D Assets: Poly Haven, Kenney.nl, ambientCG\n" +
+		"Fonts: Google Fonts (SpecialElite, ShareTechMono)\n" +
+		"Icons: Lucide (ISC)\n\n" +
+		"[i]No AI-generated assets were used[/i]\n\n" +
+		"[color=#505048]Thank you for playing.[/color][/color][/center]"
+	)
+	var tw_credits_in := credits_lbl.create_tween()
+	tw_credits_in.tween_property(credits_lbl, "modulate:a", 1.0, 1.4)
+	await tw_credits_in.finished
+	await get_tree().create_timer(7.0).timeout
+
+	var tw_credits_out := credits_lbl.create_tween()
+	tw_credits_out.tween_property(credits_lbl, "modulate:a", 0.0, 1.8)
+	await tw_credits_out.finished
+	await get_tree().create_timer(1.0).timeout
+
+	# Phase 4: Final full-black hold then quit
+	get_tree().quit()
