@@ -864,3 +864,10 @@ func _register_segment_in_buckets(buckets: Dictionary, seg: Dictionary) -> void:
 				buckets[k] = [seg]
 			else:
 				buckets[k].append(seg)
+
+
+
+
+
+
+xyzabc
