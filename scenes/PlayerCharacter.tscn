@@ -39,7 +39,7 @@ top_level = true
 [node name="ExplorerFlashlight" type="SpotLight3D" parent="FlashlightMount"]
 light_color = Color(0.95, 0.96, 1, 1)
 light_energy = 5.4
-light_volumetric_fog_energy = 2.2
+light_volumetric_fog_energy = 3.6
 shadow_enabled = true
 shadow_bias = 0.04
 spot_range = 38.0

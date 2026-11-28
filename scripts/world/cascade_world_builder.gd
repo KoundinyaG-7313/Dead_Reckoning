@@ -3,6 +3,7 @@ extends Node3D
 
 @export var world_seed: int = 4041994
 @export var spawn_player: bool = true
+@export var enable_cold_open: bool = true
 
 var blueprint: WorldBlueprint
 var sampler: TerrainSampler
@@ -10,6 +11,17 @@ var floating_origin: FloatingOrigin
 var chunk_streamer: ChunkStreamer
 var player: ThirdPersonPlayer
 var last_preload_stats: Dictionary = {}
+
+# Phase 4 Survival, Clock, Persistence & Diegetic Systems
+var delta_store: ChunkDeltaStore
+var inventory: SurvivalInventory
+var clock_weather: WorldClockWeather
+var diegetic_ui: DiegeticUIOverlays
+var cold_open: ColdOpenSequence
+var interaction: WorldInteractionController
+var rain_particles: GPUParticles3D
+var snow_particles: GPUParticles3D
+
 var _tracked_nodes: Array = []
 var _anim_elapsed: float = 0.0
 
@@ -34,11 +46,13 @@ func build_world() -> Dictionary:
 	chunk_streamer.name = "ChunkStreamer"
 	add_child(chunk_streamer)
 
-	# Spawn near the Cold Open Crash Site on its roadside clearing looking toward the wrecked van
+	# Spawn near the Cold Open Crash Site right beside the passenger door on the wet highway shoulder
+	var crash_yaw: float = float(blueprint.structures[0].get("yaw", 0.0)) if not blueprint.structures.is_empty() else 0.0
+	var crash_off: Vector3 = Basis(Vector3.UP, crash_yaw) * Vector3(3.98, 0.0, -3.02)
 	var spawn_world := Vector3(
-		blueprint.crash_site_pos.x + 5.8,
+		blueprint.crash_site_pos.x + crash_off.x,
 		0.0,
-		blueprint.crash_site_pos.z + 4.8
+		blueprint.crash_site_pos.z + crash_off.z
 	)
 	spawn_world.y = sampler.get_height(spawn_world.x, spawn_world.z) + 0.15
 
@@ -49,6 +63,7 @@ func build_world() -> Dictionary:
 
 	if spawn_player:
 		_spawn_player_at_world(spawn_world)
+		_setup_phase4_systems(spawn_world)
 
 	if not DisplayServer.get_name().contains("headless"):
 		print("[CascadeWorld] seed=%d blueprint=%dms preload_chunks=%d landmarks=%d foliage=%d wall=%dms world_spawn=%s" % [
@@ -119,6 +134,24 @@ func _physics_process(_delta: float) -> void:
 	floating_origin.check_and_shift(player.global_position, _tracked_nodes)
 	chunk_streamer.step_streaming(floating_origin.local_to_world(player.global_position))
 
+	if clock_weather != null and inventory != null:
+		var moon := get_node_or_null("MoonlightKey") as DirectionalLight3D
+		var rim := get_node_or_null("CanopySkyRim") as DirectionalLight3D
+		var env_n := get_node_or_null("CascadeAtmosphere") as WorldEnvironment
+		var sim_hrs: float = clock_weather.advance(_delta, moon, rim, env_n, rain_particles, snow_particles)
+		var near_stove: bool = inventory.warmth > 95.0
+		inventory.step_simulation(_delta, sim_hrs, player.is_moving_now, player.is_sprinting_now, player.flashlight_enabled, clock_weather.ambient_cold_rate, near_stove)
+		player.external_speed_mult = inventory.get_move_speed_multiplier()
+		var fl := inventory.get_flashlight_beam_params(_anim_elapsed)
+		player.set_flashlight_diegetic(bool(fl["on"]), float(fl["energy"]), fl["color"])
+		if player.rig != null:
+			player.rig.set_bag_visuals(inventory.has_rucksack, inventory.has_duffel)
+
+	if rain_particles != null and is_instance_valid(rain_particles):
+		rain_particles.global_position = player.global_position + Vector3(0.0, 7.5, 0.0)
+	if snow_particles != null and is_instance_valid(snow_particles):
+		snow_particles.global_position = player.global_position + Vector3(0.0, 6.5, 0.0)
+
 
 func _spawn_player_at_world(world_pos: Vector3) -> void:
 	var player_ps: PackedScene = load("res://scenes/PlayerCharacter.tscn")
@@ -135,6 +168,83 @@ func _spawn_player_at_world(world_pos: Vector3) -> void:
 	var yaw: float = atan2(-(look_target.x - world_pos.x), -(look_target.z - world_pos.z))
 	player.set_initial_heading(yaw)
 	_tracked_nodes = [player]
+
+
+func _setup_phase4_systems(spawn_world: Vector3) -> void:
+	delta_store = ChunkDeltaStore.new()
+	inventory = SurvivalInventory.new()
+	clock_weather = WorldClockWeather.new()
+	if chunk_streamer != null and chunk_streamer._terrain_material != null:
+		clock_weather.bind_terrain_material(chunk_streamer._terrain_material)
+
+	_build_weather_particles()
+
+	diegetic_ui = DiegeticUIOverlays.new()
+	diegetic_ui.name = "DiegeticUIOverlays"
+	add_child(diegetic_ui)
+	diegetic_ui.setup(player, inventory, clock_weather, delta_store, blueprint, sampler, floating_origin)
+
+	interaction = WorldInteractionController.new()
+	interaction.name = "WorldInteractionController"
+	add_child(interaction)
+	interaction.setup(self, player, inventory, delta_store, clock_weather, diegetic_ui, rain_particles, snow_particles)
+
+	player.landed_heavy.connect(func(spd: float): inventory.apply_fall_damage(spd))
+
+	var skip_co: bool = (not enable_cold_open) or OS.has_environment("SKIP_COLD_OPEN") or DisplayServer.get_name().contains("headless")
+	cold_open = ColdOpenSequence.new()
+	cold_open.name = "ColdOpenSequence"
+	add_child(cold_open)
+	var crash_local: Vector3 = floating_origin.world_to_local(blueprint.crash_site_pos)
+	var exit_local: Vector3 = floating_origin.world_to_local(spawn_world)
+	cold_open.setup(player, inventory, delta_store, crash_local, exit_local, skip_co)
+
+
+func _build_weather_particles() -> void:
+	rain_particles = GPUParticles3D.new()
+	rain_particles.name = "RainParticles"
+	rain_particles.amount = 750
+	rain_particles.lifetime = 0.85
+	var pmat_r := ParticleProcessMaterial.new()
+	pmat_r.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pmat_r.emission_box_extents = Vector3(13.0, 2.0, 13.0)
+	pmat_r.direction = Vector3(0.08, -1.0, 0.04)
+	pmat_r.initial_velocity_min = 13.0
+	pmat_r.initial_velocity_max = 17.0
+	pmat_r.gravity = Vector3(0.5, -11.0, 0.3)
+	rain_particles.process_material = pmat_r
+	var r_mesh := BoxMesh.new(); r_mesh.size = Vector3(0.004, 0.24, 0.004)
+	var r_mat := StandardMaterial3D.new()
+	r_mat.albedo_color = Color(0.58, 0.68, 0.80, 0.14)
+	r_mat.roughness = 0.22
+	r_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	r_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	r_mesh.material = r_mat
+	rain_particles.draw_pass_1 = r_mesh
+	rain_particles.emitting = true
+	add_child(rain_particles)
+
+	snow_particles = GPUParticles3D.new()
+	snow_particles.name = "SnowParticles"
+	snow_particles.amount = 640
+	snow_particles.lifetime = 3.2
+	var pmat_s := ParticleProcessMaterial.new()
+	pmat_s.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pmat_s.emission_box_extents = Vector3(15.0, 2.0, 15.0)
+	pmat_s.direction = Vector3(0.24, -1.0, 0.14)
+	pmat_s.initial_velocity_min = 1.6
+	pmat_s.initial_velocity_max = 2.9
+	pmat_s.gravity = Vector3(0.5, -1.3, 0.3)
+	snow_particles.process_material = pmat_s
+	var s_mesh := BoxMesh.new(); s_mesh.size = Vector3(0.025, 0.025, 0.025)
+	var s_mat := StandardMaterial3D.new()
+	s_mat.albedo_color = Color(0.84, 0.88, 0.94, 0.52)
+	s_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	s_mat.roughness = 0.75
+	s_mesh.material = s_mat
+	snow_particles.draw_pass_1 = s_mesh
+	snow_particles.emitting = false
+	add_child(snow_particles)
 
 
 func _clear_children() -> void:
@@ -166,53 +276,53 @@ func _build_atmosphere_and_lighting() -> void:
 	env.ambient_light_energy = 0.72
 
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.32
-	env.tonemap_white = 4.2
+	env.tonemap_exposure = 1.20
+	env.tonemap_white = 4.6
 
 	env.ssao_enabled = true
-	env.ssao_radius = 1.05
-	env.ssao_intensity = 1.48
-	env.ssao_power = 1.45
+	env.ssao_radius = 1.25
+	env.ssao_intensity = 1.65
+	env.ssao_power = 1.55
 
 	env.ssil_enabled = true
-	env.ssil_radius = 4.5
-	env.ssil_intensity = 1.12
-	env.ssil_sharpness = 0.90
+	env.ssil_radius = 5.0
+	env.ssil_intensity = 1.25
+	env.ssil_sharpness = 0.88
 
 	env.ssr_enabled = true
-	env.ssr_max_steps = 48
-	env.ssr_fade_in = 0.14
-	env.ssr_fade_out = 2.0
+	env.ssr_max_steps = 56
+	env.ssr_fade_in = 0.12
+	env.ssr_fade_out = 2.2
 	env.ssr_depth_tolerance = 0.25
 
 	env.sdfgi_enabled = true
 	env.sdfgi_use_occlusion = true
 	env.sdfgi_read_sky_light = true
-	env.sdfgi_bounce_feedback = 0.45
+	env.sdfgi_bounce_feedback = 0.52
 	env.sdfgi_cascades = 4
 	env.sdfgi_min_cell_size = 0.28
 	env.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_75_PERCENT
 
 	env.glow_enabled = true
-	env.glow_intensity = 0.70
-	env.glow_bloom = 0.22
-	env.glow_hdr_threshold = 1.0
+	env.glow_intensity = 0.62
+	env.glow_bloom = 0.14
+	env.glow_hdr_threshold = 1.05
 
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_density = 0.0042
-	env.fog_light_color = Color(0.115, 0.165, 0.235)
-	env.fog_light_energy = 0.88
-	env.fog_sky_affect = 0.65
-	env.fog_height = 6.0
-	env.fog_height_density = 0.024
+	env.fog_density = 0.0048
+	env.fog_light_color = Color(0.105, 0.160, 0.235)
+	env.fog_light_energy = 0.92
+	env.fog_sky_affect = 0.68
+	env.fog_height = 8.5
+	env.fog_height_density = 0.032
 
 	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.018
-	env.volumetric_fog_albedo = Color(0.24, 0.34, 0.46)
-	env.volumetric_fog_emission = Color(0.014, 0.024, 0.036)
-	env.volumetric_fog_anisotropy = 0.56
-	env.volumetric_fog_length = 110.0
+	env.volumetric_fog_density = 0.026
+	env.volumetric_fog_albedo = Color(0.26, 0.37, 0.50)
+	env.volumetric_fog_emission = Color(0.012, 0.022, 0.036)
+	env.volumetric_fog_anisotropy = 0.68
+	env.volumetric_fog_length = 125.0
 	env.volumetric_fog_detail_spread = 2.2
 
 	var we := WorldEnvironment.new()
@@ -228,7 +338,8 @@ func _build_atmosphere_and_lighting() -> void:
 	moon.shadow_enabled = true
 	moon.shadow_bias = 0.05
 	moon.shadow_normal_bias = 1.5
-	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	moon.directional_shadow_blend_splits = true
 	moon.directional_shadow_max_distance = 120.0
 	add_child(moon)
 

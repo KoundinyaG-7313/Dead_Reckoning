@@ -33,6 +33,7 @@ static func build_chunk_data(
 	var heights := PackedFloat32Array()
 	var biome_ids := PackedInt32Array()
 	var road_dists := PackedFloat32Array()
+	var road_signeds := PackedFloat32Array()
 	var road_kinds := PackedInt32Array()
 	var road_hws := PackedFloat32Array()
 	var power_dists := PackedFloat32Array()
@@ -44,6 +45,7 @@ static func build_chunk_data(
 	heights.resize(v_count)
 	biome_ids.resize(v_count)
 	road_dists.resize(v_count)
+	road_signeds.resize(v_count)
 	road_kinds.resize(v_count)
 	road_hws.resize(v_count)
 	power_dists.resize(v_count)
@@ -77,6 +79,7 @@ static func build_chunk_data(
 			heights[idx] = h
 			biome_ids[idx] = bid
 			road_dists[idx] = rd
+			road_signeds[idx] = float(sp.get("road_signed", 999.0))
 			road_kinds[idx] = rk
 			road_hws[idx] = rhw
 			power_dists[idx] = float(sp["power_dist"])
@@ -153,7 +156,8 @@ static func build_chunk_data(
 			var c_off: int = idx * 4
 			custom0[c_off] = ex.x
 			custom0[c_off + 1] = ex.y
-			custom0[c_off + 2] = 0.0
+			var is_hw: bool = road_kinds[idx] == WorldBlueprint.RouteKind.HIGHWAY_PAVED and road_dists[idx] <= road_hws[idx] + 3.0
+			custom0[c_off + 2] = road_signeds[idx] if is_hw else 999.0
 			custom0[c_off + 3] = 0.0
 
 	# Surface triangles + optional physics faces
@@ -420,11 +424,11 @@ static func _compute_surface_splat(
 	if road_kind >= 0 and road_dist < road_hw + 3.2:
 		var rw: float = 1.0 - smoothstep(road_hw * 0.72, road_hw + 2.8, road_dist)
 		if road_kind == WorldBlueprint.RouteKind.HIGHWAY_PAVED:
-			var deck_w: float = 1.0 - smoothstep(road_hw * 0.65, road_hw + 0.9, road_dist)
+			var deck_w: float = 1.0 - smoothstep(road_hw * 0.84, road_hw + 0.55, road_dist)
 			asphalt = maxf(asphalt, deck_w * 0.98)
-			gravel = maxf(gravel, rw * (1.0 - deck_w) * 0.90)
-			wet = maxf(wet, deck_w * 0.88)
-			mud *= (1.0 - rw * 0.65)
+			gravel = maxf(gravel, rw * (1.0 - deck_w) * 0.92)
+			wet = maxf(wet, deck_w * 0.90)
+			mud *= (1.0 - rw * 0.72)
 		elif road_kind == WorldBlueprint.RouteKind.RAIL_SPUR:
 			gravel = maxf(gravel, rw * 0.92)
 			rock = maxf(rock, rw * 0.86)

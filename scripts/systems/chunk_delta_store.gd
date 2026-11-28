@@ -1,0 +1,231 @@
+class_name ChunkDeltaStore
+extends RefCounted
+
+signal state_changed(kind: String, id: String)
+
+## Persistent delta state across all 32km x 32km chunks and landmarks
+var powered_sites: Dictionary = {}       # site_id(int) -> {"diesel": float, "spark_plug": bool, "active": bool}
+var activated_towers: Dictionary = {}    # site_id(int) -> {"pos": Vector3, "name": String, "freq_mhz": float}
+var collected_pickups: Dictionary = {}   # pickup_id(String) -> bool
+var carved_blazes: Array = []            # Array[{"chunk": Vector2i, "world_pos": Vector3, "normal": Vector3}]
+var dropped_bags: Dictionary = {}        # bag_kind("rucksack"|"duffel") -> {"world_pos": Vector3, "yaw": float, "placed": bool}
+var map_strokes: Array = []              # Array[{"color_idx": int, "points": Array[Vector2], "stamp": String}]
+var logbook_entries: Array = []          # Array[{"date": String, "time": String, "weather": String, "title": String, "body": String}]
+var cold_open_completed: bool = false
+var cold_open_escape_sec: float = 0.0
+var discovered_clues: Dictionary = {}    # clue_id(String) -> Dictionary
+
+
+func _init() -> void:
+	logbook_entries.append({
+		"date": "OCT 24, 1998",
+		"time": "17:42",
+		"weather": "HEAVY RAIN",
+		"title": "DETOUR SHORTCUT CRASH — KM 0",
+		"body": "Forestry shortcut barriers were smashed before the drop. Downed power line caught the hood. Storm coming in fast—need to recover bearings, get shelter power running, and find a clean HF relay out of this valley."
+	})
+
+
+func is_pickup_collected(pickup_id: String) -> bool:
+	return bool(collected_pickups.get(pickup_id, false))
+
+
+func mark_pickup_collected(pickup_id: String) -> void:
+	if pickup_id == "" or is_pickup_collected(pickup_id):
+		return
+	collected_pickups[pickup_id] = true
+	state_changed.emit("pickup", pickup_id)
+
+
+func get_site_power_state(site_id: int) -> Dictionary:
+	if not powered_sites.has(site_id):
+		powered_sites[site_id] = {"diesel": 0.0, "spark_plug": false, "active": false}
+	return powered_sites[site_id]
+
+
+func is_site_powered(site_id: int) -> bool:
+	return bool(get_site_power_state(site_id).get("active", false))
+
+
+func is_tower_activated(site_id: int) -> bool:
+	return activated_towers.has(site_id)
+
+
+func get_activated_tower_count() -> int:
+	return activated_towers.size()
+
+
+func service_site_generator(site_id: int, add_diesel: float, add_plug: bool) -> Dictionary:
+	var st: Dictionary = get_site_power_state(site_id)
+	st["diesel"] = clampf(float(st["diesel"]) + add_diesel, 0.0, 20.0)
+	if add_plug:
+		st["spark_plug"] = true
+	var became_active: bool = (not bool(st["active"])) and float(st["diesel"]) >= 1.0 and bool(st["spark_plug"])
+	if became_active:
+		st["active"] = true
+		state_changed.emit("generator_active", str(site_id))
+	return st
+
+
+func activate_relay_tower(site_id: int, world_pos: Vector3, tower_name: String) -> bool:
+	if is_tower_activated(site_id):
+		return false
+	var freq: float = 148.20 + float(site_id % 19) * 0.15
+	activated_towers[site_id] = {
+		"pos": world_pos,
+		"name": tower_name,
+		"freq_mhz": freq,
+	}
+	state_changed.emit("tower_activated", str(site_id))
+	return true
+
+
+func add_carved_blaze(world_pos: Vector3, surface_normal: Vector3) -> Dictionary:
+	var chunk_coord := Vector2i(floori(world_pos.x / WorldBlueprint.CHUNK_SIZE), floori(world_pos.z / WorldBlueprint.CHUNK_SIZE))
+	var entry := {
+		"chunk": chunk_coord,
+		"world_pos": world_pos,
+		"normal": surface_normal.normalized(),
+	}
+	carved_blazes.append(entry)
+	state_changed.emit("blaze", "%d_%d" % [chunk_coord.x, chunk_coord.y])
+	return entry
+
+
+func get_blazes_in_chunk(chunk_coord: Vector2i) -> Array:
+	var out: Array = []
+	for b in carved_blazes:
+		if b["chunk"] == chunk_coord:
+			out.append(b)
+	return out
+
+
+func set_dropped_bag(kind: String, world_pos: Vector3, yaw: float) -> void:
+	dropped_bags[kind] = {
+		"placed": true,
+		"world_pos": world_pos,
+		"yaw": yaw,
+	}
+	state_changed.emit("bag_dropped", kind)
+
+
+func clear_dropped_bag(kind: String) -> void:
+	if dropped_bags.has(kind):
+		dropped_bags.erase(kind)
+		state_changed.emit("bag_picked", kind)
+
+
+func get_dropped_bag(kind: String) -> Dictionary:
+	return dropped_bags.get(kind, {})
+
+
+func add_log_entry(date_str: String, time_str: String, weather_str: String, title: String, body: String) -> void:
+	logbook_entries.append({
+		"date": date_str,
+		"time": time_str,
+		"weather": weather_str,
+		"title": title,
+		"body": body,
+	})
+	state_changed.emit("logbook", title)
+
+
+func save_to_disk(path: String = "user://detour_world_delta.json") -> Error:
+	var ser_towers: Dictionary = {}
+	for k in activated_towers.keys():
+		var t: Dictionary = activated_towers[k]
+		var vp: Vector3 = t["pos"]
+		ser_towers[str(k)] = {"pos": [vp.x, vp.y, vp.z], "name": t["name"], "freq_mhz": t["freq_mhz"]}
+
+	var ser_blazes: Array = []
+	for b in carved_blazes:
+		var wp: Vector3 = b["world_pos"]
+		var nrm: Vector3 = b["normal"]
+		ser_blazes.append({"chunk": [b["chunk"].x, b["chunk"].y], "world_pos": [wp.x, wp.y, wp.z], "normal": [nrm.x, nrm.y, nrm.z]})
+
+	var ser_bags: Dictionary = {}
+	for bk in dropped_bags.keys():
+		var bg: Dictionary = dropped_bags[bk]
+		var wp: Vector3 = bg["world_pos"]
+		ser_bags[bk] = {"placed": true, "world_pos": [wp.x, wp.y, wp.z], "yaw": float(bg["yaw"])}
+
+	var ser_strokes: Array = []
+	for st in map_strokes:
+		var pts_ser: Array = []
+		for p in st.get("points", []):
+			if p is Vector2i:
+				pts_ser.append([(p as Vector2i).x, (p as Vector2i).y])
+			elif p is Vector2:
+				pts_ser.append([int((p as Vector2).x), int((p as Vector2).y)])
+		ser_strokes.append({
+			"color_idx": int(st.get("color_idx", 0)),
+			"points": pts_ser,
+			"stamp": String(st.get("stamp", "")),
+		})
+
+	var payload := {
+		"powered_sites": powered_sites,
+		"activated_towers": ser_towers,
+		"collected_pickups": collected_pickups,
+		"carved_blazes": ser_blazes,
+		"dropped_bags": ser_bags,
+		"map_strokes": ser_strokes,
+		"logbook_entries": logbook_entries,
+		"cold_open_completed": cold_open_completed,
+		"cold_open_escape_sec": cold_open_escape_sec,
+		"discovered_clues": discovered_clues,
+	}
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return FileAccess.get_open_error()
+	f.store_string(JSON.stringify(payload, "\t"))
+	return OK
+
+
+func load_from_disk(path: String = "user://detour_world_delta.json") -> bool:
+	if not FileAccess.file_exists(path):
+		return false
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return false
+	var parsed = JSON.parse_string(f.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var d: Dictionary = parsed
+	powered_sites.clear()
+	for k in d.get("powered_sites", {}).keys():
+		powered_sites[int(k)] = d["powered_sites"][k]
+	activated_towers.clear()
+	for k in d.get("activated_towers", {}).keys():
+		var tw: Dictionary = d["activated_towers"][k]
+		var pa: Array = tw["pos"]
+		activated_towers[int(k)] = {"pos": Vector3(pa[0], pa[1], pa[2]), "name": String(tw["name"]), "freq_mhz": float(tw["freq_mhz"])}
+	collected_pickups = d.get("collected_pickups", {})
+	carved_blazes.clear()
+	for b in d.get("carved_blazes", []):
+		var ca: Array = b["chunk"]
+		var wp: Array = b["world_pos"]
+		var nr: Array = b["normal"]
+		carved_blazes.append({"chunk": Vector2i(int(ca[0]), int(ca[1])), "world_pos": Vector3(wp[0], wp[1], wp[2]), "normal": Vector3(nr[0], nr[1], nr[2])})
+	dropped_bags.clear()
+	for bk in d.get("dropped_bags", {}).keys():
+		var bg: Dictionary = d["dropped_bags"][bk]
+		var wp: Array = bg["world_pos"]
+		dropped_bags[String(bk)] = {"placed": true, "world_pos": Vector3(wp[0], wp[1], wp[2]), "yaw": float(bg["yaw"])}
+	map_strokes.clear()
+	for st in d.get("map_strokes", []):
+		var pts_out: Array = []
+		for p in st.get("points", []):
+			if p is Array and (p as Array).size() >= 2:
+				pts_out.append(Vector2i(int(p[0]), int(p[1])))
+		var entry := {"color_idx": int(st.get("color_idx", 0)), "points": pts_out}
+		var stamp_str := String(st.get("stamp", ""))
+		if stamp_str != "":
+			entry["stamp"] = stamp_str
+		map_strokes.append(entry)
+	if d.has("logbook_entries") and not d["logbook_entries"].is_empty():
+		logbook_entries = d["logbook_entries"]
+	cold_open_completed = bool(d.get("cold_open_completed", false))
+	cold_open_escape_sec = float(d.get("cold_open_escape_sec", 0.0))
+	discovered_clues = d.get("discovered_clues", {})
+	return true

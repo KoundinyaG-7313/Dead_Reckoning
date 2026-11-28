@@ -26,10 +26,10 @@ static func build_landmark(site: Dictionary, sampler: TerrainSampler, assets: Ca
 		WorldBlueprint.StructureKind.BRIDGE:
 			anchor_world = _build_river_bridge(root, site, sampler, assets, swaying, flickers)
 		WorldBlueprint.StructureKind.RELAY_TOWER:
-			_build_relay_tower_site(root, assets, beacons, swaying, flickers)
+			_build_relay_tower_site(root, int(site["id"]), String(site["name"]), assets, beacons, swaying, flickers)
 		WorldBlueprint.StructureKind.SAFE_HOUSE:
 			var elev_norm: float = clampf(base_y / 260.0, 0.0, 1.0)
-			_build_safehouse_cabin(root, assets, elev_norm > 0.56, swaying, flickers)
+			_build_safehouse_cabin(root, int(site["id"]), assets, elev_norm > 0.56, swaying, flickers)
 		WorldBlueprint.StructureKind.INDUSTRIAL_HUB:
 			_build_industrial_hub(root, site, assets, flickers)
 		WorldBlueprint.StructureKind.QUARANTINE_GATE:
@@ -52,112 +52,220 @@ static func build_landmark(site: Dictionary, sampler: TerrainSampler, assets: Ca
 
 
 static func _build_crash_site(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> void:
-	# 1991 Boxy Volvo Cargo Van crashed into ditch beside fallen pine & snapped high-voltage line
-	var mat_van := ForestMaterials.build_dark_metal_material(Color(0.32, 0.44, 0.56), 0.36, 0.52)
-	var mat_trim := ForestMaterials.build_dark_metal_material(Color(0.06, 0.07, 0.08), 0.84, 0.15)
-	var mat_glass := ForestMaterials.build_dark_metal_material(Color(0.04, 0.08, 0.10), 0.08, 0.18)
-	var mat_chrome := ForestMaterials.build_dark_metal_material(Color(0.42, 0.44, 0.46), 0.28, 0.88)
-	var mat_hazard := ForestMaterials.build_emissive_material(Color(1.0, 0.42, 0.08), 5.0)
-	var mat_headlight := ForestMaterials.build_emissive_material(Color(1.0, 0.90, 0.68), 3.6)
+	# Kilometer 0 Highway Crash Site: real 246-node CC0 cargo_van.glb (CargoVan, forward = -X)
+	# skidded across continuous 2-lane HIGHWAY_PAVED corridor (+Z = highway direction, +-5.2m asphalt).
 	var mat_cable := ForestMaterials.build_dark_metal_material(Color(0.04, 0.04, 0.05), 0.85, 0.4)
+	var mat_hazard := ForestMaterials.build_emissive_material(Color(1.0, 0.42, 0.08), 5.5)
 
+	# 1. Steel Highway W-Beam Guardrails lining shoulders (+-5.4m), smashed open on right ditch
+	for i in range(-5, 6):
+		var gz: float = float(i) * 2.45
+		_place_kenney(KENNEY_BASE + "barrier-strong.glb", root, "Guardrail_L_%d" % i, Vector3(-5.35, 0.0, gz), Vector3(0.0, PI * 0.5, 0.0), Vector3(3.6, 2.8, 2.8), assets.mat_rusted_iron)
+		if i < -2 or i > 1:
+			_place_kenney(KENNEY_BASE + "barrier-strong.glb", root, "Guardrail_R_%d" % i, Vector3(5.35, 0.0, gz), Vector3(0.0, PI * 0.5, 0.0), Vector3(3.6, 2.8, 2.8), assets.mat_rusted_iron)
+		else:
+			_place_kenney(KENNEY_BASE + "barrier-strong-damaged.glb", root, "Guardrail_Dmg_%d" % i, Vector3(5.65, -0.04, gz), Vector3(0.12, PI * 0.5 + 0.35, -0.18), Vector3(3.6, 2.8, 2.8), assets.mat_rusted_iron)
+
+	# 2. Real InnerScene CC0 Cargo Van resting flush on asphalt/shoulder ditch (tires min_y = 0.0)
 	var van := Node3D.new()
-	van.name = "Wrecked1991Van"
-	van.rotation = Vector3(-0.10, 0.24, -0.18) # Slid sideways/nose-down into ditch
-	van.position = Vector3(-0.6, 0.58, 0.0)
+	van.name = "WreckedCargoVan"
+	van.position = Vector3(2.35, 0.0, -0.8)
+	van.rotation = Vector3(-0.03, -PI * 0.5 + 0.34, -0.05) # Nose (-X) skewed toward right guardrail
 	root.add_child(van)
 
-	_add_box_col(van, Vector3(0.0, 0.62, 0.35), Vector3(1.98, 1.35, 3.35), mat_van) # Cargo box
-	_add_box_col(van, Vector3(0.0, 0.44, -1.78), Vector3(1.90, 0.92, 1.15), mat_van) # Nose / engine bay
-	_add_box_col(van, Vector3(0.0, 1.05, -1.35), Vector3(1.86, 0.58, 0.82), mat_glass) # Cab windshield frame
-	_add_box_col(van, Vector3(0.0, 1.34, -0.45), Vector3(1.94, 0.12, 4.10), mat_van) # Roof rack/cap
+	var van_ps: PackedScene = load("res://assets/models/vehicles/cargo_van.glb") as PackedScene
+	if van_ps != null:
+		var van_inst := van_ps.instantiate() as Node3D
+		van_inst.name = "CargoVanModel"
+		van.add_child(van_inst)
+		_weather_vehicle(van_inst, Color(0.50, 0.54, 0.50), 0.52)
+		_setup_hinged_passenger_door(van, van_inst)
+		_attach_box_col(van, Vector3(0.0, 1.35, 0.0), Vector3(5.6, 2.4, 2.1), Vector3.ZERO)
+	else:
+		_add_box_col(van, Vector3(0.0, 1.1, 0.0), Vector3(5.6, 2.2, 2.1), assets.mat_rusted_iron)
 
-	# Heavy bumpers, grille trim, side mirrors, roof rack bars & kicked open passenger door
-	_add_box_col(van, Vector3(0.0, 0.14, -2.38), Vector3(1.98, 0.22, 0.20), mat_trim)
-	_add_box_col(van, Vector3(0.0, 0.12, 2.08), Vector3(2.02, 0.20, 0.22), mat_trim)
-	var grille := _make_box(Vector3(1.18, 0.34, 0.08), mat_chrome)
-	grille.position = Vector3(0.0, 0.52, -2.36)
-	van.add_child(grille)
-	for side_m in [-1.02, 1.02]:
-		var mirror := _make_box(Vector3(0.14, 0.24, 0.12), mat_trim)
-		mirror.position = Vector3(side_m, 1.04, -1.62)
-		van.add_child(mirror)
-	for rb_z in [-1.4, -0.2, 1.1]:
-		var rbar := _make_box(Vector3(1.76, 0.05, 0.08), mat_chrome)
-		rbar.position = Vector3(0.0, 1.44, rb_z)
-		van.add_child(rbar)
-	var open_door := _make_box(Vector3(0.09, 0.92, 0.96), mat_van)
-	open_door.position = Vector3(1.36, 0.54, -1.32)
-	open_door.rotation.y = -0.78
-	van.add_child(open_door)
+	# Interior cabin markers (van local: forward=-X, driver=+Z, passenger=-Z) for real cab escape sequence
+	var mk_eye := Marker3D.new(); mk_eye.name = "DriverEyeMarker"
+	mk_eye.transform = Transform3D(Basis.looking_at(Vector3(-4.2, 1.24, 0.12) - Vector3(-1.20, 1.47, 0.47), Vector3.UP), Vector3(-1.20, 1.47, 0.47))
+	van.add_child(mk_eye)
 
-	for wx in [-0.94, 0.94]:
-		for wz in [-1.72, 1.32]:
-			var tire := _make_cyl(0.37, 0.24, mat_trim)
-			tire.rotation.z = PI * 0.5
-			tire.position = Vector3(wx, -0.22, wz)
-			van.add_child(tire)
-			var rim_dir: float = -PI * 0.5 if wx < 0.0 else PI * 0.5
-			_place_gltf(PROPS_HD_BASE + "rusted_wheel_rim_01/rusted_wheel_rim_01.gltf", van, "WheelRim", Vector3(wx + signf(wx) * 0.06, -0.22, wz), Vector3(0.0, rim_dir, 0.0), Vector3.ONE * 1.12)
+	var mk_bag := Marker3D.new(); mk_bag.name = "GrabBagMarker"
+	mk_bag.transform = Transform3D(Basis.looking_at(Vector3(-1.32, 1.08, -0.55) - Vector3(-1.28, 1.44, 0.24), Vector3.UP), Vector3(-1.28, 1.44, 0.24))
+	van.add_child(mk_bag)
 
-	# Faint hazard warning lights on wreck rear & left headlight
-	for hx in [-0.74, 0.74]:
-		var tail := _make_box(Vector3(0.18, 0.16, 0.06), mat_hazard)
-		tail.position = Vector3(hx, 0.36, 2.04)
-		van.add_child(tail)
-	var l_head := _make_box(Vector3(0.24, 0.16, 0.06), mat_headlight)
-	l_head.position = Vector3(-0.72, 0.54, -2.36)
-	van.add_child(l_head)
+	var mk_crouch := Marker3D.new(); mk_crouch.name = "CrouchDoorMarker"
+	mk_crouch.transform = Transform3D(Basis.looking_at(Vector3(-1.60, 1.18, -1.55) - Vector3(-1.42, 1.12, -0.35), Vector3.UP), Vector3(-1.42, 1.12, -0.35))
+	van.add_child(mk_crouch)
+
+	var mk_kick := Marker3D.new(); mk_kick.name = "DoorKickMarker"
+	mk_kick.transform = Transform3D(Basis.looking_at(Vector3(-1.55, 1.16, -2.10) - Vector3(-1.46, 1.14, -0.55), Vector3.UP), Vector3(-1.46, 1.14, -0.55))
+	van.add_child(mk_kick)
+
+	var mk_exit := Marker3D.new(); mk_exit.name = "ExitShoulderMarker"
+	mk_exit.position = Vector3(-1.55, 0.0, -2.28)
+	van.add_child(mk_exit)
+
+	# Physical Rucksack & Duffel props on Two-person passenger bench seat cushion inside cab!
+	var pack_mesh := _make_box(Vector3(0.36, 0.44, 0.28), ForestMaterials.build_canvas_material(Color(0.20, 0.26, 0.16)))
+	pack_mesh.name = "CabSeatRucksack"
+	pack_mesh.position = Vector3(-1.30, 1.22, -0.34)
+	pack_mesh.rotation = Vector3(0.08, 0.3, -0.12)
+	van.add_child(pack_mesh)
+	var duff_mesh := _make_cyl(0.16, 0.56, ForestMaterials.build_canvas_material(Color(0.28, 0.22, 0.16)))
+	duff_mesh.name = "CabSeatDuffel"
+	duff_mesh.position = Vector3(-1.32, 1.14, -0.68)
+	duff_mesh.rotation = Vector3(0.0, 0.15, PI * 0.5)
+	van.add_child(duff_mesh)
+
+	# Moody cool-storm interior dome + crisp green-amber instrument backlight (no neon orange washout)
+	var cab_dome := OmniLight3D.new()
+	cab_dome.position = Vector3(-1.35, 1.98, 0.0)
+	cab_dome.light_color = Color(0.56, 0.68, 0.84)
+	cab_dome.light_energy = 0.24
+	cab_dome.omni_range = 2.1
+	cab_dome.shadow_enabled = false
+	van.add_child(cab_dome)
+
+	var dash_strip := _make_box(Vector3(0.025, 0.040, 0.34), ForestMaterials.build_emissive_material(Color(0.28, 0.80, 0.54), 0.65))
+	dash_strip.position = Vector3(-1.82, 1.21, 0.46)
+	van.add_child(dash_strip)
+	var hazard_led := _make_box(Vector3(0.022, 0.020, 0.045), ForestMaterials.build_emissive_material(Color(1.0, 0.22, 0.12), 0.95))
+	hazard_led.position = Vector3(-1.82, 1.25, 0.18)
+	van.add_child(hazard_led)
+	var dash_lt := OmniLight3D.new()
+	dash_lt.position = Vector3(-1.75, 1.22, 0.46)
+	dash_lt.light_color = Color(0.42, 0.78, 0.62)
+	dash_lt.light_energy = 0.14
+	dash_lt.omni_range = 0.60
+	van.add_child(dash_lt)
+
+	for hz in [-0.72, 0.72]:
+		var head_spot := SpotLight3D.new()
+		head_spot.position = Vector3(-2.98, 0.72, hz)
+		head_spot.rotation_degrees = Vector3(-5.0, 90.0, 0.0) # -X forward!
+		head_spot.light_color = Color(1.0, 0.92, 0.76)
+		head_spot.light_energy = 7.2
+		head_spot.light_volumetric_fog_energy = 4.6
+		head_spot.spot_range = 32.0
+		head_spot.spot_angle = 34.0
+		head_spot.shadow_enabled = false
+		van.add_child(head_spot)
+
 	var haz_lt := OmniLight3D.new()
-	haz_lt.position = Vector3(0.0, 0.5, 2.3)
-	haz_lt.light_color = Color(1.0, 0.45, 0.10)
-	haz_lt.light_energy = 1.6
-	haz_lt.omni_range = 8.5
+	haz_lt.position = Vector3(3.15, 0.85, 0.0)
+	haz_lt.light_color = Color(1.0, 0.40, 0.08)
+	haz_lt.light_energy = 1.8
+	haz_lt.light_volumetric_fog_energy = 1.6
+	haz_lt.omni_range = 3.2
 	haz_lt.shadow_enabled = false
 	van.add_child(haz_lt)
-	flickers.append({"light": haz_lt, "base": 1.6, "speed": 4.2, "phase": 0.4})
+	flickers.append({"light": haz_lt, "base": 1.8, "speed": 4.2, "phase": 0.4})
 
-	# Fallen pine trunk right in front of crushed hood
-	_place_gltf(FOREST_BASE + "dead_tree_trunk/dead_tree_trunk.gltf", root, "CrashedFallenPine", Vector3(-1.4, 0.08, -3.2), Vector3(0.08, 0.95, 0.12), Vector3.ONE * 1.45)
+	# 3. Fallen pine, solid 360-deg highway shoulder boulders, magnesium road flare & utility line across hood
+	_place_gltf(FOREST_BASE + "dead_tree_trunk/dead_tree_trunk.gltf", root, "CrashedFallenPine", Vector3(3.4, 0.08, -4.6), Vector3(0.04, 1.15, 0.08), Vector3.ONE * 1.42)
+	_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "HighwayCutRock_L1", Vector3(-6.8, -0.30, -4.2), Vector3(0.08, 0.85, -0.05), Vector3.ONE * 2.4)
+	_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "HighwayCutRock_L2", Vector3(-7.4, -0.38, -2.5), Vector3(-0.05, 2.3, 0.10), Vector3.ONE * 1.85)
+	_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "HighwayCutRock_R1", Vector3(7.1, -0.32, 3.8), Vector3(0.06, -2.15, 0.04), Vector3.ONE * 2.3)
+	_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "HighwayCutRock_R2", Vector3(7.6, -0.40, 1.9), Vector3(-0.08, 1.4, -0.06), Vector3.ONE * 1.75)
 
-	# High-poly 2K snapped utility pole (preset_03) & sparking downed wire draped across van hood
+	# Active burning magnesium crash flare casting fiery crimson reflections behind van shoulder
+	var flare_mesh := _make_cyl(0.025, 0.30, ForestMaterials.build_emissive_material(Color(1.0, 0.14, 0.08), 8.5))
+	flare_mesh.position = Vector3(4.85, 0.04, 2.75)
+	flare_mesh.rotation = Vector3(PI * 0.5, 0.48, 0.0)
+	root.add_child(flare_mesh)
+	var flare_lt := OmniLight3D.new()
+	flare_lt.position = Vector3(4.85, 0.25, 2.75)
+	flare_lt.light_color = Color(1.0, 0.16, 0.08)
+	flare_lt.light_energy = 4.2
+	flare_lt.light_volumetric_fog_energy = 2.6
+	flare_lt.omni_range = 14.0
+	flare_lt.shadow_enabled = true
+	root.add_child(flare_lt)
+	flickers.append({"light": flare_lt, "base": 4.2, "speed": 11.5, "phase": 0.7})
+
 	var pole := Node3D.new()
 	pole.name = "SnappedCrashPole"
-	pole.position = Vector3(3.1, -0.2, -1.8)
-	pole.rotation = Vector3(0.10, -0.3, 0.42)
+	pole.position = Vector3(6.3, -0.15, -5.8)
+	pole.rotation = Vector3(0.10, -0.3, 0.38)
 	root.add_child(pole)
 	var hd_pole: ArrayMesh = ForestMaterials.extract_gltf_kit_mesh(PROPS_HD_BASE + "modular_electricity_poles/modular_electricity_poles.gltf", ["preset_03_*"], Vector3(-6.5, 0.0, 0.0), false, true, 0.25)
 	if hd_pole != null:
-		var p_mi := MeshInstance3D.new()
-		p_mi.mesh = hd_pole
-		p_mi.scale = Vector3.ONE * 1.26
+		var p_mi := MeshInstance3D.new(); p_mi.mesh = hd_pole; p_mi.scale = Vector3.ONE * 1.26
 		pole.add_child(p_mi)
 	else:
-		var shaft := _make_cyl(0.15, 7.6, assets.mat_creosote)
-		shaft.position = Vector3(0.0, 3.8, 0.0)
-		pole.add_child(shaft)
+		var shaft := _make_cyl(0.15, 7.6, assets.mat_creosote); shaft.position = Vector3(0.0, 3.8, 0.0); pole.add_child(shaft)
 
 	var wire_top: Vector3 = pole.position + (Basis.from_euler(pole.rotation) * Vector3(-0.6, 7.1, 0.0))
-	var wire_hood := Vector3(-0.4, 1.05, -2.0)
-	_add_catenary(root, wire_top, wire_hood, 0.9, 10, mat_cable)
-
+	var wire_road: Vector3 = van.position + (Basis.from_euler(van.rotation) * Vector3(-2.35, 1.32, 0.12))
+	_add_catenary(root, wire_top, wire_road, 0.85, 12, mat_cable)
 	var spark_lt := OmniLight3D.new()
-	spark_lt.position = wire_hood + Vector3(0.0, 0.18, 0.0)
+	spark_lt.position = wire_road + Vector3(0.0, 0.20, 0.0)
 	spark_lt.light_color = Color(0.58, 0.84, 1.0)
-	spark_lt.light_energy = 1.85
-	spark_lt.omni_range = 8.0
+	spark_lt.light_energy = 2.8
+	spark_lt.light_volumetric_fog_energy = 3.0
+	spark_lt.omni_range = 10.5
 	spark_lt.shadow_enabled = false
 	root.add_child(spark_lt)
-	flickers.append({"light": spark_lt, "base": 1.85, "speed": 14.5, "phase": 1.1})
+	flickers.append({"light": spark_lt, "base": 2.8, "speed": 14.5, "phase": 1.1})
 
-	# Concrete quarantine barriers, smashed warning barricade, spilled cargo & trauma kit
-	_place_gltf(PROPS_HD_BASE + "concrete_road_barrier_02/concrete_road_barrier_02.gltf", root, "CrashBarrier_A", Vector3(-3.3, 0.0, 2.0), Vector3(0.06, -0.45, -0.10), Vector3.ONE)
-	_place_gltf(PROPS_HD_BASE + "concrete_road_barrier_02/concrete_road_barrier_02.gltf", root, "CrashBarrier_B", Vector3(3.1, 0.0, 2.1), Vector3(-0.04, 0.65, 0.08), Vector3.ONE)
-	_place_gltf(PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "SpilledCargoCrate", Vector3(1.1, 0.05, 3.2), Vector3(0.04, 0.42, -0.06), Vector3.ONE * 0.92)
-	_place_gltf(PROPS_HD_BASE + "medical_box/medical_box.gltf", root, "CrashTraumaKit", Vector3(1.8, 0.04, -0.6), Vector3(0.0, -0.55, 0.0), Vector3.ONE * 1.1)
-	_place_gltf(PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf", root, "CrashToolbox", Vector3(-2.5, 0.02, 1.6), Vector3(0.0, 0.85, 0.0), Vector3.ONE * 1.1)
-	_place_gltf(PROPS_BASE + "Barrel_01/Barrel_01.gltf", root, "HazardDrum_Tipped", Vector3(2.1, 0.28, 1.6), Vector3(1.52, 0.8, 0.2), Vector3.ONE * 1.12)
-	_place_gltf(PROPS_BASE + "Barrel_01/Barrel_01.gltf", root, "HazardDrum_Upright", Vector3(2.6, 0.0, 0.4), Vector3(0.0, 0.2, 0.0), Vector3.ONE * 1.12)
+	# 4. Highway lane cones/barriers & salvageable emergency gear on wet tarmac shoulder
+	_place_gltf(PROPS_HD_BASE + "concrete_road_barrier_02/concrete_road_barrier_02.gltf", root, "CrashBarrier_A", Vector3(-3.8, 0.0, 4.2), Vector3(0.0, -0.35, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "concrete_road_barrier_02/concrete_road_barrier_02.gltf", root, "CrashBarrier_B", Vector3(-2.4, 0.0, -6.2), Vector3(0.0, 0.42, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "street_lamp_02/street_lamp_02.gltf", root, "HighwayShoulderLamp", Vector3(-6.1, -0.1, -7.5), Vector3(0.0, PI * 0.5, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "wooden_crate_01/wooden_crate_01.gltf", root, "CrashSpillCrateA", Vector3(2.8, 0.02, 5.2), Vector3(0.0, 0.62, 0.0), Vector3.ONE * 1.1)
+	_place_gltf(PROPS_HD_BASE + "plastic_crate_02/plastic_crate_02.gltf", root, "CrashSpillCrateB", Vector3(3.4, 0.02, 4.4), Vector3(0.0, -0.45, 0.0), Vector3.ONE * 1.15)
+	_place_gltf(PROPS_HD_BASE + "clipboard/clipboard.gltf", root, "CrashRouteLog", Vector3(4.0, 0.04, -2.5), Vector3(0.0, 0.85, 0.0), Vector3.ONE * 1.35)
+	_place_gltf(PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "SpilledCargoCrate", Vector3(0.2, 0.06, 4.4), Vector3(0.0, 0.42, 0.0), Vector3.ONE * 0.92)
+	_tag_interactable(root, Vector3(0.2, 0.25, 4.4), Vector3(1.1, 0.55, 0.6), "pickup", "Salvage Spare Batteries & Flares", {"pickup_id": "crash_crate", "loot_kind": "battery"})
+	_place_gltf(PROPS_HD_BASE + "medical_box/medical_box.gltf", root, "CrashTraumaKit", Vector3(-0.8, 0.06, 2.2), Vector3(0.0, -0.55, 0.0), Vector3.ONE * 1.1)
+	_tag_interactable(root, Vector3(-0.8, 0.14, 2.2), Vector3(0.55, 0.35, 0.45), "pickup", "Take Emergency Medkit", {"pickup_id": "crash_medkit", "loot_kind": "medkit"})
+	_place_gltf(PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf", root, "CrashToolbox", Vector3(-1.8, 0.06, 3.1), Vector3(0.0, 0.85, 0.0), Vector3.ONE * 1.1)
+	_tag_interactable(root, Vector3(-1.8, 0.15, 3.1), Vector3(0.55, 0.35, 0.45), "pickup", "Search Mechanic Case (Spark Plug)", {"pickup_id": "crash_plug", "loot_kind": "spark_plug"})
+	_place_gltf(PROPS_HD_BASE + "metal_jerrycan_green/metal_jerrycan_green.gltf", root, "CrashDieselCan", Vector3(1.2, 0.06, 3.3), Vector3(0.0, -0.25, 0.0), Vector3.ONE)
+	_tag_interactable(root, Vector3(1.2, 0.25, 3.3), Vector3(0.5, 0.5, 0.5), "pickup", "Take 5L Diesel Jerrycan", {"pickup_id": "crash_diesel", "loot_kind": "diesel"})
+	_place_gltf(PROPS_HD_BASE + "seadogs_compass/seadogs_compass.gltf", root, "CrashCompassPickup", Vector3(-3.2, 0.08, 1.4), Vector3(0.0, 0.7, 0.0), Vector3.ONE * 1.3)
+	_tag_interactable(root, Vector3(-3.2, 0.18, 1.4), Vector3(0.55, 0.4, 0.55), "pickup", "Pick Up Dropped Lensatic Compass", {"pickup_id": "crash_compass", "loot_kind": "compass"})
+
+
+static func _setup_hinged_passenger_door(van_root: Node3D, van_inst: Node3D) -> void:
+	var hinge := Node3D.new()
+	hinge.name = "PassengerDoorHinge"
+	hinge.position = Vector3(-2.09, 0.50, -1.00) # Exact front hinge seam of CargoVan passenger door
+	van_root.add_child(hinge)
+
+	var door_parts: Array[String] = [
+		"Passenger cab door",
+		"Cab door window glazing_001",
+		"Cab door window rubber seal_001",
+		"Cab door pull handle_001",
+		"Commercial door mirror arm_001",
+		"Commercial door mirror glass_001",
+		"Commercial door mirror housing_001",
+		"Commercial door mirror lower convex divider_001",
+	]
+	var stack: Array[Node] = [van_inst]
+	var found: Array[Node3D] = []
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is Node3D and String(cur.name) in door_parts:
+			found.append(cur as Node3D)
+		for ch in cur.get_children():
+			stack.append(ch)
+	var rel_xforms: Array[Transform3D] = []
+	for dn in found:
+		var xf: Transform3D = dn.transform
+		var p: Node = dn.get_parent()
+		while p != null and p != van_inst:
+			if p is Node3D:
+				xf = (p as Node3D).transform * xf
+			p = p.get_parent()
+		rel_xforms.append(xf)
+	for i in range(found.size()):
+		var dn := found[i]
+		dn.owner = null
+		dn.get_parent().remove_child(dn)
+		hinge.add_child(dn)
+		dn.transform = Transform3D(Basis.IDENTITY, -hinge.position) * rel_xforms[i]
 
 
 static func _build_river_bridge(root: Node3D, site: Dictionary, sampler: TerrainSampler, assets: CascadeAssetBank, swaying: Array, flickers: Array) -> Vector3:
@@ -167,16 +275,19 @@ static func _build_river_bridge(root: Node3D, site: Dictionary, sampler: Terrain
 	root.rotation.y = yaw
 
 	var dir := Vector2(sin(yaw), cos(yaw))
-	var aft_h: float = sampler.get_height(px - dir.x * 11.5, pz - dir.y * 11.5)
-	var fore_h: float = sampler.get_height(px + dir.x * 11.5, pz + dir.y * 11.5)
+	var rkind: int = int(site.get("route_kind", WorldBlueprint.RouteKind.LOG_TRAIL_DIRT))
 	var mid_sp: Dictionary = sampler.sample_point(px, pz)
 	var water_y: float = float(mid_sp["river_water_y"])
 	var hw: float = clampf(float(mid_sp["river_half_width"]), 3.2, 11.5)
-
-	var deck_y: float = maxf(water_y + 1.25, maxf(aft_h, fore_h) + 0.20)
-	var rkind: int = int(site.get("route_kind", WorldBlueprint.RouteKind.LOG_TRAIL_DIRT))
 	var br_w: float = 5.8 if rkind == WorldBlueprint.RouteKind.HIGHWAY_PAVED else 3.8
 	var br_l: float = clampf(hw * 2.1 + 3.0, 9.5, 22.0)
+
+	const RAMP_RUN: float = 8.4
+	var aft_h: float = sampler.get_height(px - dir.x * (br_l * 0.5 + RAMP_RUN), pz - dir.y * (br_l * 0.5 + RAMP_RUN))
+	var fore_h: float = sampler.get_height(px + dir.x * (br_l * 0.5 + RAMP_RUN), pz + dir.y * (br_l * 0.5 + RAMP_RUN))
+	var mid_h: float = sampler.get_height(px, pz)
+	var avg_bank: float = (aft_h + fore_h) * 0.5
+	var deck_y: float = maxf(maxf(water_y + 0.72, mid_h + 0.55), minf(maxf(aft_h, fore_h) + 0.14, avg_bank + 0.24))
 
 	var mat_deck: Material = assets.mat_concrete if rkind == WorldBlueprint.RouteKind.HIGHWAY_PAVED else assets.mat_plank
 	var mat_rail: Material = assets.mat_rusted_iron if rkind == WorldBlueprint.RouteKind.RAIL_SPUR else assets.mat_creosote
@@ -188,20 +299,20 @@ static func _build_river_bridge(root: Node3D, site: Dictionary, sampler: Terrain
 		beam.position = Vector3(beam_x, -0.44, 0.0)
 		root.add_child(beam)
 
-	# Sloped bank approach ramps connecting bridge deck cleanly down onto road shoulders
+	# Sloped bank approach ramps connecting bridge deck gently down onto road shoulders
 	for end_val in [-1.0, 1.0]:
 		var end_s: float = float(end_val)
-		var bank_p: Vector2 = Vector2(px, pz) + dir * (end_s * (br_l * 0.5 + 3.8))
-		var bank_h: float = sampler.get_height(bank_p.x, bank_p.y) - 0.14
+		var bank_p: Vector2 = Vector2(px, pz) + dir * (end_s * (br_l * 0.5 + RAMP_RUN))
+		var bank_h: float = sampler.get_height(bank_p.x, bank_p.y) - 0.04
 		var local_tip_y: float = bank_h - deck_y
-		var ramp_len: float = sqrt(3.8 * 3.8 + local_tip_y * local_tip_y)
-		var slope_pitch: float = atan2(local_tip_y, 3.8) * (-end_s)
-		var r_pos := Vector3(0.0, local_tip_y * 0.5 - 0.14, end_s * (br_l * 0.5 + 1.9))
-		var ramp := _make_box(Vector3(br_w, 0.26, ramp_len + 0.3), mat_deck)
+		var ramp_len: float = sqrt(RAMP_RUN * RAMP_RUN + local_tip_y * local_tip_y)
+		var slope_pitch: float = atan2(local_tip_y, RAMP_RUN) * (-end_s)
+		var r_pos := Vector3(0.0, local_tip_y * 0.5 - 0.14, end_s * (br_l * 0.5 + RAMP_RUN * 0.5))
+		var ramp := _make_box(Vector3(br_w, 0.26, ramp_len + 0.35), mat_deck)
 		ramp.position = r_pos
 		ramp.rotation.x = slope_pitch
 		root.add_child(ramp)
-		_attach_box_col(root, r_pos, Vector3(br_w, 0.28, ramp_len + 0.3), Vector3(slope_pitch, 0.0, 0.0))
+		_attach_box_col(root, r_pos, Vector3(br_w, 0.28, ramp_len + 0.35), Vector3(slope_pitch, 0.0, 0.0))
 
 	# Guardrails & water piers
 	for side_x in [-br_w * 0.5 + 0.16, br_w * 0.5 - 0.16]:
@@ -232,12 +343,18 @@ static func _build_river_bridge(root: Node3D, site: Dictionary, sampler: Terrain
 	var larm := _make_box(Vector3(0.55, 0.09, 0.09), assets.mat_dark_wood)
 	larm.position = Vector3(-br_w * 0.5 + 0.40, 2.42, br_l * 0.35)
 	root.add_child(larm)
-	_attach_swaying_lantern(root, Vector3(-br_w * 0.5 + 0.62, 2.38, br_l * 0.35), assets, swaying, flickers, Color(1.0, 0.62, 0.24), 3.6)
+	_attach_swaying_lantern(root, Vector3(-br_w * 0.5 + 0.62, 2.38, br_l * 0.35), assets, swaying, flickers, Color(1.0, 0.62, 0.24), 4.2)
+
+	# Concrete bridge wing abutments + river-edge mossy rock outcrops framing crossing
+	for end_s in [-1.0, 1.0]:
+		var ab_pos := Vector3(0.0, -1.15, float(end_s) * (br_l * 0.5 + 0.5))
+		_add_box_col(root, ab_pos, Vector3(br_w + 1.4, 2.2, 1.6), assets.mat_concrete)
+		_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "RiverRock_%d" % int(end_s), Vector3(br_w * 0.8 * float(end_s), -2.35, float(end_s) * (br_l * 0.45)), Vector3(0.05, float(end_s) * 1.1, 0.0), Vector3.ONE * 2.25)
 
 	return Vector3(px, deck_y, pz)
 
 
-static func _build_relay_tower_site(root: Node3D, assets: CascadeAssetBank, beacons: Array, swaying: Array, flickers: Array) -> void:
+static func _build_relay_tower_site(root: Node3D, site_id: int, site_name: String, assets: CascadeAssetBank, beacons: Array, swaying: Array, flickers: Array) -> void:
 	var mat_steel: StandardMaterial3D = ForestMaterials.build_dark_metal_material(Color(0.28, 0.30, 0.31), 0.58, 0.85)
 	var mat_red: StandardMaterial3D = ForestMaterials.build_dark_metal_material(Color(0.38, 0.14, 0.12), 0.65, 0.65)
 	var mat_cable := ForestMaterials.build_dark_metal_material(Color(0.04, 0.04, 0.05), 0.85, 0.4)
@@ -304,18 +421,37 @@ static func _build_relay_tower_site(root: Node3D, assets: CascadeAssetBank, beac
 	_place_gltf(PROPS_BASE + "caged_hanging_light/caged_hanging_light.gltf", shack, "ShackCeilingLamp", Vector3(0.0, 2.77, 0.0), Vector3.ZERO, Vector3.ONE * 0.72)
 
 	_place_gltf(PROPS_BASE + "Barrel_01/Barrel_01.gltf", shack, "DieselDrum", Vector3(-2.6, 0.0, -0.5), Vector3.ZERO, Vector3.ONE * 1.1)
+	_tag_interactable(shack, Vector3(-2.6, 0.45, -0.5), Vector3(0.7, 0.95, 0.7), "pickup", "Siphon Diesel Fuel", {"pickup_id": "relay_diesel_%d" % site_id, "loot_kind": "diesel"})
 	_place_gltf(PROPS_HD_BASE + "portable_generator/portable_generator.gltf", shack, "RelayGenerator", Vector3(-2.9, 0.0, 0.6), Vector3(0.0, 0.7, 0.0), Vector3.ONE * 1.2)
+	_tag_interactable(shack, Vector3(-2.9, 0.35, 0.6), Vector3(1.0, 0.75, 0.8), "generator", "Service & Start Relay Generator", {"site_id": site_id})
 	_place_gltf(PROPS_HD_BASE + "power_box_01/power_box_01.gltf", shack, "RelayBreakerBox", Vector3(2.33, 1.45, 0.2), Vector3(0.0, PI * 0.5, 0.0), Vector3.ONE * 1.2)
+	_tag_interactable(shack, Vector3(2.45, 1.45, 0.2), Vector3(0.55, 0.7, 0.55), "relay_breaker", "Throw Relay Main Breaker", {"site_id": site_id, "site_name": site_name})
 	_place_gltf(PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "TowerCrate", Vector3(1.5, 0.0, -2.5), Vector3(0.0, -0.45, 0.0), Vector3.ONE * 0.85)
+	_tag_interactable(root, Vector3(1.5, 0.25, -2.5), Vector3(1.1, 0.55, 0.6), "pickup", "Loot Supply Crate (Flares)", {"pickup_id": "relay_crate_%d" % site_id, "loot_kind": "flare"})
 	_place_gltf(PROPS_HD_BASE + "utility_box_01/utility_box_01.gltf", tower, "TowerUtilityBox", Vector3(-2.3, 0.0, 1.5), Vector3(0.0, 0.65, 0.0), Vector3.ONE)
-	_place_floodlight_stand(root, Vector3(0.2, 0.0, 4.4), 2.55)
+	var sanc_lt := OmniLight3D.new()
+	sanc_lt.position = Vector3(-1.5, 4.2, 2.2)
+	sanc_lt.light_color = Color(0.95, 0.90, 0.76)
+	sanc_lt.omni_range = 24.0
+	sanc_lt.visible = false
+	sanc_lt.set_meta("sanctuary_light", true)
+	sanc_lt.set_meta("powered_energy", 6.5)
+	root.add_child(sanc_lt)
+	_place_gltf(PROPS_HD_BASE + "portable_searchlight/portable_searchlight.gltf", root, "TowerSearchlight", Vector3(0.2, 0.0, 4.4), Vector3(0.0, 2.55, 0.0), Vector3.ONE * 1.15)
+	_place_gltf(PROPS_HD_BASE + "worn_metal_rack/worn_metal_rack.gltf", shack, "OperatorRack", Vector3(-1.55, 0.10, -1.05), Vector3(0.0, 0.0, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "tool_cart/tool_cart.gltf", tower, "TowerToolCart", Vector3(-2.6, 0.0, -0.8), Vector3(0.0, 0.45, 0.0), Vector3.ONE)
+	_place_kenney(KENNEY_BASE + "fence-fortified.glb", root, "RelayFenceRun", Vector3(-3.8, 0.0, -5.8), Vector3(0.0, 0.0, 0.0), Vector3.ONE * 2.4, assets.mat_rusted_iron)
 	_place_chainlink_run(root, Vector3(1.0, 0.0, -5.6), 4, 0.0)
+
+	# Deep foundation skirt under tower pad & shack so hillside edges never float
+	_add_box_col(tower, Vector3(0.0, -0.85, 0.0), Vector3(4.3, 1.8, 4.3), assets.mat_concrete)
+	_add_box_col(shack, Vector3(0.0, -0.75, 0.0), Vector3(4.6, 1.5, 3.8), assets.mat_concrete)
 
 	_attach_swaying_lantern(shack, Vector3(-1.55, 2.15, 2.05), assets, swaying, flickers, Color(1.0, 0.62, 0.24), 3.6)
 	_add_catenary(root, shack.position + Vector3(1.5, 2.6, 0.0), tower.position + Vector3(-1.2, 2.4, 0.0), 0.55, 8, mat_cable)
 
 
-static func _build_safehouse_cabin(root: Node3D, assets: CascadeAssetBank, elevated_lookout: bool, swaying: Array, flickers: Array) -> void:
+static func _build_safehouse_cabin(root: Node3D, site_id: int, assets: CascadeAssetBank, elevated_lookout: bool, swaying: Array, flickers: Array) -> void:
 	var deck_h: float = 4.2 if elevated_lookout else 0.0
 	var deck := Node3D.new()
 	deck.position = Vector3(0.0, deck_h, 0.0)
@@ -324,8 +460,8 @@ static func _build_safehouse_cabin(root: Node3D, assets: CascadeAssetBank, eleva
 	if elevated_lookout:
 		for sx in [-2.2, 2.2]:
 			for sz in [-1.8, 1.8]:
-				var stilt := _make_cyl(0.16, deck_h + 0.6, assets.mat_creosote)
-				stilt.position = Vector3(sx, -deck_h * 0.5 - 0.1, sz)
+				var stilt := _make_cyl(0.16, deck_h + 1.4, assets.mat_creosote)
+				stilt.position = Vector3(sx, -deck_h * 0.5 - 0.5, sz)
 				deck.add_child(stilt)
 		# Walkable ramp stairs up to elevated lookout porch
 		var ramp_pos := Vector3(-1.2, -deck_h * 0.5, 4.4)
@@ -335,32 +471,81 @@ static func _build_safehouse_cabin(root: Node3D, assets: CascadeAssetBank, eleva
 		ramp_mesh.rotation.x = r_pitch
 		deck.add_child(ramp_mesh)
 		_attach_box_col(deck, ramp_pos, Vector3(1.4, 0.20, 6.6), Vector3(r_pitch, 0.0, 0.0))
+	else:
+		# Grounded cabin pier skirt so corners never overhang sloping clearings
+		_add_box_col(deck, Vector3(0.0, -0.85, 0.0), Vector3(5.0, 1.7, 4.2), assets.mat_concrete)
 
 	_build_simple_shack_shell(deck, 4.8, 4.0, 2.85, assets, true)
-	var pipe := _make_cyl(0.11, 1.4, assets.mat_rusted_iron)
-	pipe.position = Vector3(-1.5, 3.65, -1.1)
+	var pipe := _make_cyl(0.11, 2.4, assets.mat_rusted_iron)
+	pipe.position = Vector3(-1.55, 2.55, -1.15)
 	deck.add_child(pipe)
+
+	# Interior Poly Haven barrel_stove woodstove & vintage_day_bed cot (ZERO primitive box props)
+	_place_gltf(PROPS_HD_BASE + "barrel_stove/barrel_stove.gltf", deck, "CabinStove", Vector3(-1.55, 0.10, -1.15), Vector3(0.0, 0.45, 0.0), Vector3.ONE)
+	_tag_interactable(deck, Vector3(-1.55, 0.52, -1.15), Vector3(0.85, 0.90, 0.85), "stove", "Warm / Boil Water at Woodstove", {"site_id": site_id})
+	var stove_glow := _make_box(Vector3(0.24, 0.12, 0.04), ForestMaterials.build_emissive_material(Color(1.0, 0.42, 0.10), 4.5))
+	stove_glow.position = Vector3(-1.50, 0.48, -0.84)
+	deck.add_child(stove_glow)
+	var stove_lt := OmniLight3D.new()
+	stove_lt.position = Vector3(-1.45, 0.60, -0.65)
+	stove_lt.light_color = Color(1.0, 0.48, 0.14)
+	stove_lt.light_energy = 1.65
+	stove_lt.omni_range = 3.4
+	deck.add_child(stove_lt)
+
+	_place_gltf(PROPS_HD_BASE + "vintage_day_bed/vintage_day_bed.gltf", deck, "CabinCot", Vector3(-1.25, 0.10, 0.78), Vector3(0.0, PI * 0.5, 0.0), Vector3.ONE)
+	_tag_interactable(deck, Vector3(-1.25, 0.48, 0.78), Vector3(1.1, 0.75, 2.0), "cot", "Sleep & Recover on Cabin Cot", {"site_id": site_id})
 
 	_place_gltf(PROPS_BASE + "WoodenTable_01/WoodenTable_01.gltf", deck, "CabinTable", Vector3(1.0, 0.10, -0.4), Vector3.ZERO, Vector3.ONE * 1.20)
 	var cab_top: float = 0.759
 	_place_gltf(PROPS_HD_BASE + "vintage_oil_lamp/vintage_oil_lamp.gltf", deck, "CabinOilLamp", Vector3(1.25, cab_top, -0.42), Vector3.ZERO, Vector3.ONE * 0.65)
 	_place_gltf(PROPS_BASE + "cassette_player/cassette_player.gltf", deck, "CabinTape", Vector3(0.68, cab_top, -0.35), Vector3(0.0, 0.35, 0.0), Vector3.ONE * 1.25)
-	_place_gltf(PROPS_HD_BASE + "medical_box/medical_box.gltf", deck, "CabinFirstAid", Vector3(-1.45, 0.10, -1.2), Vector3(0.0, 0.4, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "medical_box/medical_box.gltf", deck, "CabinFirstAid", Vector3(1.42, cab_top, -0.35), Vector3(0.0, 0.4, 0.0), Vector3.ONE)
+	_tag_interactable(deck, Vector3(1.42, cab_top + 0.08, -0.35), Vector3(0.55, 0.3, 0.4), "pickup", "Take Cabin Medkit", {"pickup_id": "sh_med_%d" % site_id, "loot_kind": "medkit"})
+	_place_gltf(PROPS_HD_BASE + "russian_food_cans_01/russian_food_cans_01.gltf", deck, "CabinCans", Vector3(0.95, cab_top, -0.62), Vector3(0.0, -0.5, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "plastic_bottle_gallon/plastic_bottle_gallon.gltf", deck, "CabinWater", Vector3(1.56, 0.10, 0.35), Vector3(0.0, 0.6, 0.0), Vector3.ONE * 1.15)
+	_place_gltf(PROPS_HD_BASE + "metal_jerrycan_green/metal_jerrycan_green.gltf", root, "CabinJerrycan", Vector3(-2.6, 0.0, 0.25), Vector3(0.0, -0.35, 0.0), Vector3.ONE)
+	_tag_interactable(root, Vector3(-2.6, 0.25, 0.25), Vector3(0.5, 0.5, 0.5), "pickup", "Take 5L Diesel Jerrycan", {"pickup_id": "sh_diesel_%d" % site_id, "loot_kind": "diesel"})
 	_place_gltf(PROPS_BASE + "WoodenChair_01/WoodenChair_01.gltf", deck, "CabinChair", Vector3(0.45, 0.10, -0.88), Vector3(0.0, 0.5, 0.0), Vector3.ONE * 0.36)
 	_place_gltf(PROPS_BASE + "caged_hanging_light/caged_hanging_light.gltf", deck, "CabinCeilingLamp", Vector3(0.0, 2.87, 0.0), Vector3.ZERO, Vector3.ONE * 0.72)
 	_place_gltf(PROPS_HD_BASE + "portable_generator/portable_generator.gltf", root, "CabinGen", Vector3(-3.3, 0.0, 0.8), Vector3(0.0, 0.9, 0.0), Vector3.ONE * 1.15)
+	_tag_interactable(root, Vector3(-3.3, 0.35, 0.8), Vector3(1.0, 0.75, 0.8), "generator", "Repair & Fuel Sanctuary Generator", {"site_id": site_id})
+	var sh_sanc := OmniLight3D.new()
+	sh_sanc.position = Vector3(0.0, deck_h + 2.7, 2.75)
+	sh_sanc.light_color = Color(1.0, 0.82, 0.56)
+	sh_sanc.omni_range = 14.0
+	sh_sanc.visible = false
+	sh_sanc.set_meta("sanctuary_light", true)
+	sh_sanc.set_meta("powered_energy", 3.2)
+	root.add_child(sh_sanc)
 	_place_kenney(KENNEY_BASE + "log_stackLarge.glb", root, "FirewoodStack", Vector3(3.1, 0.13, 0.2), Vector3(0.0, PI * 0.5, 0.0), Vector3.ONE * 2.6, assets.mat_creosote)
 	_attach_swaying_lantern(deck, Vector3(-1.55, 2.20, 2.25), assets, swaying, flickers, Color(1.0, 0.64, 0.28), 3.4)
 
 
 static func _build_industrial_hub(root: Node3D, site: Dictionary, assets: CascadeAssetBank, flickers: Array) -> void:
-	# Large concrete yard apron (slab top = +0.15) + open-bay corrugated mill shed + stacked timber + barrels
-	_add_box_col(root, Vector3(0.0, -0.05, 0.0), Vector3(16.0, 0.40, 14.0), assets.mat_concrete)
+	# Large concrete yard apron (slab top = +0.15, skirt -1.8m so sloping hillside never leaves gaps)
+	_add_box_col(root, Vector3(0.0, -0.75, 0.0), Vector3(17.2, 1.80, 15.6), assets.mat_concrete)
 
-	# Warehouse steel/wood bays (open front & back for exploration)
+	# Warehouse steel/wood bays framed with heavy steel H-columns, trusses & roller shutters
 	_add_box_col(root, Vector3(-5.8, 2.6, 0.0), Vector3(0.24, 5.2, 11.5), assets.mat_corrugated)
 	_add_box_col(root, Vector3(5.8, 2.6, 0.0), Vector3(0.24, 5.2, 11.5), assets.mat_corrugated)
-	_add_box_col(root, Vector3(0.0, 5.3, 0.0), Vector3(12.4, 0.18, 12.2), assets.mat_corrugated)
+	_add_box_col(root, Vector3(0.0, 2.6, -5.75), Vector3(11.6, 5.2, 0.24), assets.mat_corrugated)
+	for px_c in [-5.8, 5.8]:
+		for pz_c in [-5.6, 0.0, 5.6]:
+			var col_beam := _make_box(Vector3(0.32, 5.4, 0.32), assets.mat_rusted_iron)
+			col_beam.position = Vector3(px_c, 2.7, pz_c)
+			root.add_child(col_beam)
+	for rz_t in [-3.8, 0.0, 3.8]:
+		var truss := _make_box(Vector3(12.2, 0.24, 0.24), assets.mat_rusted_iron)
+		truss.position = Vector3(0.0, 5.1, rz_t)
+		root.add_child(truss)
+	_add_box_col(root, Vector3(0.0, 5.3, 0.0), Vector3(12.6, 0.20, 12.6), assets.mat_corrugated)
+	_place_gltf(PROPS_HD_BASE + "rollershutter_door/rollershutter_door.gltf", root, "HubBayShutter", Vector3(-1.45, 0.15, -5.58), Vector3.ZERO, Vector3.ONE * 1.45)
+	_place_gltf(PROPS_HD_BASE + "rollershutter_window_01/rollershutter_window_01.gltf", root, "HubBayWindow", Vector3(-5.60, 1.8, 1.25), Vector3(0.0, PI * 0.5, 0.0), Vector3(0.85, 1.0, 1.0))
+	_place_gltf(PROPS_HD_BASE + "security_light/security_light.gltf", root, "HubSecLight", Vector3(0.0, 4.9, 5.7), Vector3.ZERO, Vector3.ONE * 1.3)
+	_place_gltf(PROPS_HD_BASE + "wooden_ladder/wooden_ladder.gltf", root, "HubLadder", Vector3(5.45, 0.15, 2.6), Vector3(0.0, -PI * 0.5, 0.14), Vector3(0.95, 2.65, 0.95))
+	_place_gltf(PROPS_HD_BASE + "wooden_crate_01/wooden_crate_01.gltf", root, "HubWoodCrate", Vector3(3.4, 0.15, 1.2), Vector3(0.0, 0.35, 0.0), Vector3.ONE * 1.15)
+	_place_gltf(PROPS_HD_BASE + "plastic_crate_02/plastic_crate_02.gltf", root, "HubPlasticCrate", Vector3(3.6, 0.15, 1.9), Vector3(0.0, -0.5, 0.0), Vector3.ONE * 1.2)
 
 	for lx in [-3.4, 3.4]:
 		_place_kenney(KENNEY_BASE + "log_stackLarge.glb", root, "HubLogPile_%d" % int(lx), Vector3(lx, 0.31, -3.0), Vector3.ZERO, Vector3.ONE * 3.2, assets.mat_plank)
@@ -369,130 +554,183 @@ static func _build_industrial_hub(root: Node3D, site: Dictionary, assets: Cascad
 	_place_gltf(PROPS_BASE + "WoodenTable_01/WoodenTable_01.gltf", root, "WorkBench", Vector3(4.1, 0.15, 3.2), Vector3(0.0, -0.4, 0.0), Vector3.ONE * 1.35)
 	_place_gltf(PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf", root, "HubToolbox", Vector3(4.2, 0.89, 3.2), Vector3(0.0, 0.2, 0.0), Vector3.ONE)
 	_place_gltf(PROPS_HD_BASE + "portable_generator/portable_generator.gltf", root, "HubGen", Vector3(-4.2, 0.15, 1.4), Vector3(0.0, 1.1, 0.0), Vector3.ONE * 1.35)
+	_place_gltf(PROPS_HD_BASE + "old_military_compressor/old_military_compressor.gltf", root, "HubCompressor", Vector3(-2.4, 0.15, -4.4), Vector3(0.0, 0.4, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "tool_cart/tool_cart.gltf", root, "HubToolCart", Vector3(2.8, 0.15, 2.2), Vector3(0.0, -0.6, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "worn_metal_rack/worn_metal_rack.gltf", root, "HubShelf", Vector3(5.2, 0.15, -1.8), Vector3(0.0, -PI * 0.5, 0.0), Vector3.ONE)
 	_place_gltf(PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "HubCrate", Vector3(4.4, 0.15, 0.4), Vector3(0.0, 1.5, 0.0), Vector3.ONE)
 	_place_gltf(PROPS_HD_BASE + "utility_box_01/utility_box_01.gltf", root, "HubSwitchgear", Vector3(-5.55, 0.15, -0.8), Vector3(0.0, PI * 0.5, 0.0), Vector3.ONE * 1.1)
-	_place_gltf(PROPS_HD_BASE + "covered_car/covered_car.gltf", root, "HubCoveredCar", Vector3(0.4, 0.15, 4.2), Vector3(0.0, 0.35, 0.0), Vector3.ONE)
-	_place_floodlight_stand(root, Vector3(6.8, 0.15, 5.2), -0.6)
+	_place_gltf("res://assets/models/vehicles/station_wagon.glb", root, "HubParkedWagon", Vector3(-0.2, 0.15, 4.6), Vector3(0.0, 0.48, 0.0), Vector3.ONE)
+	_place_kenney(KENNEY_BASE + "truck-green-cargo.glb", root, "HubCargoTruck", Vector3(7.4, 0.0, 1.6), Vector3(0.0, -0.45, 0.0), Vector3.ONE * 3.1, null)
+	_place_kenney(KENNEY_BASE + "dumpster-open.glb", root, "HubDumpster", Vector3(-6.2, 0.15, -3.5), Vector3(0.0, 0.35, 0.0), Vector3.ONE * 2.4, assets.mat_rusted_iron)
+	_place_gltf(PROPS_HD_BASE + "lighting_tower.glb", root, "HubLightTower", Vector3(7.2, 0.0, 5.4), Vector3(0.0, -0.65, 0.0), Vector3.ONE)
+	var hub_tl := OmniLight3D.new()
+	hub_tl.position = Vector3(7.2, 9.2, 5.4)
+	hub_tl.light_color = Color(0.95, 0.96, 1.0)
+	hub_tl.light_energy = 5.6
+	hub_tl.light_volumetric_fog_energy = 3.2
+	hub_tl.omni_range = 32.0
+	hub_tl.shadow_enabled = false
+	root.add_child(hub_tl)
 
 	if str(site["name"]).contains("Rail"):
-		# Rusted derailed boxcar shell on spur yard
-		var car := _make_box(Vector3(3.1, 3.2, 10.5), assets.mat_rusted_iron)
-		car.position = Vector3(-9.5, 1.65, -2.0)
-		car.rotation = Vector3(0.03, 0.15, 0.14)
-		root.add_child(car)
-		_attach_box_col(root, car.position, Vector3(3.1, 3.2, 10.5), car.rotation)
+		# Authentic locomotive + boxcar sitting flush on track-detailed rail spur!
+		for tz in [-14.0, -10.5, -7.0, -3.5, 0.0, 3.5, 7.0]:
+			_place_kenney(KENNEY_BASE + "track-detailed.glb", root, "YardTrack_%d" % int(tz), Vector3(-10.2, 0.0, tz), Vector3.ZERO, Vector3(3.2, 1.6, 3.5), assets.mat_rusted_iron)
+		_place_kenney(KENNEY_BASE + "train-locomotive-c.glb", root, "YardLocomotive", Vector3(-10.2, 0.22, -6.2), Vector3(0.0, 0.0, 0.0), Vector3.ONE * 2.55, assets.mat_rusted_iron)
+		_place_kenney(KENNEY_BASE + "train-carriage-box.glb", root, "YardBoxcar", Vector3(-10.2, 0.22, 1.4), Vector3(0.0, 0.04, 0.0), Vector3.ONE * 2.55, assets.mat_rusted_iron)
 
 	var cage := OmniLight3D.new()
 	cage.position = Vector3(0.0, 4.7, 0.0)
 	cage.light_color = Color(0.88, 0.94, 0.98)
-	cage.light_energy = 2.8
-	cage.omni_range = 16.0
+	cage.light_energy = 3.2
+	cage.omni_range = 18.0
 	cage.shadow_enabled = false
 	root.add_child(cage)
-	flickers.append({"light": cage, "base": 2.8, "speed": 9.2, "phase": 2.4})
+	flickers.append({"light": cage, "base": 3.2, "speed": 9.2, "phase": 2.4})
 
 
 static func _build_quarantine_gate(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> void:
-	# Concrete checkpoints + overhead truss beam + jersey barriers + chainlink perimeter + guard booth
-	_add_box_col(root, Vector3(-4.2, 1.8, 0.0), Vector3(0.65, 3.6, 0.65), assets.mat_concrete)
-	_add_box_col(root, Vector3(4.2, 1.8, 0.0), Vector3(0.65, 3.6, 0.65), assets.mat_concrete)
-	_add_box_col(root, Vector3(0.0, 3.85, 0.0), Vector3(9.4, 0.55, 0.55), assets.mat_rusted_iron)
+	# Highway-aligned Quarantine Checkpoint: open 2-lane tarmac runs CLEANLY under checkpoint_barrier.glb gantry!
+	# Centered checkpoint_barrier.glb gantry straddling the highway lanes
+	var gate_holder := Node3D.new()
+	gate_holder.name = "CheckpointGantry"
+	gate_holder.position = Vector3(-1.83, 0.02, -0.51)
+	root.add_child(gate_holder)
+	_place_gltf(PROPS_HD_BASE + "checkpoint_barrier.glb", gate_holder, "CheckpointBarrierModel", Vector3.ZERO, Vector3.ZERO, Vector3.ONE)
+	_attach_box_col(root, Vector3(-4.4, 1.6, 0.0), Vector3(1.1, 3.2, 1.1), Vector3.ZERO)
+	_attach_box_col(root, Vector3(4.4, 1.6, 0.0), Vector3(1.1, 3.2, 1.1), Vector3.ZERO)
 
-	_build_simple_shack_shell(root, 2.6, 2.4, 2.55, assets, false)
-	_place_gltf(PROPS_HD_BASE + "power_box_01/power_box_01.gltf", root, "GatePowerBox", Vector3(1.43, 1.35, 0.0), Vector3(0.0, PI * 0.5, 0.0), Vector3.ONE * 1.15)
-	_place_gltf(PROPS_HD_BASE + "concrete_road_barrier_02/concrete_road_barrier_02.gltf", root, "GateJersey_L", Vector3(-2.6, 0.0, 2.1), Vector3(0.0, 0.25, 0.0), Vector3.ONE)
-	_place_gltf(PROPS_HD_BASE + "concrete_road_barrier_02/concrete_road_barrier_02.gltf", root, "GateJersey_R", Vector3(2.4, 0.0, 2.3), Vector3(0.0, -0.32, 0.0), Vector3.ONE)
-	_place_gltf(PROPS_HD_BASE + "utility_box_01/utility_box_01.gltf", root, "GateUtility", Vector3(-3.3, 0.0, 0.4), Vector3.ZERO, Vector3.ONE)
-	_place_gltf(PROPS_HD_BASE + "covered_car/covered_car.gltf", root, "GateAbandonedCar", Vector3(-0.2, 0.0, 5.6), Vector3(0.0, 0.14, 0.0), Vector3.ONE)
-	_place_chainlink_run(root, Vector3(-7.6, 0.0, 0.4), 2, 0.0)
-	_place_chainlink_run(root, Vector3(4.6, 0.0, 0.4), 2, 0.0)
-	_place_kenney(KENNEY_BASE + "sign.glb", root, "QuarantineStopSign", Vector3(4.8, 0.16, 1.6), Vector3(0.0, -0.45, 0.0), Vector3.ONE * 3.2, assets.mat_dark_wood)
-	_place_gltf(PROPS_BASE + "Barrel_01/Barrel_01.gltf", root, "GateDrum", Vector3(3.1, 0.0, 1.4), Vector3.ZERO, Vector3.ONE * 1.15)
+	# Guard Booth + foundation pad angled cleanly on right highway shoulder with warm amber spill
+	var booth := Node3D.new()
+	booth.name = "GateGuardBooth"
+	booth.position = Vector3(6.8, 0.0, -0.5)
+	booth.rotation = Vector3(0.0, -0.32, 0.0)
+	root.add_child(booth)
+	_add_box_col(booth, Vector3(0.0, -0.82, 0.0), Vector3(3.4, 1.75, 3.4), assets.mat_concrete)
+	_build_simple_shack_shell(booth, 2.8, 2.5, 2.65, assets, true)
+	var booth_int := OmniLight3D.new()
+	booth_int.position = Vector3(0.0, 1.9, 0.1)
+	booth_int.light_color = Color(1.0, 0.68, 0.32)
+	booth_int.light_energy = 1.65
+	booth_int.omni_range = 6.0
+	booth_int.shadow_enabled = false
+	booth.add_child(booth_int)
+	_place_gltf(PROPS_HD_BASE + "power_box_01/power_box_01.gltf", booth, "GatePowerBox", Vector3(-1.53, 1.35, 0.0), Vector3(0.0, -PI * 0.5, 0.0), Vector3.ONE * 1.15)
+
+	_place_gltf(PROPS_HD_BASE + "concrete_road_barrier_02/concrete_road_barrier_02.gltf", root, "GateJersey_L", Vector3(-3.0, 0.0, 3.1), Vector3(0.0, 0.18, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "concrete_road_barrier_02/concrete_road_barrier_02.gltf", root, "GateJersey_R", Vector3(2.8, 0.0, 3.3), Vector3(0.0, -0.22, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "concrete_road_barrier_02/concrete_road_barrier_02.gltf", root, "GateJersey_OuterL", Vector3(-5.8, 0.0, 2.2), Vector3(0.0, 0.08, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "utility_box_01/utility_box_01.gltf", root, "GateUtility", Vector3(-5.2, 0.0, 0.4), Vector3.ZERO, Vector3.ONE)
+	_place_gltf("res://assets/models/vehicles/station_wagon.glb", root, "GateAbandonedWagon", Vector3(-2.1, 0.0, 6.2), Vector3(0.0, -PI * 0.5 + 0.18, 0.0), Vector3.ONE)
+	var wag_spot := SpotLight3D.new()
+	wag_spot.position = Vector3(-2.1, 0.72, 4.1)
+	wag_spot.rotation_degrees = Vector3(-4.0, 12.0, 0.0) # Shines along abandoned highway through gate mist
+	wag_spot.light_color = Color(1.0, 0.88, 0.68)
+	wag_spot.light_energy = 4.2
+	wag_spot.light_volumetric_fog_energy = 3.8
+	wag_spot.spot_range = 24.0
+	wag_spot.spot_angle = 32.0
+	wag_spot.shadow_enabled = false
+	root.add_child(wag_spot)
+
+	_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "GateRockL1", Vector3(-9.5, -0.38, -3.5), Vector3(0.05, 0.65, 0.0), Vector3.ONE * 2.5)
+	_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "GateRockL2", Vector3(-10.8, -0.45, -1.6), Vector3(-0.06, 2.1, 0.04), Vector3.ONE * 1.9)
+	_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "GateRockR1", Vector3(10.6, -0.38, -3.2), Vector3(0.04, -1.85, -0.05), Vector3.ONE * 2.4)
+	_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "GateRockR2", Vector3(11.4, -0.45, -1.2), Vector3(0.08, 0.9, 0.06), Vector3.ONE * 1.85)
+	_place_gltf(PROPS_HD_BASE + "security_light/security_light.gltf", booth, "BoothSecLight", Vector3(-1.45, 2.45, 0.4), Vector3(0.0, -PI * 0.5, 0.0), Vector3.ONE * 1.2)
+	_place_gltf(PROPS_HD_BASE + "plastic_crate_02/plastic_crate_02.gltf", root, "GateCrates", Vector3(4.5, 0.0, 4.2), Vector3(0.0, 0.4, 0.0), Vector3.ONE * 1.2)
+	_place_gltf(PROPS_HD_BASE + "lighting_tower.glb", root, "GateLightTower", Vector3(-6.4, 0.0, -3.2), Vector3(0.0, 0.75, 0.0), Vector3.ONE)
+	var gate_tl := OmniLight3D.new()
+	gate_tl.position = Vector3(-6.4, 9.2, -3.2)
+	gate_tl.light_color = Color(0.95, 0.96, 1.0)
+	gate_tl.light_energy = 5.8
+	gate_tl.light_volumetric_fog_energy = 3.4
+	gate_tl.omni_range = 34.0
+	gate_tl.shadow_enabled = false
+	root.add_child(gate_tl)
+	_place_chainlink_run(root, Vector3(-11.2, 0.0, 0.4), 3, 0.0)
+	_place_chainlink_run(root, Vector3(8.2, 0.0, 0.4), 3, 0.0)
+	_place_kenney(KENNEY_BASE + "sign.glb", root, "QuarantineStopSign", Vector3(4.5, 0.16, 2.4), Vector3(0.0, -0.35, 0.0), Vector3.ONE * 3.2, assets.mat_dark_wood)
+	_place_gltf(PROPS_BASE + "Barrel_01/Barrel_01.gltf", root, "GateDrum", Vector3(4.6, 0.0, 1.2), Vector3.ZERO, Vector3.ONE * 1.15)
 
 	var amber := OmniLight3D.new()
-	amber.position = Vector3(0.0, 3.4, 0.4)
+	amber.position = Vector3(0.0, 3.6, 0.4)
 	amber.light_color = Color(1.0, 0.52, 0.14)
-	amber.light_energy = 2.6
-	amber.omni_range = 14.0
+	amber.light_energy = 3.2
+	amber.omni_range = 16.0
 	amber.shadow_enabled = false
 	root.add_child(amber)
-	flickers.append({"light": amber, "base": 2.6, "speed": 2.4, "phase": 0.9})
+	flickers.append({"light": amber, "base": 3.2, "speed": 2.4, "phase": 0.9})
 
 
 static func _build_tunnel_portal(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> void:
-	# Reinforced concrete portal bunker set against hillside + heavy blast bulkhead
-	_add_box_col(root, Vector3(0.0, 2.2, -1.6), Vector3(6.8, 4.4, 3.2), assets.mat_concrete)
-	var recess := _make_box(Vector3(3.2, 3.0, 0.4), ForestMaterials.build_dark_metal_material(Color(0.03, 0.03, 0.04), 0.9, 0.2))
-	recess.position = Vector3(0.0, 1.5, 0.02)
+	# Hillside-aligned subterranean culvert bunker anchored deep (-2.0m skirt) + rail tracks + maintenance tools
+	_add_box_col(root, Vector3(0.0, -0.95, 1.2), Vector3(8.4, 2.0, 7.6), assets.mat_concrete)
+	_add_box_col(root, Vector3(-2.6, 2.2, -1.6), Vector3(1.6, 4.6, 3.8), assets.mat_concrete)
+	_add_box_col(root, Vector3(2.6, 2.2, -1.6), Vector3(1.6, 4.6, 3.8), assets.mat_concrete)
+	_add_box_col(root, Vector3(0.0, 4.0, -1.6), Vector3(7.0, 1.1, 3.8), assets.mat_concrete)
+	var recess := _make_box(Vector3(3.6, 3.4, 0.4), ForestMaterials.build_dark_metal_material(Color(0.03, 0.03, 0.04), 0.9, 0.2))
+	recess.position = Vector3(0.0, 1.7, 0.02)
 	root.add_child(recess)
-	_add_box_col(root, Vector3(0.0, 1.5, 0.18), Vector3(2.8, 2.8, 0.20), assets.mat_rusted_iron) # Sealed/locked door
-	_place_gltf(PROPS_HD_BASE + "concrete_road_barrier_02/concrete_road_barrier_02.gltf", root, "TunnelBarrier", Vector3(1.2, 0.0, 2.4), Vector3(0.0, -0.25, 0.0), Vector3.ONE)
-	_place_gltf(PROPS_HD_BASE + "utility_box_01/utility_box_01.gltf", root, "TunnelUtility", Vector3(-2.6, 0.0, 0.6), Vector3.ZERO, Vector3.ONE)
-	_place_gltf(PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf", root, "TunnelTools", Vector3(2.1, 0.0, 1.1), Vector3(0.0, 0.6, 0.0), Vector3.ONE * 1.1)
-	_place_gltf(PROPS_BASE + "barrel_03/barrel_03.gltf", root, "TunnelDrum", Vector3(-2.1, 0.0, 1.6), Vector3.ZERO, Vector3.ONE * 1.15)
-	_place_floodlight_stand(root, Vector3(3.1, 0.0, 2.8), 2.55)
+	_add_box_col(root, Vector3(0.0, 1.7, 0.18), Vector3(3.2, 3.0, 0.20), assets.mat_rusted_iron)
+	_place_gltf(PROPS_HD_BASE + "rollershutter_door/rollershutter_door.gltf", root, "TunnelBlastShutter", Vector3(-1.1, 0.05, 0.24), Vector3.ZERO, Vector3(1.1, 1.25, 1.0))
+	_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "TunnelCliffL1", Vector3(-4.8, -0.38, -1.8), Vector3(0.05, 0.45, 0.0), Vector3.ONE * 2.8)
+	_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "TunnelCliffL2", Vector3(-5.6, 1.4, -2.1), Vector3(0.15, 1.75, -0.1), Vector3.ONE * 2.3)
+	_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "TunnelCliffR1", Vector3(4.8, -0.38, -1.6), Vector3(-0.04, -2.15, 0.05), Vector3.ONE * 2.8)
+	_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "TunnelCliffR2", Vector3(5.6, 1.4, -2.0), Vector3(0.12, 0.65, 0.08), Vector3.ONE * 2.3)
+	_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "TunnelCliffTop", Vector3(0.0, 3.8, -2.2), Vector3(-0.25, 1.2, 0.0), Vector3(3.6, 2.0, 2.6))
+	_place_gltf(PROPS_HD_BASE + "security_light/security_light.gltf", root, "TunnelSecLight", Vector3(0.0, 3.55, 0.28), Vector3.ZERO, Vector3.ONE * 1.25)
+	_place_kenney(KENNEY_BASE + "track-detailed.glb", root, "TunnelTrack_A", Vector3(0.0, 0.02, 2.4), Vector3.ZERO, Vector3(3.0, 1.5, 3.2), assets.mat_rusted_iron)
+	_place_gltf(PROPS_HD_BASE + "concrete_road_barrier_02/concrete_road_barrier_02.gltf", root, "TunnelBarrier", Vector3(1.5, 0.05, 3.1), Vector3(0.0, -0.25, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "utility_box_01/utility_box_01.gltf", root, "TunnelUtility", Vector3(-3.0, 0.05, 0.8), Vector3.ZERO, Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "water_manhole_cover/water_manhole_cover.gltf", root, "TunnelDrainHatch", Vector3(-0.8, 0.06, 2.6), Vector3.ZERO, Vector3.ONE * 1.4)
+	_place_gltf(PROPS_HD_BASE + "worn_metal_rack/worn_metal_rack.gltf", root, "TunnelGearRack", Vector3(2.9, 0.05, 0.6), Vector3(0.0, -PI * 0.5, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "street_lamp_02/street_lamp_02.gltf", root, "TunnelStreetLamp", Vector3(-3.5, 0.05, 3.4), Vector3(0.0, 0.4, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "portable_searchlight/portable_searchlight.gltf", root, "TunnelSearchlight", Vector3(3.1, 0.05, 3.2), Vector3(0.0, 2.55, 0.0), Vector3.ONE * 1.15)
 
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0.0, 3.2, 0.65)
 	lamp.light_color = Color(0.95, 0.48, 0.22)
-	lamp.light_energy = 1.9
-	lamp.omni_range = 10.5
+	lamp.light_energy = 2.1
+	lamp.omni_range = 11.5
 	lamp.shadow_enabled = false
 	root.add_child(lamp)
-	flickers.append({"light": lamp, "base": 1.9, "speed": 5.8, "phase": 1.7})
+	flickers.append({"light": lamp, "base": 2.1, "speed": 5.8, "phase": 1.7})
 
 
 static func _build_campsite(root: Node3D, site_id: int, assets: CascadeAssetBank, beacons: Array, flickers: Array) -> void:
 	var mat_tent_a := ForestMaterials.build_canvas_material(Color(0.22, 0.26, 0.18))
 	var mat_tent_b := ForestMaterials.build_canvas_material(Color(0.14, 0.17, 0.12))
 	_place_kenney_mapped(KENNEY_BASE + "tent_smallOpen.glb", root, "CampTent", Vector3(2.0, 0.155, -1.2), Vector3(0.0, -0.75, 0.0), Vector3.ONE * 3.1, {"colorRed": mat_tent_a, "colorRedDark": mat_tent_b, "wood": assets.mat_dark_wood})
-	_place_kenney(KENNEY_BASE + "campfire_stones.glb", root, "FireRing", Vector3(-0.5, 0.125, 0.8), Vector3.ZERO, Vector3.ONE * 2.5, assets.mat_concrete)
-	_place_kenney(KENNEY_BASE + "campfire_logs.glb", root, "FireLogs", Vector3(-0.5, 0.185, 0.8), Vector3.ZERO, Vector3.ONE * 2.5, assets.mat_creosote)
+	_place_gltf(PROPS_HD_BASE + "stone_fire_pit/stone_fire_pit.gltf", root, "CampStoneFirePit", Vector3(-0.5, 0.16, 0.8), Vector3.ZERO, Vector3.ONE)
+	_place_kenney(KENNEY_BASE + "campfire-stand.glb", root, "CampPotStand", Vector3(-0.5, 0.10, 0.8), Vector3(0.0, 0.5, 0.0), Vector3.ONE * 2.6, assets.mat_rusted_iron)
+	_place_gltf(PROPS_HD_BASE + "wooden_axe_02/wooden_axe_02.gltf", root, "CampSplittingAxe", Vector3(2.6, 0.08, 0.8), Vector3(0.1, 0.4, 1.35), Vector3.ONE * 1.15)
 	_place_gltf(PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "CampCrate", Vector3(-1.8, 0.0, 2.2), Vector3(0.0, 0.55, 0.0), Vector3.ONE * 0.82)
+	_tag_interactable(root, Vector3(-1.8, 0.24, 2.2), Vector3(1.1, 0.55, 0.6), "pickup", "Scavenge Lensatic Compass & Rations", {"pickup_id": "camp_compass_%d" % site_id, "loot_kind": "compass"})
 	_place_gltf(PROPS_HD_BASE + "medical_box/medical_box.gltf", root, "CampMedBox", Vector3(0.8, 0.02, -0.6), Vector3(0.0, -0.3, 0.0), Vector3.ONE)
+	_tag_interactable(root, Vector3(0.8, 0.14, -0.6), Vector3(0.55, 0.35, 0.45), "pickup", "Loot Field Rations", {"pickup_id": "camp_med_%d" % site_id, "loot_kind": "ration"})
 	_place_gltf(PROPS_HD_BASE + "vintage_oil_lamp/vintage_oil_lamp.gltf", root, "CampLamp", Vector3(1.1, 0.02, 0.4), Vector3.ZERO, Vector3.ONE * 0.72)
 	_place_gltf(PROPS_BASE + "barrel_03/barrel_03.gltf", root, "CampDrum", Vector3(-2.6, 0.0, -1.2), Vector3.ZERO, Vector3.ONE * 1.1)
 
 	if site_id % 2 == 1:
-		# Decoy camp emitting faint red beacon static whip antenna
-		var pole := _make_cyl(0.04, 3.8, assets.mat_rusted_iron)
-		pole.position = Vector3(1.1, 1.9, 1.8)
-		root.add_child(pole)
+		var pole := _make_cyl(0.04, 3.8, assets.mat_rusted_iron); pole.position = Vector3(1.1, 1.9, 1.8); root.add_child(pole)
 		var mat_led := ForestMaterials.build_emissive_material(Color(1.0, 0.14, 0.10), 7.5)
-		var tip := _make_box(Vector3(0.14, 0.14, 0.14), mat_led)
-		tip.position = Vector3(1.1, 3.85, 1.8)
-		root.add_child(tip)
-		var lt := OmniLight3D.new()
-		lt.position = Vector3(1.1, 3.9, 1.8)
-		lt.light_color = Color(1.0, 0.14, 0.10)
-		lt.light_energy = 2.4
-		lt.omni_range = 14.0
-		lt.shadow_enabled = false
-		root.add_child(lt)
+		var tip := _make_box(Vector3(0.14, 0.14, 0.14), mat_led); tip.position = Vector3(1.1, 3.85, 1.8); root.add_child(tip)
+		var lt := OmniLight3D.new(); lt.position = Vector3(1.1, 3.9, 1.8); lt.light_color = Color(1.0, 0.14, 0.10); lt.light_energy = 2.4; lt.omni_range = 14.0; lt.shadow_enabled = false; root.add_child(lt)
 		beacons.append({"light": lt, "mat": mat_led, "base": 2.4})
 	else:
-		var ember := OmniLight3D.new()
-		ember.position = Vector3(-0.5, 0.4, 0.8)
-		ember.light_color = Color(1.0, 0.45, 0.14)
-		ember.light_energy = 1.4
-		ember.omni_range = 8.0
-		ember.shadow_enabled = false
-		root.add_child(ember)
-		flickers.append({"light": ember, "base": 1.4, "speed": 3.5, "phase": float(site_id)})
+		var ember := OmniLight3D.new(); ember.position = Vector3(-0.5, 0.4, 0.8); ember.light_color = Color(1.0, 0.45, 0.14); ember.light_energy = 1.6; ember.omni_range = 8.5; ember.shadow_enabled = false; root.add_child(ember)
+		flickers.append({"light": ember, "base": 1.6, "speed": 3.5, "phase": float(site_id)})
 
 
 static func _build_finale_cache(root: Node3D, assets: CascadeAssetBank, beacons: Array, flickers: Array) -> void:
-	# Emergency Forestry HF Survey Cache (>= 10.5km distant finale bunker/tent, slab top = +0.175)
-	_add_box_col(root, Vector3(0.0, 0.0, 0.0), Vector3(7.6, 0.35, 7.6), assets.mat_concrete)
+	# Emergency Forestry HF Survey Cache (>= 10.5km distant finale bunker, deep -1.8m skirt + real equipment)
+	_add_box_col(root, Vector3(0.0, -0.725, 0.0), Vector3(8.2, 1.80, 8.2), assets.mat_concrete)
 	var mat_tarp := ForestMaterials.build_canvas_material(Color(0.18, 0.24, 0.16), Vector2(2.4, 2.4))
 	for cx in [-2.6, 2.6]:
 		for cz in [-2.6, 2.6]:
-			var post := _make_cyl(0.09, 3.0, assets.mat_rusted_iron)
-			post.position = Vector3(cx, 1.5, cz)
-			root.add_child(post)
-	var roof := _make_box(Vector3(5.8, 0.14, 5.8), mat_tarp)
-	roof.position = Vector3(0.0, 3.05, 0.0)
-	root.add_child(roof)
+			var post := _make_cyl(0.09, 3.0, assets.mat_rusted_iron); post.position = Vector3(cx, 1.5, cz); root.add_child(post)
+	var roof := _make_box(Vector3(5.8, 0.14, 5.8), mat_tarp); roof.position = Vector3(0.0, 3.05, 0.0); root.add_child(roof)
 
 	_place_gltf(PROPS_BASE + "WoodenTable_01/WoodenTable_01.gltf", root, "HFConsoleDesk", Vector3(0.0, 0.175, -0.8), Vector3.ZERO, Vector3.ONE * 1.4)
 	var hf_top: float = 0.944
@@ -500,27 +738,21 @@ static func _build_finale_cache(root: Node3D, assets: CascadeAssetBank, beacons:
 	_place_gltf(PROPS_BASE + "cassette_player/cassette_player.gltf", root, "HFRecorder", Vector3(0.55, hf_top, -0.78), Vector3(0.0, -0.35, 0.0), Vector3.ONE * 1.4)
 	_place_gltf(PROPS_HD_BASE + "vintage_oil_lamp/vintage_oil_lamp.gltf", root, "HFLamp", Vector3(-1.05, hf_top, -0.88), Vector3.ZERO, Vector3.ONE * 0.72)
 	_place_gltf(PROPS_HD_BASE + "portable_generator/portable_generator.gltf", root, "CacheGen", Vector3(-2.4, 0.175, 2.2), Vector3(0.0, 0.4, 0.0), Vector3.ONE * 1.3)
+	_place_gltf(PROPS_HD_BASE + "old_military_compressor/old_military_compressor.gltf", root, "CacheCompressor", Vector3(-2.6, 0.175, -0.6), Vector3(0.0, 0.8, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "worn_metal_rack/worn_metal_rack.gltf", root, "CacheRack", Vector3(2.2, 0.175, -0.2), Vector3(0.0, -PI * 0.5, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "water_manhole_cover/water_manhole_cover.gltf", root, "CacheHatch", Vector3(0.0, 0.19, 1.8), Vector3.ZERO, Vector3.ONE * 1.3)
 	_place_gltf(PROPS_HD_BASE + "power_box_01/power_box_01.gltf", root, "CachePowerBox", Vector3(2.68, 1.45, -2.6), Vector3(0.0, -PI * 0.5, 0.0), Vector3.ONE * 1.2)
 	_place_gltf(PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "CacheMilCrate", Vector3(2.1, 0.175, -1.6), Vector3(0.0, 0.35, 0.0), Vector3.ONE)
 	_place_gltf(PROPS_HD_BASE + "medical_box/medical_box.gltf", root, "CacheMedKit", Vector3(2.2, 0.64, -1.6), Vector3(0.0, -0.4, 0.0), Vector3.ONE)
-	_place_gltf(PROPS_BASE + "Barrel_01/Barrel_01.gltf", root, "CacheDiesel_A", Vector3(-2.0, 0.175, 1.1), Vector3.ZERO, Vector3.ONE * 1.15)
+	_place_gltf(PROPS_HD_BASE + "metal_jerrycan_green/metal_jerrycan_green.gltf", root, "CacheJerrycan", Vector3(-1.4, 0.175, 2.2), Vector3(0.0, -0.2, 0.0), Vector3.ONE)
 	_place_gltf(PROPS_BASE + "ammo_box/ammo_box.gltf", root, "CacheEquipment", Vector3(1.8, 0.175, 1.4), Vector3.ZERO, Vector3.ONE * 1.5)
+	_place_gltf(PROPS_HD_BASE + "lighting_tower.glb", root, "CacheLightTower", Vector3(-4.6, 0.0, 4.2), Vector3(0.0, 0.85, 0.0), Vector3.ONE)
 	_place_chainlink_run(root, Vector3(-3.8, 0.0, -4.4), 4, 0.0)
 
-	var mast := _make_cyl(0.07, 11.5, assets.mat_rusted_iron)
-	mast.position = Vector3(2.8, 5.75, -2.6)
-	root.add_child(mast)
+	var mast := _make_cyl(0.07, 11.5, assets.mat_rusted_iron); mast.position = Vector3(2.8, 5.75, -2.6); root.add_child(mast)
 	var mat_glow := ForestMaterials.build_emissive_material(Color(0.18, 1.0, 0.65), 10.0)
-	var beacon_bulb := _make_box(Vector3(0.25, 0.25, 0.25), mat_glow)
-	beacon_bulb.position = Vector3(2.8, 11.6, -2.6)
-	root.add_child(beacon_bulb)
-	var beacon_lt := OmniLight3D.new()
-	beacon_lt.position = Vector3(2.8, 11.7, -2.6)
-	beacon_lt.light_color = Color(0.18, 1.0, 0.65)
-	beacon_lt.light_energy = 7.5
-	beacon_lt.omni_range = 32.0
-	beacon_lt.shadow_enabled = false
-	root.add_child(beacon_lt)
+	var beacon_bulb := _make_box(Vector3(0.25, 0.25, 0.25), mat_glow); beacon_bulb.position = Vector3(2.8, 11.6, -2.6); root.add_child(beacon_bulb)
+	var beacon_lt := OmniLight3D.new(); beacon_lt.position = Vector3(2.8, 11.7, -2.6); beacon_lt.light_color = Color(0.18, 1.0, 0.65); beacon_lt.light_energy = 7.5; beacon_lt.omni_range = 32.0; beacon_lt.shadow_enabled = false; root.add_child(beacon_lt)
 	beacons.append({"light": beacon_lt, "mat": mat_glow, "base": 7.5})
 
 	var work_lt := OmniLight3D.new()
@@ -534,21 +766,118 @@ static func _build_finale_cache(root: Node3D, assets: CascadeAssetBank, beacons:
 
 
 static func _build_simple_shack_shell(parent: Node3D, w: float, d: float, h: float, assets: CascadeAssetBank, open_doorway: bool) -> void:
-	_add_box_col(parent, Vector3(0.0, -0.08, 0.25), Vector3(w + 0.6, 0.36, d + 0.9), assets.mat_concrete)
+	# Multi-element architectural forestry cabin / ranger outpost shell with corner timber pilasters,
+	# recessed glowing multi-pane frosted windows, overhanging porch deck & posts, fascia roof beams, & exterior sconces.
+	_add_box_col(parent, Vector3(0.0, -0.08, 0.35), Vector3(w + 0.6, 0.36, d + 1.5), assets.mat_concrete)
 	var wh: float = h + 0.22
 	_add_box_col(parent, Vector3(0.0, wh * 0.5, -d * 0.5), Vector3(w, wh, 0.16), assets.mat_plank)
 	_add_box_col(parent, Vector3(-w * 0.5, wh * 0.5, 0.0), Vector3(0.16, wh, d), assets.mat_plank)
 	_add_box_col(parent, Vector3(w * 0.5, wh * 0.5, 0.0), Vector3(0.16, wh, d), assets.mat_plank)
+
+	# Corner heavy creosote structural timber posts & top fascia girts
+	for cx in [-w * 0.5, w * 0.5]:
+		for cz in [-d * 0.5, d * 0.5]:
+			var post := _make_box(Vector3(0.24, wh + 0.15, 0.24), assets.mat_creosote)
+			post.position = Vector3(cx, wh * 0.5, cz)
+			parent.add_child(post)
+
 	if open_doorway:
 		_add_box_col(parent, Vector3(-w * 0.34, wh * 0.5, d * 0.5), Vector3(w * 0.32, wh, 0.16), assets.mat_plank)
 		_add_box_col(parent, Vector3(w * 0.28, wh * 0.5, d * 0.5), Vector3(w * 0.44, wh, 0.16), assets.mat_plank)
 		_add_box_col(parent, Vector3(-0.08, wh - 0.38, d * 0.5), Vector3(w * 0.32, 0.76, 0.16), assets.mat_plank)
+		# Doorway timber header jamb & sill trim
+		var jamb_l := _make_box(Vector3(0.10, wh - 0.76, 0.22), assets.mat_creosote)
+		jamb_l.position = Vector3(-0.24, (wh - 0.76) * 0.5, d * 0.5)
+		parent.add_child(jamb_l)
+		var jamb_r := _make_box(Vector3(0.10, wh - 0.76, 0.22), assets.mat_creosote)
+		jamb_r.position = Vector3(0.08, (wh - 0.76) * 0.5, d * 0.5)
+		parent.add_child(jamb_r)
+		var lintel := _make_box(Vector3(w * 0.42, 0.12, 0.24), assets.mat_creosote)
+		lintel.position = Vector3(-0.08, wh - 0.74, d * 0.5)
+		parent.add_child(lintel)
 	else:
 		_add_box_col(parent, Vector3(0.0, wh * 0.5, d * 0.5), Vector3(w, wh, 0.16), assets.mat_plank)
-	var roof := _make_box(Vector3(w + 0.75, 0.10, d + 1.25), assets.mat_corrugated)
-	roof.position = Vector3(0.0, h + 0.04, 0.20)
+
+	# Framed Multi-Pane Glowing Frosted Windows on Side Walls + Spill Light when Shelters exist
+	var mat_win_glass: StandardMaterial3D = ForestMaterials.build_emissive_material(Color(1.0, 0.72, 0.34), 2.2) if open_doorway else ForestMaterials.build_dark_metal_material(Color(0.08, 0.12, 0.14), 0.12, 0.25)
+	for sx in [-w * 0.5, w * 0.5]:
+		var side_sign: float = signf(sx)
+		var win_frame := _make_box(Vector3(0.24, 0.96, 1.24), assets.mat_creosote)
+		win_frame.position = Vector3(sx, 1.48, 0.05)
+		parent.add_child(win_frame)
+		var win_pane := _make_box(Vector3(0.26, 0.80, 1.08), mat_win_glass)
+		win_pane.position = Vector3(sx, 1.48, 0.05)
+		parent.add_child(win_pane)
+		var mullion_v := _make_box(Vector3(0.28, 0.82, 0.06), assets.mat_creosote)
+		mullion_v.position = Vector3(sx, 1.48, 0.05)
+		parent.add_child(mullion_v)
+		var mullion_h := _make_box(Vector3(0.28, 0.06, 1.10), assets.mat_creosote)
+		mullion_h.position = Vector3(sx, 1.48, 0.05)
+		parent.add_child(mullion_h)
+		if open_doorway:
+			var win_spill := OmniLight3D.new()
+			win_spill.position = Vector3(sx + side_sign * 0.55, 1.48, 0.05)
+			win_spill.light_color = Color(1.0, 0.68, 0.30)
+			win_spill.light_energy = 0.72
+			win_spill.light_volumetric_fog_energy = 1.6
+			win_spill.omni_range = 3.6
+			win_spill.shadow_enabled = false
+			parent.add_child(win_spill)
+
+	# Front overhanging porch deck + porch awning posts & rails for full cabins (w >= 4.0m)
+	if w >= 4.0 and open_doorway:
+		var porch_z: float = d * 0.5 + 0.95
+		for px_p in [-w * 0.44, w * 0.44]:
+			var ppost := _make_cyl(0.085, h + 0.05, assets.mat_creosote)
+			ppost.position = Vector3(px_p, (h + 0.05) * 0.5, porch_z)
+			parent.add_child(ppost)
+		var porch_rail_l := _make_box(Vector3(w * 0.34, 0.08, 0.08), assets.mat_creosote)
+		porch_rail_l.position = Vector3(-w * 0.28, 0.88, porch_z)
+		parent.add_child(porch_rail_l)
+		var porch_rail_r := _make_box(Vector3(w * 0.34, 0.08, 0.08), assets.mat_creosote)
+		porch_rail_r.position = Vector3(w * 0.28, 0.88, porch_z)
+		parent.add_child(porch_rail_r)
+		_place_gltf(PROPS_HD_BASE + "wooden_ladder/wooden_ladder.gltf", parent, "CabinWallLadder", Vector3(w * 0.5 + 0.18, 0.0, -0.45), Vector3(0.0, PI * 0.5, -0.18), Vector3(0.88, 2.20, 0.88))
+
+	# Roof rafters, fascia trim & corrugated metal roof sheets
+	var roof := _make_box(Vector3(w + 0.95, 0.10, d + 2.15), assets.mat_corrugated)
+	roof.position = Vector3(0.0, h + 0.06, 0.42)
 	roof.rotation.x = 0.12
 	parent.add_child(roof)
+	for rf_x in [-w * 0.45, 0.0, w * 0.45]:
+		var rafter := _make_box(Vector3(0.10, 0.16, d + 2.0), assets.mat_creosote)
+		rafter.position = Vector3(rf_x, h - 0.04, 0.40)
+		rafter.rotation.x = 0.12
+		parent.add_child(rafter)
+	_place_gltf(PROPS_HD_BASE + "industrial_wall_lamp/industrial_wall_lamp.gltf", parent, "DoorSconceLamp", Vector3(w * 0.24, 2.02, d * 0.5 + 0.12), Vector3.ZERO, Vector3.ONE * 1.15)
+	if open_doorway:
+		var sconce_lt := OmniLight3D.new()
+		sconce_lt.position = Vector3(w * 0.24, 1.92, d * 0.5 + 0.36)
+		sconce_lt.light_color = Color(1.0, 0.72, 0.36)
+		sconce_lt.light_energy = 1.35
+		sconce_lt.omni_range = 6.0
+		sconce_lt.shadow_enabled = false
+		parent.add_child(sconce_lt)
+
+
+static func _weather_vehicle(n: Node, tint: Color, min_rough: float) -> void:
+	for c in n.get_children():
+		_weather_vehicle(c, tint, min_rough)
+		if c is MeshInstance3D:
+			var mi := c as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			for s in range(mi.mesh.get_surface_count()):
+				var mat: Material = mi.get_active_material(s)
+				if mat is StandardMaterial3D:
+					var m2 := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+					if m2.albedo_color.get_luminance() > 0.35:
+						m2.albedo_color = m2.albedo_color * tint
+					m2.roughness = maxf(m2.roughness, min_rough)
+					m2.metallic = maxf(m2.metallic, 0.10)
+					m2.clearcoat = 0.36
+					m2.clearcoat_roughness = 0.20
+					mi.set_surface_override_material(s, m2)
 
 
 static func _attach_swaying_lantern(parent: Node3D, hook_pos: Vector3, _assets: CascadeAssetBank, swaying: Array, flickers: Array, col: Color, energy: float) -> void:
@@ -567,6 +896,7 @@ static func _attach_swaying_lantern(parent: Node3D, hook_pos: Vector3, _assets: 
 	lt.position = Vector3(0.0, -0.25, 0.0)
 	lt.light_color = col
 	lt.light_energy = energy
+	lt.light_volumetric_fog_energy = 2.6
 	lt.omni_range = 14.0
 	lt.shadow_enabled = false
 	hook.add_child(lt)
@@ -710,6 +1040,21 @@ static func _place_floodlight_stand(parent: Node3D, pos: Vector3, yaw: float) ->
 	spot.spot_angle = 46.0
 	spot.shadow_enabled = false
 	holder.add_child(spot)
+
+
+static func _tag_interactable(parent: Node3D, pos: Vector3, size: Vector3, itype: String, ilabel: String, extra: Dictionary = {}) -> StaticBody3D:
+	var sb := StaticBody3D.new()
+	sb.position = pos
+	sb.set_meta("interact_type", itype)
+	sb.set_meta("interact_label", ilabel)
+	for k in extra.keys():
+		sb.set_meta(k, extra[k])
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new(); bs.size = size
+	cs.shape = bs
+	sb.add_child(cs)
+	parent.add_child(sb)
+	return sb
 
 
 static func _make_box(size: Vector3, mat: Material) -> MeshInstance3D:

@@ -408,6 +408,13 @@ func _sample_site_pos(max_bound: float, min_dist: float, min_elev: float, max_el
 	return best
 
 
+func eval_surface_height_base(x: float, z: float) -> float:
+	var h: float = eval_macro_height(x, z)
+	if noise_elev_detail != null:
+		h += float(noise_elev_detail.get_noise_2d(x, z)) * 4.2
+	return h
+
+
 func _add_structure(
 	kind: int,
 	sname: String,
@@ -417,7 +424,7 @@ func _add_structure(
 	forced_biome: int = -1,
 	tunnel_network: int = -1
 ) -> Vector3:
-	var h: float = eval_macro_height(xz.x, xz.y) + y_bias
+	var h: float = eval_surface_height_base(xz.x, xz.y) + y_bias
 	var pos := Vector3(xz.x, h, xz.y)
 	var site := {
 		"id": structures.size(),
@@ -430,7 +437,7 @@ func _add_structure(
 		"tunnel_network": tunnel_network,
 	}
 	structures.append(site)
-	_register_circle_in_buckets(site_buckets, xz, pad_radius * 1.85, site)
+	_register_circle_in_buckets(site_buckets, xz, pad_radius * 2.1, site)
 	return pos
 
 
@@ -466,12 +473,41 @@ func _route_networks() -> void:
 			StructureKind.RELAY_TOWER: relays.append(p2)
 			StructureKind.SAFE_HOUSE: safehouses.append(p2)
 
-	# 1. Highway backbone linking Crash Site <-> Nearest Gate <-> Hubs <-> Loop Gates (MST + closure)
-	var highway_nodes: Array[Vector2] = [crash_2d]
+	# 1. Continuous 2-Lane State Highway trunk: South Perimeter -> CRASH_SITE -> Nearest Hub -> Hubs/Gates MST
+	var nearest_hub: Vector2 = _find_nearest_point(crash_2d, hubs) if not hubs.is_empty() else Vector2(crash_2d.x, crash_2d.y - 4500.0)
+	var south_entry := Vector2(clampf(crash_2d.x + _rng.randf_range(-360.0, 360.0), -13500.0, 13500.0), clampf(crash_2d.y + 4200.0, 10800.0, 14600.0))
+	var entry_to_crash: Array[Vector2] = _astar_2d(south_entry, crash_2d, costs, cell_size)
+	var crash_to_hub: Array[Vector2] = _astar_2d(crash_2d, nearest_hub, costs, cell_size)
+	if entry_to_crash.size() >= 2 and crash_to_hub.size() >= 2:
+		var trunk_pts: Array[Vector2] = entry_to_crash.duplicate()
+		for ti in range(1, crash_to_hub.size()):
+			trunk_pts.append(crash_to_hub[ti])
+		var smooth_trunk: Array[Vector2] = _smooth_polyline(trunk_pts, 1)
+		# Lock crash_2d exactly onto nearest trunk vertex so the wrecked van is on genuine continuous pavement
+		var best_vi: int = 0
+		var best_d: float = 1e9
+		for vi in range(smooth_trunk.size()):
+			var dv: float = smooth_trunk[vi].distance_squared_to(crash_2d)
+			if dv < best_d:
+				best_d = dv; best_vi = vi
+		smooth_trunk[best_vi] = crash_2d
+		routes.append({"kind": RouteKind.HIGHWAY_PAVED, "points": smooth_trunk, "half_width": 5.2})
+		for si in range(smooth_trunk.size() - 1):
+			_register_segment_in_buckets(road_buckets, {
+				"a": smooth_trunk[si],
+				"b": smooth_trunk[si + 1],
+				"half_width": 5.2,
+				"kind": RouteKind.HIGHWAY_PAVED,
+			})
+	else:
+		_carve_route(south_entry, crash_2d, RouteKind.HIGHWAY_PAVED, 5.2, costs, cell_size)
+		_carve_route(crash_2d, nearest_hub, RouteKind.HIGHWAY_PAVED, 5.2, costs, cell_size)
+
+	var highway_nodes: Array[Vector2] = []
 	highway_nodes.append_array(hubs)
 	highway_nodes.append_array(gates)
 	for edge in _build_mst_edges(highway_nodes):
-		_carve_route(highway_nodes[edge.x], highway_nodes[edge.y], RouteKind.HIGHWAY_PAVED, 4.2, costs, cell_size)
+		_carve_route(highway_nodes[edge.x], highway_nodes[edge.y], RouteKind.HIGHWAY_PAVED, 5.0, costs, cell_size)
 
 	# 2. Rusted Rail Spur linking the 4 Industrial Hubs + 1 outer gate exit
 	if hubs.size() >= 2:
@@ -482,13 +518,15 @@ func _route_networks() -> void:
 			_carve_route(rail_nodes[edge.x], rail_nodes[edge.y], RouteKind.RAIL_SPUR, 3.0, costs, cell_size)
 
 	# 3. Dirt Logging Trails linking Relay Towers & 65% of SafeHouses to nearest Highway/Hub node
+	var branch_anchors: Array[Vector2] = [crash_2d]
+	branch_anchors.append_array(highway_nodes)
 	for r_pos in relays:
-		var nearest: Vector2 = _find_nearest_point(r_pos, highway_nodes)
+		var nearest: Vector2 = _find_nearest_point(r_pos, branch_anchors)
 		_carve_route(r_pos, nearest, RouteKind.LOG_TRAIL_DIRT, 2.4, costs, cell_size)
 	for i in range(safehouses.size()):
 		if i % 4 == 0:
 			continue # Leave ~25% of cabins completely off-trail for pure compass navigation
-		var nearest_sh: Vector2 = _find_nearest_point(safehouses[i], highway_nodes)
+		var nearest_sh: Vector2 = _find_nearest_point(safehouses[i], branch_anchors)
 		_carve_route(safehouses[i], nearest_sh, RouteKind.LOG_TRAIL_DIRT, 2.1, costs, cell_size)
 
 	# 4. Telemetry Power-Line Corridor linking Relay Towers + Crash Site corridor
@@ -496,6 +534,56 @@ func _route_networks() -> void:
 	pwr_nodes.append_array(relays)
 	for edge in _build_mst_edges(pwr_nodes):
 		_carve_direct_corridor(pwr_nodes[edge.x], pwr_nodes[edge.y], RouteKind.POWER_LINE, 5.5)
+
+	# 5. Align Highway Structures (Crash Site, Gates, Hubs) to road tangent & Tunnel Portals downhill
+	_align_structures_to_terrain_and_roads()
+
+
+func _align_structures_to_terrain_and_roads() -> void:
+	for site in structures:
+		var xz := Vector2(float(site["pos"].x), float(site["pos"].z))
+		var skind: int = int(site["kind"])
+		var bk: Vector2i = get_bucket_key(xz.x, xz.y)
+		if skind == StructureKind.CRASH_SITE or skind == StructureKind.QUARANTINE_GATE or skind == StructureKind.INDUSTRIAL_HUB:
+			var best_d: float = 1e9
+			var best_dir := Vector2(0.0, -1.0)
+			for s_var in road_buckets.get(bk, []):
+				var seg: Dictionary = s_var
+				if int(seg["kind"]) != RouteKind.HIGHWAY_PAVED:
+					continue
+				var cp: Vector2 = Geometry2D.get_closest_point_to_segment(xz, seg["a"], seg["b"])
+				var d: float = xz.distance_squared_to(cp)
+				if d < best_d:
+					var ab: Vector2 = seg["b"] - seg["a"]
+					if ab.length_squared() > 0.01:
+						best_d = d
+						best_dir = ab.normalized()
+			if best_d < 40000.0:
+				site["yaw"] = atan2(best_dir.x, best_dir.y)
+		elif skind == StructureKind.TUNNEL_PORTAL:
+			var gx: float = eval_surface_height_base(xz.x + 8.0, xz.y) - eval_surface_height_base(xz.x - 8.0, xz.y)
+			var gz: float = eval_surface_height_base(xz.x, xz.y + 8.0) - eval_surface_height_base(xz.x, xz.y - 8.0)
+			if absf(gx) + absf(gz) > 0.05:
+				site["yaw"] = atan2(-gx, -gz)
+
+		# Sync Y with macro+detail height plus nearest enclave delta so structure pads & site_info align
+		var y_base: float = eval_surface_height_base(xz.x, xz.y)
+		var enc_best_w: float = 0.0
+		var enc_delta: float = 0.0
+		for e_var in enclave_buckets.get(bk, []):
+			var enc: Dictionary = e_var
+			var d_e: float = xz.distance_to(enc["center"])
+			var mr: float = float(enc["max_reach"])
+			if d_e < mr:
+				var w_e: float = 1.0 - smoothstep(float(enc["rad_a"]) * 0.45, mr, d_e)
+				if w_e > enc_best_w:
+					enc_best_w = w_e
+					enc_delta = float(enc["height_delta"]) * w_e
+		site["pos"].y = y_base + enc_delta
+		if skind == StructureKind.CRASH_SITE:
+			crash_site_pos = site["pos"]
+		elif skind == StructureKind.FINALE_CACHE:
+			finale_cache_pos = site["pos"]
 
 
 func _carve_route(a: Vector2, b: Vector2, kind: int, half_w: float, costs: PackedFloat32Array, cell_size: float) -> void:

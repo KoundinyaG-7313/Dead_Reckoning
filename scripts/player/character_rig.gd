@@ -10,6 +10,8 @@ const LOOPING_CLIPS: Array[String] = [
 var skeleton: Skeleton3D
 var anim_player: AnimationPlayer
 var chest_lamp_mount: BoneAttachment3D
+var _rucksack_mesh: Node3D
+var _duffel_mesh: Node3D
 
 var _current_clip: String = ""
 var _idle_variation_timer: float = 0.0
@@ -63,6 +65,7 @@ func _assemble_character() -> void:
 	_apply_nocturnal_material_tuning(skeleton)
 	_configure_animation_loops()
 	_attach_chest_flashlight_socket()
+	_attach_bag_mounts()
 
 	play_locomotion(0.0, true, false, false, 0.0)
 
@@ -184,14 +187,98 @@ func _attach_chest_flashlight_socket() -> void:
 	chest_lamp_mount.add_child(lens)
 
 
+func _attach_bag_mounts() -> void:
+	if skeleton == null:
+		return
+	var leather_tex: Texture2D = DetourUITheme.tex(DetourUITheme.TEX_LEATHER)
+	var pack_mat := StandardMaterial3D.new()
+	pack_mat.albedo_texture = leather_tex
+	pack_mat.albedo_color = Color(0.15, 0.18, 0.13, 1.0)
+	pack_mat.roughness = 0.76
+	var bedroll_mat := ForestMaterials.build_canvas_material(Color(0.24, 0.25, 0.20))
+	var strap_mat := ForestMaterials.build_dark_metal_material(Color(0.32, 0.27, 0.18), 0.42, 0.75)
+
+	if skeleton.find_bone("spine_03") >= 0:
+		var spine_attach := BoneAttachment3D.new()
+		spine_attach.name = "RucksackMount"
+		spine_attach.bone_name = "spine_03"
+		skeleton.add_child(spine_attach)
+
+		_rucksack_mesh = Node3D.new()
+		_rucksack_mesh.position = Vector3(0.0, 0.02, -0.105)
+		_rucksack_mesh.rotation = Vector3(0.06, 0.0, 0.0)
+		spine_attach.add_child(_rucksack_mesh)
+
+		var main_body := MeshInstance3D.new()
+		var cm := CapsuleMesh.new(); cm.radius = 0.105; cm.height = 0.34; cm.radial_segments = 12
+		main_body.mesh = cm; main_body.scale = Vector3(1.10, 1.0, 0.56); main_body.material_override = pack_mat
+		_rucksack_mesh.add_child(main_body)
+
+		for sx_p in [-0.115, 0.115]:
+			var pocket := MeshInstance3D.new()
+			var pm := CapsuleMesh.new(); pm.radius = 0.036; pm.height = 0.20; pm.radial_segments = 10
+			pocket.mesh = pm; pocket.position = Vector3(sx_p, -0.02, -0.005); pocket.scale = Vector3(0.75, 1.0, 0.85)
+			pocket.material_override = pack_mat
+			_rucksack_mesh.add_child(pocket)
+
+		var top_flap := MeshInstance3D.new()
+		var fm := SphereMesh.new(); fm.radius = 0.115; fm.height = 0.14; fm.radial_segments = 12
+		top_flap.mesh = fm; top_flap.position = Vector3(0.0, 0.135, -0.005); top_flap.scale = Vector3(1.02, 0.65, 0.58)
+		top_flap.material_override = bedroll_mat
+		_rucksack_mesh.add_child(top_flap)
+
+		var bedroll := MeshInstance3D.new()
+		var rm := CylinderMesh.new(); rm.top_radius = 0.048; rm.bottom_radius = 0.048; rm.height = 0.28; rm.radial_segments = 10
+		bedroll.mesh = rm; bedroll.rotation.z = PI * 0.5
+		bedroll.position = Vector3(0.0, 0.20, -0.01)
+		bedroll.material_override = bedroll_mat
+		_rucksack_mesh.add_child(bedroll)
+
+		for bx in [-0.065, 0.065]:
+			var strap := MeshInstance3D.new()
+			var sm := BoxMesh.new(); sm.size = Vector3(0.022, 0.24, 0.012)
+			strap.mesh = sm; strap.position = Vector3(bx, 0.06, -0.064)
+			strap.material_override = strap_mat
+			_rucksack_mesh.add_child(strap)
+
+	if skeleton.find_bone("hand_r") >= 0:
+		var hand_attach := BoneAttachment3D.new()
+		hand_attach.name = "DuffelMount"
+		hand_attach.bone_name = "hand_r"
+		skeleton.add_child(hand_attach)
+
+		_duffel_mesh = Node3D.new()
+		_duffel_mesh.position = Vector3(0.02, 0.18, 0.02)
+		_duffel_mesh.rotation = Vector3(0.15, 0.0, 0.08)
+		hand_attach.add_child(_duffel_mesh)
+
+		var d_mat := StandardMaterial3D.new()
+		d_mat.albedo_texture = leather_tex
+		d_mat.albedo_color = Color(0.22, 0.25, 0.19, 1.0)
+		d_mat.roughness = 0.76
+		var d_cyl := MeshInstance3D.new()
+		var dcm := CylinderMesh.new(); dcm.top_radius = 0.095; dcm.bottom_radius = 0.095; dcm.height = 0.42; dcm.radial_segments = 12
+		d_cyl.mesh = dcm; d_cyl.rotation.x = PI * 0.5
+		d_cyl.position = Vector3(0.0, 0.08, 0.0)
+		d_cyl.material_override = d_mat
+		_duffel_mesh.add_child(d_cyl)
+
+
+func set_bag_visuals(has_ruck: bool, has_duffel: bool) -> void:
+	if _rucksack_mesh != null:
+		_rucksack_mesh.visible = has_ruck
+	if _duffel_mesh != null:
+		_duffel_mesh.visible = has_duffel
+
+
 func _apply_nocturnal_material_tuning(skel: Skeleton3D) -> void:
-	# Rebalance garment tints for crisp weathered detail under night lanterns & flashlight
+	# Rain-slick waxed forestry coat & field gear materials catching moonlight & torchlight
 	var overrides: Dictionary = {
-		"Cloth_jacket": {"tint": Color(0.46, 0.42, 0.32, 1.0), "rough": 0.86},
-		"Cloth_shirt": {"tint": Color(0.38, 0.42, 0.46, 1.0), "rough": 0.90},
-		"Cloth_jeans": {"tint": Color(0.28, 0.34, 0.45, 1.0), "rough": 0.88},
-		"Cloth_boots": {"tint": Color(0.25, 0.19, 0.15, 1.0), "rough": 0.66},
-		"Hair_short04": {"tint": Color(0.26, 0.19, 0.14, 1.0), "rough": 0.80}
+		"Cloth_jacket": {"tint": Color(0.24, 0.30, 0.24, 1.0), "rough": 0.54},
+		"Cloth_shirt": {"tint": Color(0.40, 0.43, 0.46, 1.0), "rough": 0.85},
+		"Cloth_jeans": {"tint": Color(0.22, 0.28, 0.38, 1.0), "rough": 0.78},
+		"Cloth_boots": {"tint": Color(0.18, 0.14, 0.11, 1.0), "rough": 0.44},
+		"Hair_short04": {"tint": Color(0.24, 0.18, 0.13, 1.0), "rough": 0.72}
 	}
 	for mi in _collect_meshes(skel):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
