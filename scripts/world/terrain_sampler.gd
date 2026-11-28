@@ -122,6 +122,7 @@ func _sample_with_lists(x: float, z: float, enc_list: Array, road_list: Array, r
 		"enclave_weight": enclave_w,
 		"anomaly": anomaly,
 		"road_dist": road_info["road_dist"],
+		"road_signed": road_info["road_signed"],
 		"road_kind": road_info["road_kind"],
 		"road_hw": road_info["road_hw"],
 		"power_dist": road_info["power_dist"],
@@ -188,17 +189,23 @@ func _compute_height_from_fields(
 	# Enclave relief (sinkholes carve inward, Green Islands lift slightly)
 	h += float(enc_info["height_delta"]) * float(enc_info["weight"])
 
-	# Road/rail bed cross-profile smoothing (ruts & ballast)
+	# Road/rail bed cross-profile smoothing (crowned paved highway + roadside ditch + ruts + ballast)
 	var sw: float = float(site_info["weight"])
 	var rdist: float = float(road_info["road_dist"])
 	var rhw: float = float(road_info["road_hw"])
 	var rkind: int = int(road_info["road_kind"])
-	if rkind >= 0 and rdist < rhw + 4.5:
-		var shoulder: float = 1.0 - smoothstep(rhw * 0.75, rhw + 4.2, rdist)
-		# Sample centerline elevation smoothly without recursive fine noise on roadbeds
+	if rkind >= 0 and rdist < rhw + 7.5:
+		var shoulder: float = 1.0 - smoothstep(rhw * 0.85, rhw + 6.8, rdist)
 		var road_base_y: float = blueprint.eval_macro_height(x, z) + blueprint.noise_elev_detail.get_noise_2d(x, z) * 4.2 + float(enc_info["height_delta"]) * float(enc_info["weight"])
-		h = lerpf(h, road_base_y, shoulder * 0.76)
-		if rkind == WorldBlueprint.RouteKind.LOG_TRAIL_DIRT and rdist < rhw:
+		h = lerpf(h, road_base_y, shoulder * 0.88)
+		if rkind == WorldBlueprint.RouteKind.HIGHWAY_PAVED:
+			if rdist < rhw:
+				var crown: float = 1.0 - pow(clampf(rdist / maxf(0.1, rhw), 0.0, 1.0), 2.0)
+				h += crown * 0.09
+			else:
+				var ditch: float = exp(-pow((rdist - (rhw + 1.65)) / 0.85, 2.0))
+				h -= ditch * 0.40
+		elif rkind == WorldBlueprint.RouteKind.LOG_TRAIL_DIRT and rdist < rhw:
 			var rut: float = exp(-pow((absf(rdist) - 0.92) / 0.35, 2.0))
 			h -= rut * 0.11
 		elif rkind == WorldBlueprint.RouteKind.RAIL_SPUR and rdist < rhw:
@@ -280,13 +287,16 @@ func get_road_info(x: float, z: float) -> Dictionary:
 
 func _eval_road_list(x: float, z: float, list: Array) -> Dictionary:
 	var min_road: float = 1e6
+	var min_signed: float = 999.0
 	var min_kind: int = -1
 	var min_hw: float = 0.0
 	var min_power: float = 1e6
 	var p := Vector2(x, z)
 
 	for seg in list:
-		var cp: Vector2 = Geometry2D.get_closest_point_to_segment(p, seg["a"], seg["b"])
+		var a: Vector2 = seg["a"]
+		var b: Vector2 = seg["b"]
+		var cp: Vector2 = Geometry2D.get_closest_point_to_segment(p, a, b)
 		var d: float = p.distance_to(cp)
 		var kind: int = int(seg["kind"])
 		if kind == WorldBlueprint.RouteKind.POWER_LINE:
@@ -297,9 +307,16 @@ func _eval_road_list(x: float, z: float, list: Array) -> Dictionary:
 				min_road = d
 				min_kind = kind
 				min_hw = float(seg["half_width"])
+				var ab: Vector2 = b - a
+				var ab_len: float = ab.length()
+				if ab_len > 0.001:
+					var dir: Vector2 = ab / ab_len
+					var ap: Vector2 = p - a
+					min_signed = dir.x * ap.y - dir.y * ap.x
 
 	return {
 		"road_dist": min_road,
+		"road_signed": min_signed,
 		"road_kind": min_kind,
 		"road_hw": min_hw,
 		"power_dist": min_power,
@@ -332,11 +349,13 @@ func _eval_site_list(x: float, z: float, list: Array) -> Dictionary:
 	var best_biome: int = -1
 	var p := Vector2(x, z)
 	for site in list:
+		if int(site.get("kind", -1)) == WorldBlueprint.StructureKind.BRIDGE:
+			continue
 		var rad: float = float(site["radius"])
 		var sp := Vector2(site["pos"].x, site["pos"].z)
 		var d: float = p.distance_to(sp)
-		if d < rad * 1.75:
-			var w: float = 1.0 - smoothstep(rad * 0.72, rad * 1.72, d)
+		if d < rad * 2.05:
+			var w: float = 1.0 - smoothstep(rad * 0.85, rad * 2.02, d)
 			if w > best_w:
 				best_w = w
 				best_y = float(site["pos"].y)

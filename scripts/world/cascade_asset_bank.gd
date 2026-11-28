@@ -121,7 +121,10 @@ func _load_tree_buckets() -> void:
 
 func _load_forest_gltf_buckets() -> void:
 	buckets["fern"] = _extract_gltf_meshes(FOREST_BASE + "fern_02/fern_02.gltf", 0.86, false, [], true, true, 0.0, false)
-	buckets["bush"] = _extract_gltf_meshes(FOREST_BASE + "shrub_02/shrub_02.gltf", 0.84, false, [], true, true, 0.0, true)
+	var bushes: Array[Mesh] = []
+	bushes.append_array(_extract_gltf_meshes(FOREST_BASE + "shrub_02/shrub_02.gltf", 0.84, false, [], true, true, 0.0, true))
+	bushes.append_array(_extract_gltf_meshes(PROPS_HD_BASE + "pine_sapling_medium/pine_sapling_medium.gltf", 0.80, true, ["_LOD1", "_LOD2", "_LOD3"], true, true, 0.02, true))
+	buckets["bush"] = bushes
 
 	var low_s: Array[Mesh] = []
 	low_s.append_array(_extract_gltf_meshes(FOREST_BASE + "shrub_01/shrub_01.gltf", 0.86, false, [], true, true, 0.0, false))
@@ -144,6 +147,7 @@ func _load_forest_gltf_buckets() -> void:
 	stumps.append_array(_extract_gltf_meshes(FOREST_BASE + "tree_stump_01/tree_stump_01.gltf", 0.88, false, [], true, true, 0.0, false))
 	stumps.append_array(_extract_gltf_meshes(FOREST_BASE + "tree_stump_02/tree_stump_02.gltf", 0.88, false, [], true, true, 0.0, false))
 	stumps.append_array(_extract_gltf_meshes(FOREST_BASE + "single_root/single_root.gltf", 0.88, false, [], true, true, 0.0, false))
+	stumps.append_array(_extract_gltf_meshes(PROPS_HD_BASE + "pine_roots/pine_roots.gltf", 0.86, false, [], true, true, 0.02, false))
 	buckets["stump"] = stumps
 
 	var quivers: Array[Mesh] = []
@@ -180,6 +184,11 @@ func _build_corridor_meshes() -> void:
 	post.radial_segments = 8
 	post.material = mat_dark_wood
 	guardrail_post_mesh = post
+
+	var wbeam := BoxMesh.new()
+	wbeam.size = Vector3(0.08, 0.30, 4.2)
+	wbeam.material = ForestMaterials.build_dark_metal_material(Color(0.46, 0.48, 0.50), 0.42, 0.88)
+	buckets["hw_guardrail"] = [wbeam] as Array[Mesh]
 
 	# High-poly 2K modular_electricity_poles variants (preset_02 std pole & preset_03 transformer pole)
 	var poles_path: String = PROPS_HD_BASE + "modular_electricity_poles/modular_electricity_poles.gltf"

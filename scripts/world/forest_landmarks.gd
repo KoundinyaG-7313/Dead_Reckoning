@@ -30,9 +30,10 @@ static func _build_creek_bridge_and_signs(terrain: ForestTerrainData, parent: No
 	var bz: float = ForestTerrainData.CREEK_Z_BASE
 	var bx: float = terrain.get_trail_center_x(bz)
 	var dx_dz: float = (terrain.get_trail_center_x(bz + 2.0) - terrain.get_trail_center_x(bz - 2.0)) * 0.25
-	var south_bank_y: float = terrain.get_height(terrain.get_trail_center_x(bz + 6.4), bz + 6.4)
-	var north_bank_y: float = terrain.get_height(terrain.get_trail_center_x(bz - 6.4), bz - 6.4)
-	var deck_y: float = maxf(terrain.get_creek_water_level() + 0.85, maxf(south_bank_y, north_bank_y) + 0.18)
+	var south_bank_y: float = terrain.get_height(terrain.get_trail_center_x(bz + 5.8), bz + 5.8)
+	var north_bank_y: float = terrain.get_height(terrain.get_trail_center_x(bz - 5.8), bz - 5.8)
+	var avg_bank_y: float = (south_bank_y + north_bank_y) * 0.5
+	var deck_y: float = maxf(terrain.get_creek_water_level() + 0.52, minf(maxf(south_bank_y, north_bank_y) + 0.06, avg_bank_y + 0.12))
 
 	var bridge_root := Node3D.new()
 	bridge_root.name = "CreekTimberBridge"
@@ -55,17 +56,18 @@ static func _build_creek_bridge_and_signs(terrain: ForestTerrainData, parent: No
 		beam.position = Vector3(x_beam, -0.30, 0.0)
 		bridge_root.add_child(beam)
 
+	const RAMP_RUN: float = 4.4
 	for end_sign in [-1.0, 1.0]:
 		var local_lip := Vector3(0.0, 0.0, end_sign * (BR_L * 0.5))
-		var tip_world_approx: Vector3 = bridge_root.position + (Basis(Vector3.UP, bridge_root.rotation.y) * Vector3(0.0, 0.0, end_sign * (BR_L * 0.5 + 2.8)))
-		var tip_ground_y: float = terrain.get_height(tip_world_approx.x, tip_world_approx.z) - 0.18
+		var tip_world_approx: Vector3 = bridge_root.position + (Basis(Vector3.UP, bridge_root.rotation.y) * Vector3(0.0, 0.0, end_sign * (BR_L * 0.5 + RAMP_RUN)))
+		var tip_ground_y: float = terrain.get_height(tip_world_approx.x, tip_world_approx.z) - 0.05
 		var local_tip_y: float = tip_ground_y - deck_y
-		var local_tip := Vector3(0.0, local_tip_y, end_sign * (BR_L * 0.5 + 2.8))
+		var local_tip := Vector3(0.0, local_tip_y, end_sign * (BR_L * 0.5 + RAMP_RUN))
 		var delta_v: Vector3 = local_tip - local_lip
 		var ramp_len: float = delta_v.length()
-		var slope_pitch: float = atan2(local_tip_y, 2.8) * (-end_sign)
+		var slope_pitch: float = atan2(local_tip_y, RAMP_RUN) * (-end_sign)
 
-		var ramp := _make_box_mesh(Vector3(BR_W, 0.18, ramp_len + 0.15), mat_planks)
+		var ramp := _make_box_mesh(Vector3(BR_W, 0.18, ramp_len + 0.18), mat_planks)
 		ramp.position = (local_lip + local_tip) * 0.5 + Vector3(0.0, -0.09, 0.0)
 		ramp.rotation.x = slope_pitch
 		bridge_root.add_child(ramp)
@@ -73,7 +75,7 @@ static func _build_creek_bridge_and_signs(terrain: ForestTerrainData, parent: No
 		var ramp_body := StaticBody3D.new()
 		var ramp_col := CollisionShape3D.new()
 		var ramp_box := BoxShape3D.new()
-		ramp_box.size = Vector3(BR_W, 0.22, ramp_len + 0.2)
+		ramp_box.size = Vector3(BR_W, 0.22, ramp_len + 0.22)
 		ramp_col.shape = ramp_box
 		ramp_col.position = ramp.position
 		ramp_col.rotation = ramp.rotation

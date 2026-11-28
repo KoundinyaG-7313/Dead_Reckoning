@@ -64,11 +64,11 @@ static func solve_chunk_props(
 			var lz: float = (float(gz) + rng.randf_range(0.16, 0.84)) * tree_cell
 			var gi: int = _grid_index(lx, lz, grid, stride, step)
 			var site_w: float = site_weights[gi]
-			if site_w > 0.55:
+			if site_w > 0.78:
 				continue
 			var rkind: int = road_kinds[gi]
 			var rdist: float = road_dists[gi]
-			if rkind >= 0 and rdist < road_hws[gi] + 2.5:
+			if rkind >= 0 and rdist < road_hws[gi] + (2.7 if rkind == WorldBlueprint.RouteKind.HIGHWAY_PAVED else 2.2):
 				continue
 			if power_dists[gi] < 6.8:
 				continue
@@ -116,9 +116,9 @@ static func solve_chunk_props(
 			var lx: float = (float(gx) + rng.randf_range(0.15, 0.85)) * rock_cell
 			var lz: float = (float(gz) + rng.randf_range(0.15, 0.85)) * rock_cell
 			var gi: int = _grid_index(lx, lz, grid, stride, step)
-			if site_weights[gi] > 0.65:
+			if site_weights[gi] > 0.60:
 				continue
-			if road_kinds[gi] >= 0 and road_dists[gi] < road_hws[gi] + 1.8:
+			if road_kinds[gi] >= 0 and road_dists[gi] < road_hws[gi] + (3.6 if road_kinds[gi] == WorldBlueprint.RouteKind.HIGHWAY_PAVED else 2.2):
 				continue
 
 			var bid: int = biome_ids[gi]
@@ -162,9 +162,9 @@ static func solve_chunk_props(
 				var lx: float = (float(gx) + rng.randf_range(0.14, 0.86)) * wood_cell
 				var lz: float = (float(gz) + rng.randf_range(0.14, 0.86)) * wood_cell
 				var gi: int = _grid_index(lx, lz, grid, stride, step)
-				if site_weights[gi] > 0.68:
+				if site_weights[gi] > 0.78:
 					continue
-				if road_kinds[gi] >= 0 and road_dists[gi] < road_hws[gi] + 1.5:
+				if road_kinds[gi] >= 0 and road_dists[gi] < road_hws[gi] + (2.1 if road_kinds[gi] == WorldBlueprint.RouteKind.HIGHWAY_PAVED else 1.5):
 					continue
 				var bid: int = biome_ids[gi]
 				var spec: Dictionary = BiomeRegistry.get_spec(bid)
@@ -195,9 +195,9 @@ static func solve_chunk_props(
 				var lx: float = (float(gx) + rng.randf_range(0.12, 0.88)) * bush_cell
 				var lz: float = (float(gz) + rng.randf_range(0.12, 0.88)) * bush_cell
 				var gi: int = _grid_index(lx, lz, grid, stride, step)
-				if site_weights[gi] > 0.70 or riv_dists[gi] < riv_hws[gi] + 1.4:
+				if site_weights[gi] > 0.80 or riv_dists[gi] < riv_hws[gi] + 1.2:
 					continue
-				if road_kinds[gi] >= 0 and road_dists[gi] < road_hws[gi] + 1.4:
+				if road_kinds[gi] >= 0 and road_dists[gi] < road_hws[gi] + (1.8 if road_kinds[gi] == WorldBlueprint.RouteKind.HIGHWAY_PAVED else 1.3):
 					continue
 				var bid: int = biome_ids[gi]
 				var spec: Dictionary = BiomeRegistry.get_spec(bid)
@@ -387,16 +387,18 @@ static func _build_corridor_instances(
 					added += 2
 
 			elif kind == WorldBlueprint.RouteKind.HIGHWAY_PAVED:
-				if normals[gi].y < 0.94:
+				if site_weights[gi] < 0.30 and (normals[gi].y < 0.965 or (s_i % 3 == 0)):
 					init_fn.call("guardrail_post")
+					init_fn.call("hw_guardrail")
 					for side in [-1.0, 1.0]:
-						var gp: Vector2 = p + perp2 * (side * (float(seg["half_width"]) + 0.65))
+						var gp: Vector2 = p + perp2 * (side * (float(seg["half_width"]) + 0.55))
 						var glx: float = gp.x - x0
 						var glz: float = gp.y - z0
 						if glx >= 0.0 and glx < CHUNK_SIZE and glz >= 0.0 and glz < CHUNK_SIZE:
 							var gy: float = _sample_height_bilinear(glx, glz, grid, stride, step, heights)
-							mm_data["guardrail_post"][0].append(Transform3D(Basis(Vector3.UP, yaw), Vector3(glx, gy + 0.42, glz)))
-							added += 1
+							mm_data["guardrail_post"][0].append(Transform3D(Basis(Vector3.UP, yaw), Vector3(glx, gy + 0.38, glz)))
+							mm_data["hw_guardrail"][0].append(Transform3D(Basis(Vector3.UP, yaw), Vector3(glx, gy + 0.62, glz)))
+							added += 2
 
 			elif kind == WorldBlueprint.RouteKind.POWER_LINE:
 				var p_vec := Vector2(lx, lz)
@@ -484,3 +486,4 @@ static func _slope_aligned_basis(nrm: Vector3, yaw: float, max_tilt: float, alig
 	var right: Vector3 = up_dir.cross(fwd).normalized()
 	fwd = right.cross(up_dir).normalized()
 	return Basis(right, up_dir, fwd).rotated(Vector3.RIGHT, max_tilt * 0.25).scaled(Vector3.ONE * sc)
+

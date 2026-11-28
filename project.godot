@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="Signal Lost — Deep Forest World"
-run/main_scene="res://scenes/ForestWorld.tscn"
+config/name="The Detour — Cascade Exclusion Zone"
+run/main_scene="res://scenes/CascadeWorld.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
 [display]

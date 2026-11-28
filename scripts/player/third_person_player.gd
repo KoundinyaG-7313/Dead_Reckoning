@@ -1,6 +1,8 @@
 class_name ThirdPersonPlayer
 extends CharacterBody3D
 
+signal landed_heavy(impact_speed: float)
+
 @export var walk_speed: float = 2.05
 @export var sprint_speed: float = 4.65
 @export var jump_velocity: float = 4.5
@@ -19,8 +21,13 @@ var _cam_mode_idx: int = 0
 var _yaw: float = 0.0
 var _pitch: float = -0.10
 var _was_on_floor: bool = true
+var _last_air_vel_y: float = 0.0
 var _bob_phase: float = 0.0
 var _mouse_warp_skip: int = 0
+
+var controls_locked: bool = false
+var mouse_look_locked: bool = false
+var external_speed_mult: float = 1.0
 
 var rig: CharacterRig
 var camera_pivot: Node3D
@@ -28,6 +35,8 @@ var spring_arm: SpringArm3D
 var camera: Camera3D
 var flashlight: SpotLight3D
 var flashlight_enabled: bool = true
+var is_moving_now: bool = false
+var is_sprinting_now: bool = false
 
 
 func _ready() -> void:
@@ -73,8 +82,19 @@ func apply_origin_shift(shift_vec: Vector3) -> void:
 			mount.global_position -= shift_vec
 
 
+func set_flashlight_diegetic(has_battery: bool, energy: float, col: Color) -> void:
+	if flashlight == null:
+		return
+	flashlight.visible = flashlight_enabled and has_battery
+	flashlight.light_energy = energy
+	flashlight.light_color = col
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if controls_locked:
+		return
+
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not mouse_look_locked:
 		if _mouse_warp_skip > 0:
 			return
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
@@ -86,14 +106,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event is InputEventKey:
 		var ek: InputEventKey = event as InputEventKey
-		if ek.pressed and not ek.echo and ek.keycode == KEY_ESCAPE:
+		if ek.pressed and not ek.echo and ek.keycode == KEY_ESCAPE and not mouse_look_locked:
 			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			else:
 				_mouse_warp_skip = 3
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
-	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not mouse_look_locked:
 		if not DisplayServer.get_name().contains("headless") and not OS.has_environment("NO_MOUSE_CAPTURE"):
 			_mouse_warp_skip = 3
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -111,20 +131,26 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if _mouse_warp_skip > 0:
 		_mouse_warp_skip -= 1
+	if controls_locked:
+		is_moving_now = false
+		is_sprinting_now = false
+		return
+
 	var on_floor_now: bool = is_on_floor()
 
 	if not on_floor_now:
 		velocity.y -= _gravity * delta
-	elif Input.is_action_just_pressed("jump"):
+		_last_air_vel_y = velocity.y
+	elif Input.is_action_just_pressed("jump") and not mouse_look_locked:
 		velocity.y = jump_velocity
 		on_floor_now = false
 
-	var input_vec: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var input_vec := Vector2.ZERO if mouse_look_locked else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var cam_basis := Basis(Vector3.UP, _yaw)
 	var move_dir: Vector3 = (cam_basis * Vector3(input_vec.x, 0.0, input_vec.y)).normalized()
 
-	var is_sprinting: bool = Input.is_action_pressed("sprint") and move_dir.length_squared() > 0.01
-	var target_speed: float = sprint_speed if is_sprinting else walk_speed
+	var is_sprinting: bool = (not mouse_look_locked) and Input.is_action_pressed("sprint") and move_dir.length_squared() > 0.01
+	var target_speed: float = (sprint_speed if is_sprinting else walk_speed) * external_speed_mult
 	var accel: float = 12.0 if on_floor_now else 4.5
 
 	if move_dir.length_squared() > 0.001:
@@ -138,11 +164,17 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	if not _was_on_floor and is_on_floor() and rig != null:
-		rig.play_land_impact()
+	if not _was_on_floor and is_on_floor():
+		if _last_air_vel_y < -8.5:
+			landed_heavy.emit(-_last_air_vel_y)
+		if rig != null:
+			rig.play_land_impact()
+		_last_air_vel_y = 0.0
 	_was_on_floor = is_on_floor()
 
 	var horiz_speed: float = Vector2(velocity.x, velocity.z).length()
+	is_moving_now = horiz_speed > 0.25
+	is_sprinting_now = is_sprinting and is_moving_now
 	if rig != null:
 		rig.update_locomotion(delta, horiz_speed, is_on_floor(), is_sprinting, velocity.y)
 
