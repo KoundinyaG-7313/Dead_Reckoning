@@ -12,7 +12,7 @@ var chunk_streamer: ChunkStreamer
 var player: ThirdPersonPlayer
 var last_preload_stats: Dictionary = {}
 
-# Phase 4 Survival, Clock, Persistence & Diegetic Systems
+# Phase 1-4 Core World, Survival, Clock, Persistence, Audio & Diegetic Systems
 var delta_store: ChunkDeltaStore
 var inventory: SurvivalInventory
 var clock_weather: WorldClockWeather
@@ -20,6 +20,7 @@ var diegetic_ui: DiegeticUIOverlays
 var cold_open: ColdOpenSequence
 var interaction: WorldInteractionController
 var dev_harness: DevPlaytestHarness
+var world_audio: WorldAudioController
 var sky3d: Node = null
 var rain_particles: GPUParticles3D
 var snow_particles: GPUParticles3D
@@ -193,7 +194,16 @@ func _setup_phase4_systems(spawn_world: Vector3) -> void:
 	add_child(interaction)
 	interaction.setup(self, player, inventory, delta_store, clock_weather, diegetic_ui, rain_particles, snow_particles)
 
-	player.landed_heavy.connect(func(spd: float): inventory.apply_fall_damage(spd))
+	world_audio = WorldAudioController.new()
+	world_audio.name = "WorldAudioController"
+	add_child(world_audio)
+	world_audio.setup(player, sampler, floating_origin, clock_weather)
+
+	player.landed_heavy.connect(func(spd: float):
+		inventory.apply_fall_damage(spd)
+		if world_audio != null:
+			world_audio.on_player_landed_heavy(spd)
+	)
 
 	var skip_co: bool = (not enable_cold_open) or OS.has_environment("SKIP_COLD_OPEN") or DisplayServer.get_name().contains("headless")
 	cold_open = ColdOpenSequence.new()
