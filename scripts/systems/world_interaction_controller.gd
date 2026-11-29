@@ -23,7 +23,6 @@ var _spawned_blaze_keys: Dictionary = {}
 var _active_blazes_root: Node3D
 var _flares_root: Node3D
 var _hovered_target: Node = null
-var _barrier_node: Node3D = null  # Phase 5: checkpoint_barrier gantry arm for tween raise
 
 
 func setup(p_world: CascadeWorldBuilder, p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_store: ChunkDeltaStore, p_clock: WorldClockWeather, p_ui: DiegeticUIOverlays, rain: GPUParticles3D, snow: GPUParticles3D) -> void:
@@ -230,61 +229,6 @@ func _try_interact_hovered() -> void:
 				_delta_store.clear_dropped_bag(bkind)
 				_hovered_target.queue_free()
 				_dropped_bag_nodes.erase(bkind)
-		"raise_barrier":
-			# Phase 5: quarantine gate — requires all 3 RF relay towers online
-			if _delta_store.quarantine_gate_open:
-				_ui._show_toast("Quarantine barrier already raised — road is clear.")
-				return
-			var towers_online: int = _delta_store.get_activated_tower_count()
-			if towers_online < _delta_store.TOWERS_NEEDED_FOR_FINALE:
-				_ui._show_toast(
-					"RF relay grid offline (%d / %d active) — barrier control locked." % [towers_online, _delta_store.TOWERS_NEEDED_FOR_FINALE]
-				)
-				return
-			# Raise the barrier arm via tween on the gantry node
-			_delta_store.quarantine_gate_open = true
-			_delta_store.state_changed.emit("quarantine_gate_open", "")
-			_delta_store.add_log_entry(
-				_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(),
-				"QUARANTINE BARRIER RAISED",
-				"All %d relay towers active — emergency override accepted. Road north is open." % _delta_store.TOWERS_NEEDED_FOR_FINALE
-			)
-			_ui._show_toast("BARRIER RAISED — Quarantine override accepted. Head north.")
-			# Find gantry & tween-rotate arm ~90 deg up
-			var gantry: Node3D = null
-			for lm in _streamer.get_active_landmarks():
-				var lnode: Node3D = lm["node"]
-				if is_instance_valid(lnode):
-					var g: Node = lnode.find_child("CheckpointGantry", true, false)
-					if g is Node3D:
-						gantry = g as Node3D
-						break
-			if gantry != null:
-				_barrier_node = gantry
-				var arm: Node3D = gantry.find_child("CheckpointBarrierModel", true, false) as Node3D
-				if arm != null:
-					var tw := arm.create_tween()
-					tw.set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
-					tw.tween_property(arm, "rotation:x", -PI * 0.46, 2.4)
-		"activate_hf":
-			# Phase 5: HF transceiver — triggers finale sequence
-			if _delta_store.finale_triggered:
-				_ui._show_toast("HF signal already transmitted — await rescue.")
-				return
-			if not _delta_store.quarantine_gate_open:
-				_ui._show_toast("Gate still locked — activate all relay towers first.")
-				return
-			_delta_store.finale_triggered = true
-			_delta_store.state_changed.emit("finale_triggered", "")
-			_delta_store.add_log_entry(
-				_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(),
-				"HF SIGNAL TRANSMITTED",
-				"Emergency beacon on 156.80 MHz — Forestry District dispatch responding. Coordinates locked. Hold position."
-			)
-			if _player != null:
-				_player.controls_locked = true
-			if _ui != null:
-				_ui.play_finale_sequence()
 
 
 func throw_road_flare() -> bool:
