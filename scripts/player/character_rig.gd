@@ -4,18 +4,21 @@ extends Node3D
 const CHAR_BASE: String = "res://assets/characters/"
 const LOOPING_CLIPS: Array[String] = [
 	"idle", "idle_breathe", "idle_fidget", "idle_look",
-	"walk", "walk_back", "run", "strafe_left", "strafe_right", "fall"
+	"walk", "walk_back", "run", "strafe_left", "strafe_right", "fall",
+	"crouch_idle", "crouch_walk"
 ]
 
 var skeleton: Skeleton3D
 var anim_player: AnimationPlayer
 var chest_lamp_mount: BoneAttachment3D
+var _body_root: Node3D
 var _rucksack_mesh: Node3D
 var _duffel_mesh: Node3D
 
 var _current_clip: String = ""
 var _idle_variation_timer: float = 0.0
 var _use_look_idle: bool = false
+var _crouch_visual: float = 0.0
 
 
 func _ready() -> void:
@@ -30,9 +33,9 @@ func _assemble_character() -> void:
 
 	var body_inst: Node3D = body_ps.instantiate() as Node3D
 	body_inst.name = "CharacterBase"
-	# Face -Z (standard Godot forward) instead of +Z glTF rest facing
 	body_inst.rotation.y = PI
 	add_child(body_inst)
+	_body_root = body_inst
 
 	skeleton = _find_node_by_class(body_inst, "Skeleton3D") as Skeleton3D
 	anim_player = _find_node_by_class(body_inst, "AnimationPlayer") as AnimationPlayer
@@ -40,7 +43,6 @@ func _assemble_character() -> void:
 		push_error("[CharacterRig] Missing Skeleton3D or AnimationPlayer in base_body_anim.glb")
 		return
 
-	# Attach modular wardrobe + hair onto the single animated Skeleton3D
 	var outfit_parts: Array[String] = [
 		"clothing_shirt.glb",
 		"clothing_jeans.glb",
@@ -67,7 +69,7 @@ func _assemble_character() -> void:
 	_attach_chest_flashlight_socket()
 	_attach_bag_mounts()
 
-	play_locomotion(0.0, true, false, false, 0.0)
+	play_locomotion(0.0, true, false, false, 0.0, false)
 
 
 func update_locomotion(
@@ -75,7 +77,8 @@ func update_locomotion(
 	horiz_speed: float,
 	is_grounded: bool,
 	is_sprinting: bool,
-	vel_y: float
+	vel_y: float,
+	is_crouching: bool = false
 ) -> void:
 	if anim_player == null:
 		return
@@ -89,7 +92,18 @@ func update_locomotion(
 		_idle_variation_timer = 0.0
 		_use_look_idle = false
 
-	play_locomotion(horiz_speed, is_grounded, is_sprinting, _use_look_idle, vel_y)
+	# Smooth procedural crouch posture when dedicated crouch clips aren't in the GLB
+	_crouch_visual = lerpf(_crouch_visual, 1.0 if (is_crouching and is_grounded) else 0.0, minf(1.0, 12.0 * delta))
+	if _body_root != null:
+		var has_native_crouch: bool = anim_player.has_animation("crouch_walk") or anim_player.has_animation("crouch_idle")
+		if not has_native_crouch:
+			_body_root.scale = Vector3(1.0, lerpf(1.0, 0.74, _crouch_visual), 1.0)
+			_body_root.rotation.x = lerpf(0.0, 0.14, _crouch_visual)
+		else:
+			_body_root.scale = Vector3.ONE
+			_body_root.rotation.x = 0.0
+
+	play_locomotion(horiz_speed, is_grounded, is_sprinting, _use_look_idle, vel_y, is_crouching)
 
 
 func play_locomotion(
@@ -97,7 +111,8 @@ func play_locomotion(
 	is_grounded: bool,
 	is_sprinting: bool,
 	look_around: bool,
-	vel_y: float
+	vel_y: float,
+	is_crouching: bool = false
 ) -> void:
 	if anim_player == null:
 		return
@@ -113,14 +128,20 @@ func play_locomotion(
 		else:
 			target = "fall"
 			blend = 0.18
+	elif is_crouching:
+		if horiz_speed > 0.18:
+			target = "crouch_walk" if anim_player.has_animation("crouch_walk") else "walk"
+			speed_scale = clampf(horiz_speed / 1.45, 0.55, 0.95)
+			blend = 0.22
+		else:
+			target = "crouch_idle" if anim_player.has_animation("crouch_idle") else "idle"
+			blend = 0.28
 	elif horiz_speed > 3.25 or (is_sprinting and horiz_speed > 1.8):
 		target = "run"
-		# Reference run speed in clip timing is ~3.6 m/s
 		speed_scale = clampf(horiz_speed / 3.65, 0.85, 1.45)
 		blend = 0.18
 	elif horiz_speed > 0.22:
 		target = "walk"
-		# Reference walk speed in clip timing is ~1.55 m/s
 		speed_scale = clampf(horiz_speed / 1.55, 0.72, 1.45)
 		blend = 0.20
 	else:
@@ -163,7 +184,6 @@ func _attach_chest_flashlight_socket() -> void:
 	chest_lamp_mount.bone_name = "spine_03"
 	skeleton.add_child(chest_lamp_mount)
 
-	# Small physical weathered metal shoulder torch clipped onto left jacket lapel
 	var body := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 0.022
@@ -272,7 +292,6 @@ func set_bag_visuals(has_ruck: bool, has_duffel: bool) -> void:
 
 
 func _apply_nocturnal_material_tuning(skel: Skeleton3D) -> void:
-	# Rain-slick waxed forestry coat & field gear materials catching moonlight & torchlight
 	var overrides: Dictionary = {
 		"Cloth_jacket": {"tint": Color(0.24, 0.30, 0.24, 1.0), "rough": 0.54},
 		"Cloth_shirt": {"tint": Color(0.40, 0.43, 0.46, 1.0), "rough": 0.85},

@@ -36,6 +36,7 @@ var is_active: bool = true
 var _player: ThirdPersonPlayer
 var _inventory: SurvivalInventory
 var _delta_store: ChunkDeltaStore
+var _audio: WorldAudioController
 var _van_cab_pos: Vector3 = Vector3.ZERO
 var _exit_world_pos: Vector3 = Vector3.ZERO
 
@@ -43,6 +44,7 @@ var _van_node: Node3D
 var _door_hinge: Node3D
 var _cam_tween: Tween
 var _door_animating: bool = false
+var _smoke_cough_timer: float = 5.5
 
 var _radio_beat_idx: int = 0
 var _radio_beat_timer: float = 0.0
@@ -61,10 +63,11 @@ var _radio_speaker_lbl: Label
 var _radio_text_lbl: Label
 
 
-func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_store: ChunkDeltaStore, crash_local_origin: Vector3, exit_local_pos: Vector3, skip_immediate: bool = false) -> void:
+func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_store: ChunkDeltaStore, crash_local_origin: Vector3, exit_local_pos: Vector3, skip_immediate: bool = false, p_audio: WorldAudioController = null) -> void:
 	_player = p_player
 	_inventory = p_inv
 	_delta_store = p_store
+	_audio = p_audio
 	_van_cab_pos = crash_local_origin + Vector3(0.0, 0.35, 0.0)
 	_exit_world_pos = exit_local_pos
 	layer = 40
@@ -76,6 +79,11 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_store: Chunk
 		return
 
 	_locate_live_van_nodes()
+
+	if _audio != null:
+		_audio.force_sheltered = true
+		_audio.play_gear_sfx("van_warning", -8.0, 1.0)
+		_audio.play_voice_tag("gasp", -5.0, 0.96)
 
 	if _player != null:
 		_player.controls_locked = true
@@ -91,6 +99,8 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_store: Chunk
 func force_complete_immediately() -> void:
 	is_active = false
 	stage = Stage.CUTOFF_DONE
+	if _audio != null:
+		_audio.force_sheltered = false
 	if _player != null:
 		_player.visible = true
 		_player._apply_camera_mode()
@@ -113,6 +123,11 @@ func _process(delta: float) -> void:
 		return
 	if stage < Stage.RADIO_NARRATION:
 		escape_timer_sec += delta
+		_smoke_cough_timer -= delta
+		if _smoke_cough_timer <= 0.0:
+			_smoke_cough_timer = randf_range(6.0, 10.5)
+			if _audio != null:
+				_audio.play_voice_tag("cough", -6.0, randf_range(0.95, 1.04))
 		if _vignette != null:
 			var pulse: float = 0.24 + 0.08 * sin(escape_timer_sec * 4.4)
 			_vignette.color = Color(0.04, 0.015, 0.01, pulse)
@@ -148,18 +163,26 @@ func _unhandled_input(event: InputEvent) -> void:
 	match stage:
 		Stage.IMPACT_SEATBELT:
 			if ek.keycode == KEY_F:
+				if _audio != null:
+					_audio.play_gear_sfx("van_seatbelt", 1.0, 1.0)
 				stage = Stage.GRAB_BAGS
 				_animate_camera_to_van_marker("GrabBagMarker", 0.42, Vector3(0.0, -0.45, 0.0))
 				_refresh_stage_text()
 				get_viewport().set_input_as_handled()
 		Stage.GRAB_BAGS:
 			if ek.keycode == KEY_E:
+				if _audio != null:
+					_audio.play_gear_sfx("van_body_move", 0.5, 0.96)
+					_audio.play_gear_sfx("pickup", -2.0, 0.94)
 				stage = Stage.CROUCH_ACROSS
 				_animate_camera_to_van_marker("CrouchDoorMarker", 0.48, Vector3(0.0, 0.0, 0.0))
 				_refresh_stage_text()
 				get_viewport().set_input_as_handled()
 		Stage.CROUCH_ACROSS:
 			if ek.keycode == KEY_C:
+				if _audio != null:
+					_audio.play_gear_sfx("van_body_move", 1.0, 1.04)
+					_audio.play_voice_tag("breath_exertion", -6.0, 1.0)
 				stage = Stage.KICK_DOOR
 				_animate_camera_to_van_marker("DoorKickMarker", 0.35, Vector3(0.0, 0.0, 0.0))
 				_refresh_stage_text()
@@ -218,7 +241,14 @@ func _animate_camera_to_van_marker(marker_name: String, dur: float, offset_euler
 
 
 func _play_door_kick_and_exit() -> void:
-	# Headless or missing tween scene skips directly out cleanly
+	# Play heavy metal kick + door swing + vocal effort + let storm audio rush in!
+	if _audio != null:
+		_audio.force_sheltered = false
+		_audio.play_gear_sfx("van_door_kick", 3.5, 0.92)
+		_audio.play_gear_sfx("van_door_open", 2.5, 0.96)
+		_audio.play_gear_sfx("breaker_throw", 0.5, 0.78)
+		_audio.play_voice_tag("jump_effort", -2.5, 0.95)
+
 	if DisplayServer.get_name().contains("headless") or _van_node == null or not is_instance_valid(_van_node):
 		_step_out_into_rain()
 		return
@@ -239,8 +269,9 @@ func _play_door_kick_and_exit() -> void:
 
 
 func _step_out_into_rain() -> void:
-	# Unlock player control immediately outdoors — ZERO modal manual overlay!
 	stage = Stage.RADIO_NARRATION
+	if _audio != null:
+		_audio.force_sheltered = false
 	var out_pos: Vector3 = _get_van_exit_pos()
 	if _door_hinge != null and is_instance_valid(_door_hinge):
 		_door_hinge.rotation.y = 1.18
@@ -272,6 +303,8 @@ func _step_out_into_rain() -> void:
 func _apply_radio_beat() -> void:
 	if _radio_subtitle_box == null or _radio_beat_idx >= DISPATCH_BEATS.size():
 		return
+	if _audio != null:
+		_audio.play_gear_sfx("radio_squelch", -7.0, randf_range(0.95, 1.06))
 	var beat: Dictionary = DISPATCH_BEATS[_radio_beat_idx]
 	_radio_beat_timer = float(beat["dur"])
 	_radio_speaker_lbl.text = "RADIO CARRIER · 148.42 MHz"
@@ -332,7 +365,6 @@ func _build_ui() -> void:
 	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_vignette)
 
-	# 1. Minimalist RE3-Styled Bottom Action Strip inside Van Cab
 	_cab_strip = PanelContainer.new()
 	_cab_strip.anchor_left = 0.5; _cab_strip.anchor_right = 0.5
 	_cab_strip.anchor_top = 0.80; _cab_strip.anchor_bottom = 0.80
@@ -378,7 +410,6 @@ func _build_ui() -> void:
 	_smoke_bar.add_theme_stylebox_override("fill", bar_fg)
 	timer_hb.add_child(_smoke_bar)
 
-	# 2. Single-Play Cinematic Radio Narration Subtitles (non-blocking, bottom center)
 	_radio_subtitle_box = PanelContainer.new()
 	_radio_subtitle_box.anchor_left = 0.22; _radio_subtitle_box.anchor_right = 0.78
 	_radio_subtitle_box.anchor_top = 0.83; _radio_subtitle_box.anchor_bottom = 0.94

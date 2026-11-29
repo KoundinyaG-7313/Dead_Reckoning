@@ -1,17 +1,27 @@
 class_name DevPlaytestHarness
 extends CanvasLayer
 
-## Minimal Phase 1 dev/playtest pause, quick-save/load, volume & sky/season tester overlay.
-## Replaced by full menus and settings in Phase 6.
+## Minimal Phase 1 dev/playtest pause, quick-save/load, volume, skybox tester & dev-only freecam.
+## Remove or replace with full menus and settings in Phase 6.
 
 var is_open: bool = false
+var freecam_active: bool = false
 
 var _world: CascadeWorldBuilder
 var _panel: PanelContainer
 var _status_lbl: Label
 var _feedback_lbl: Label
+var _freecam_hud_lbl: Label
 var _master_slider: HSlider
 var _sfx_slider: HSlider
+
+# Dev-only freecam state (F8 toggle)
+var _freecam: Camera3D = null
+var _freecam_yaw: float = 0.0
+var _freecam_pitch: float = 0.0
+var _freecam_speed: float = 28.0
+var _prev_rig_visible: bool = true
+var _stream_accum: float = 0.0
 
 
 func setup(p_world: CascadeWorldBuilder) -> void:
@@ -22,6 +32,32 @@ func setup(p_world: CascadeWorldBuilder) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and freecam_active and not is_open and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		if mm.relative.length() <= 160.0:
+			_freecam_yaw -= mm.relative.x * 0.0024
+			_freecam_pitch = clampf(_freecam_pitch - mm.relative.y * 0.0024, deg_to_rad(-88.0), deg_to_rad(88.0))
+		get_viewport().set_input_as_handled()
+		return
+
+	if event is InputEventMouseButton and freecam_active and not is_open:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed:
+			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+				_freecam_speed = clampf(_freecam_speed * 1.25, 3.0, 450.0)
+				_update_freecam_hud()
+				get_viewport().set_input_as_handled()
+				return
+			elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				_freecam_speed = clampf(_freecam_speed / 1.25, 3.0, 450.0)
+				_update_freecam_hud()
+				get_viewport().set_input_as_handled()
+				return
+			elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+				get_viewport().set_input_as_handled()
+				return
+
 	if not (event is InputEventKey):
 		return
 	var ek: InputEventKey = event as InputEventKey
@@ -31,12 +67,117 @@ func _unhandled_input(event: InputEvent) -> void:
 	if ek.keycode == KEY_F1 or ek.keycode == KEY_P:
 		toggle_menu()
 		get_viewport().set_input_as_handled()
-	elif ek.keycode == KEY_F5:
+	elif ek.keycode == KEY_F6:
 		quick_save()
 		get_viewport().set_input_as_handled()
 	elif ek.keycode == KEY_F9:
 		quick_load()
 		get_viewport().set_input_as_handled()
+	elif ek.keycode == KEY_F8:
+		toggle_freecam()
+		get_viewport().set_input_as_handled()
+	elif freecam_active and not is_open and ek.keycode == KEY_T:
+		_teleport_player_to_freecam()
+		get_viewport().set_input_as_handled()
+	elif freecam_active and not is_open and ek.keycode == KEY_ESCAPE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
+		get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	if not freecam_active or is_open or _freecam == null or not is_instance_valid(_freecam):
+		return
+
+	_freecam.rotation = Vector3(_freecam_pitch, _freecam_yaw, 0.0)
+
+	var move := Vector3.ZERO
+	if Input.is_key_pressed(KEY_W) or Input.is_action_pressed("move_forward"):
+		move -= _freecam.global_transform.basis.z
+	if Input.is_key_pressed(KEY_S) or Input.is_action_pressed("move_back"):
+		move += _freecam.global_transform.basis.z
+	if Input.is_key_pressed(KEY_A) or Input.is_action_pressed("move_left"):
+		move -= _freecam.global_transform.basis.x
+	if Input.is_key_pressed(KEY_D) or Input.is_action_pressed("move_right"):
+		move += _freecam.global_transform.basis.x
+	if Input.is_key_pressed(KEY_E) or Input.is_key_pressed(KEY_SPACE):
+		move += Vector3.UP
+	if Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_CTRL):
+		move -= Vector3.UP
+
+	if move.length_squared() > 0.0001:
+		var mult: float = 3.2 if Input.is_key_pressed(KEY_SHIFT) else 1.0
+		_freecam.global_position += move.normalized() * _freecam_speed * mult * delta
+
+	# Keep world chunks streaming around the freecam while inspecting the 64km map
+	_stream_accum += delta
+	if _stream_accum >= 0.25 and _world != null and _world.chunk_streamer != null and _world.floating_origin != null:
+		_stream_accum = 0.0
+		var fc_world: Vector3 = _world.floating_origin.local_to_world(_freecam.global_position)
+		_world.chunk_streamer.step_streaming(fc_world)
+		_update_freecam_hud()
+
+
+func toggle_freecam() -> void:
+	if _world == null or _world.player == null:
+		return
+
+	if not freecam_active:
+		if is_open:
+			toggle_menu()
+		freecam_active = true
+		if _freecam == null or not is_instance_valid(_freecam):
+			_freecam = Camera3D.new()
+			_freecam.name = "DevFreecam"
+			_freecam.far = 2400.0
+			_freecam.fov = 74.0
+			_world.add_child(_freecam)
+
+		var src_cam: Camera3D = _world.player.camera
+		if src_cam != null:
+			_freecam.global_transform = src_cam.global_transform
+		else:
+			_freecam.global_position = _world.player.global_position + Vector3(0.0, 2.0, 0.0)
+		var eul: Vector3 = _freecam.global_transform.basis.get_euler()
+		_freecam_yaw = eul.y
+		_freecam_pitch = clampf(eul.x, deg_to_rad(-88.0), deg_to_rad(88.0))
+		_freecam.current = true
+
+		_prev_rig_visible = _world.player.rig.visible if _world.player.rig != null else true
+		if _world.player.rig != null:
+			_world.player.rig.visible = true
+		_world.player.controls_locked = true
+		if not DisplayServer.get_name().contains("headless") and not OS.has_environment("NO_MOUSE_CAPTURE"):
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_freecam_hud_lbl.visible = true
+		_update_freecam_hud()
+		_set_feedback("DEV FREECAM ON [F8]  (Wheel=Speed, Shift=Boost, T=Teleport Player)")
+	else:
+		freecam_active = false
+		if _freecam != null and is_instance_valid(_freecam):
+			_freecam.current = false
+		if _world.player.camera != null:
+			_world.player.camera.current = true
+		if _world.player.rig != null:
+			_world.player.rig.visible = not _world.player.is_first_person
+		_world.player.controls_locked = false
+		_freecam_hud_lbl.visible = false
+		_set_feedback("DEV FREECAM OFF")
+
+
+func _teleport_player_to_freecam() -> void:
+	if _world == null or _freecam == null or not is_instance_valid(_freecam) or _world.floating_origin == null:
+		return
+	var fc_world: Vector3 = _world.floating_origin.local_to_world(_freecam.global_position)
+	toggle_freecam()
+	_world.teleport_player_to_world(Vector2(fc_world.x, fc_world.z))
+	_set_feedback("Teleported player to (%.0f, %.0f)" % [fc_world.x, fc_world.z])
+
+
+func _update_freecam_hud() -> void:
+	if _freecam_hud_lbl == null or _freecam == null or not is_instance_valid(_freecam) or _world == null or _world.floating_origin == null:
+		return
+	var wp: Vector3 = _world.floating_origin.local_to_world(_freecam.global_position)
+	_freecam_hud_lbl.text = "DEV FREECAM [F8]  |  SPEED: %.0f m/s (Wheel / Shift)  |  E/Q Up/Down  |  T: Teleport Player  |  POS: (%.0f, %.0f, %.0f)" % [_freecam_speed, wp.x, wp.y, wp.z]
 
 
 func toggle_menu() -> void:
@@ -185,11 +326,20 @@ func _on_sfx_vol_changed(val: float) -> void:
 
 
 func _build_ui() -> void:
+	# Minimal top banner shown only while Dev Freecam is active
+	_freecam_hud_lbl = Label.new()
+	_freecam_hud_lbl.anchor_left = 0.0; _freecam_hud_lbl.anchor_right = 1.0
+	_freecam_hud_lbl.offset_top = 10; _freecam_hud_lbl.offset_bottom = 34
+	_freecam_hud_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_freecam_hud_lbl.visible = false
+	DetourUITheme.style_label(_freecam_hud_lbl, DetourUITheme.FONT_MONO, 12, DetourUITheme.C_CAUTION_AMBER)
+	add_child(_freecam_hud_lbl)
+
 	_panel = PanelContainer.new()
 	_panel.anchor_left = 0.5; _panel.anchor_right = 0.5
 	_panel.anchor_top = 0.5; _panel.anchor_bottom = 0.5
 	_panel.offset_left = -245; _panel.offset_right = 245
-	_panel.offset_top = -255; _panel.offset_bottom = 255
+	_panel.offset_top = -275; _panel.offset_bottom = 275
 	_panel.visible = false
 	_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.03, 0.035, 0.042, 0.94), DetourUITheme.C_BORDER_SUBTLE, 22, 18))
 	add_child(_panel)
@@ -215,7 +365,7 @@ func _build_ui() -> void:
 	vb.add_child(btn_row)
 
 	var save_btn := Button.new()
-	save_btn.text = "QUICK SAVE [F5]"
+	save_btn.text = "QUICK SAVE [F6]"
 	save_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	DetourUITheme.style_clean_button(save_btn, DetourUITheme.C_FINE_GREEN, 12)
 	save_btn.pressed.connect(quick_save)
@@ -227,6 +377,12 @@ func _build_ui() -> void:
 	DetourUITheme.style_clean_button(load_btn, DetourUITheme.C_CAUTION_AMBER, 12)
 	load_btn.pressed.connect(quick_load)
 	btn_row.add_child(load_btn)
+
+	var fc_btn := Button.new()
+	fc_btn.text = "TOGGLE DEV FREECAM [F8]  |  FP/TP [F5]"
+	DetourUITheme.style_clean_button(fc_btn, DetourUITheme.C_SILVER, 11)
+	fc_btn.pressed.connect(toggle_freecam)
+	vb.add_child(fc_btn)
 
 	# Sky / Time / Season Dev Tester
 	var sky_lbl := Label.new()
