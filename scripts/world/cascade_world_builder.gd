@@ -164,7 +164,7 @@ func _spawn_player_at_world(world_pos: Vector3) -> void:
 	add_child(player)
 	if player.camera != null:
 		player.camera.far = 900.0
-	var look_target := blueprint.crash_site_pos
+	var look_target: Vector3 = blueprint.crash_site_pos
 	var yaw: float = atan2(-(look_target.x - world_pos.x), -(look_target.z - world_pos.z))
 	player.set_initial_heading(yaw)
 	_tracked_nodes = [player]
