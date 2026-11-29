@@ -1,28 +1,50 @@
 class_name ThirdPersonPlayer
 extends CharacterBody3D
 
+signal jumped(from_crouch: bool)
+signal landed(impact_speed: float, fall_height_m: float)
 signal landed_heavy(impact_speed: float)
+signal crouch_changed(crouching: bool)
+signal camera_mode_changed(mode_name: String, is_first_person: bool)
 
+@export var crouch_speed: float = 1.15
 @export var walk_speed: float = 2.05
 @export var sprint_speed: float = 4.65
-@export var jump_velocity: float = 4.5
+@export var jump_velocity: float = 4.65
 @export var turn_speed: float = 11.5
 @export var mouse_sensitivity: float = 0.0024
 @export var capture_mouse_on_ready: bool = true
 
 const CAMERA_MODES: Array = [
-	{"name": "OverShoulder", "offset": Vector3(0.48, 0.10, 0.0), "length": 2.85, "fov": 62.0},
-	{"name": "MediumChase", "offset": Vector3(0.26, 0.22, 0.0), "length": 3.55, "fov": 65.0},
-	{"name": "WideForest", "offset": Vector3(0.0, 0.42, 0.0), "length": 4.75, "fov": 68.0}
+	{"name": "FirstPerson", "first_person": true, "offset": Vector3.ZERO, "length": 0.0, "fov": 74.0},
+	{"name": "OverShoulder", "first_person": false, "offset": Vector3(0.48, 0.10, 0.0), "length": 2.85, "fov": 62.0},
+	{"name": "MediumChase", "first_person": false, "offset": Vector3(0.26, 0.22, 0.0), "length": 3.55, "fov": 65.0},
+	{"name": "WideForest", "first_person": false, "offset": Vector3(0.0, 0.42, 0.0), "length": 4.75, "fov": 68.0}
 ]
 
+const STAND_CAPSULE_H: float = 1.72
+const CROUCH_CAPSULE_H: float = 1.12
+const STAND_CAM_Y: float = 1.32
+const CROUCH_CAM_Y: float = 0.86
+const STAND_FP_EYE_Y: float = 1.56
+const CROUCH_FP_EYE_Y: float = 1.00
+const COYOTE_TIME_SEC: float = 0.12
+const JUMP_BUFFER_SEC: float = 0.12
+
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
-var _cam_mode_idx: int = 0
+var _cam_mode_idx: int = 1        # Default OverShoulder; F5 toggles FirstPerson <-> ThirdPerson
+var _last_tp_mode_idx: int = 1
 var _yaw: float = 0.0
 var _pitch: float = -0.10
 var _was_on_floor: bool = true
 var _last_air_vel_y: float = 0.0
+var _air_peak_y: float = 0.0
+var _coyote_timer: float = 0.0
+var _jump_buffer_timer: float = 0.0
 var _bob_phase: float = 0.0
+var _cam_land_dip: float = 0.0
+var _crouch_blend: float = 0.0
+var _crouch_toggled: bool = false
 var _mouse_warp_skip: int = 0
 
 var controls_locked: bool = false
@@ -30,13 +52,19 @@ var mouse_look_locked: bool = false
 var external_speed_mult: float = 1.0
 
 var rig: CharacterRig
+var col_shape: CollisionShape3D
 var camera_pivot: Node3D
 var spring_arm: SpringArm3D
 var camera: Camera3D
 var flashlight: SpotLight3D
 var flashlight_enabled: bool = true
+
 var is_moving_now: bool = false
 var is_sprinting_now: bool = false
+var is_crouching_now: bool = false
+var is_first_person: bool = false
+var current_horiz_speed: float = 0.0
+var current_slope_deg: float = 0.0
 
 
 func _ready() -> void:
@@ -44,15 +72,20 @@ func _ready() -> void:
 	floor_snap_length = 0.35
 
 	rig = get_node_or_null("CharacterRig") as CharacterRig
+	col_shape = get_node_or_null("CollisionShape3D") as CollisionShape3D
 	camera_pivot = get_node_or_null("CameraPivot") as Node3D
 	spring_arm = get_node_or_null("CameraPivot/SpringArm3D") as SpringArm3D
 	camera = get_node_or_null("CameraPivot/SpringArm3D/ThirdPersonCamera") as Camera3D
 	flashlight = get_node_or_null("FlashlightMount/ExplorerFlashlight") as SpotLight3D
 
+	if col_shape != null and col_shape.shape != null:
+		col_shape.shape = col_shape.shape.duplicate()
+
 	_yaw = rotation.y
+	_air_peak_y = global_position.y
 	if camera_pivot != null:
 		camera_pivot.top_level = true
-		camera_pivot.global_position = global_position + Vector3(0.0, 1.32, 0.0)
+		camera_pivot.global_position = global_position + Vector3(0.0, STAND_CAM_Y, 0.0)
 		camera_pivot.rotation = Vector3(_pitch, _yaw, 0.0)
 
 	_apply_camera_mode()
@@ -67,13 +100,16 @@ func _ready() -> void:
 func set_initial_heading(yaw_rad: float) -> void:
 	rotation.y = yaw_rad
 	_yaw = yaw_rad
+	_air_peak_y = global_position.y
 	if camera_pivot != null:
-		camera_pivot.global_position = global_position + Vector3(0.0, 1.32, 0.0)
+		var cam_y: float = lerpf(STAND_FP_EYE_Y, CROUCH_FP_EYE_Y, _crouch_blend) if is_first_person else lerpf(STAND_CAM_Y, CROUCH_CAM_Y, _crouch_blend)
+		camera_pivot.global_position = global_position + Vector3(0.0, cam_y, 0.0)
 		camera_pivot.rotation = Vector3(_pitch, _yaw, 0.0)
 
 
 func apply_origin_shift(shift_vec: Vector3) -> void:
 	global_position -= shift_vec
+	_air_peak_y -= shift_vec.y
 	if camera_pivot != null:
 		camera_pivot.global_position -= shift_vec
 	if flashlight != null:
@@ -90,6 +126,15 @@ func set_flashlight_diegetic(has_battery: bool, energy: float, col: Color) -> vo
 	flashlight.light_color = col
 
 
+func toggle_first_person() -> void:
+	if is_first_person:
+		_cam_mode_idx = _last_tp_mode_idx
+	else:
+		_last_tp_mode_idx = _cam_mode_idx if _cam_mode_idx > 0 else 1
+		_cam_mode_idx = 0
+	_apply_camera_mode()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if controls_locked:
 		return
@@ -98,20 +143,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _mouse_warp_skip > 0:
 			return
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
-		# Reject compositor pointer-warp spikes on focus/capture transitions
 		if mm.relative.length() > 140.0:
 			return
 		_yaw -= mm.relative.x * mouse_sensitivity
-		_pitch = clampf(_pitch - mm.relative.y * mouse_sensitivity, deg_to_rad(-58.0), deg_to_rad(52.0))
+		var min_p: float = deg_to_rad(-82.0) if is_first_person else deg_to_rad(-58.0)
+		var max_p: float = deg_to_rad(80.0) if is_first_person else deg_to_rad(52.0)
+		_pitch = clampf(_pitch - mm.relative.y * mouse_sensitivity, min_p, max_p)
 
 	if event is InputEventKey:
 		var ek: InputEventKey = event as InputEventKey
-		if ek.pressed and not ek.echo and ek.keycode == KEY_ESCAPE and not mouse_look_locked:
-			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-			else:
-				_mouse_warp_skip = 3
-				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if ek.pressed and not ek.echo and not mouse_look_locked:
+			if ek.keycode == KEY_ESCAPE:
+				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+				else:
+					_mouse_warp_skip = 3
+					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			elif ek.keycode == KEY_C:
+				_crouch_toggled = not _crouch_toggled
+			elif ek.keycode == KEY_F5:
+				toggle_first_person()
+				get_viewport().set_input_as_handled()
 
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not mouse_look_locked:
 		if not DisplayServer.get_name().contains("headless") and not OS.has_environment("NO_MOUSE_CAPTURE"):
@@ -125,7 +177,20 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event.is_action_pressed("toggle_camera_mode"):
 		_cam_mode_idx = (_cam_mode_idx + 1) % CAMERA_MODES.size()
+		if _cam_mode_idx > 0:
+			_last_tp_mode_idx = _cam_mode_idx
 		_apply_camera_mode()
+
+
+func _has_headroom_to_stand() -> bool:
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return true
+	var from_p: Vector3 = global_position + Vector3(0.0, CROUCH_CAPSULE_H * 0.9, 0.0)
+	var to_p: Vector3 = global_position + Vector3(0.0, STAND_CAPSULE_H + 0.08, 0.0)
+	var q := PhysicsRayQueryParameters3D.create(from_p, to_p)
+	q.exclude = [get_rid()]
+	return space.intersect_ray(q).is_empty()
 
 
 func _physics_process(delta: float) -> void:
@@ -134,84 +199,173 @@ func _physics_process(delta: float) -> void:
 	if controls_locked:
 		is_moving_now = false
 		is_sprinting_now = false
+		current_horiz_speed = 0.0
 		return
 
 	var on_floor_now: bool = is_on_floor()
+	if on_floor_now:
+		_coyote_timer = COYOTE_TIME_SEC
+		_air_peak_y = global_position.y
+	else:
+		_coyote_timer = maxf(0.0, _coyote_timer - delta)
+		_air_peak_y = maxf(_air_peak_y, global_position.y)
 
-	if not on_floor_now:
-		velocity.y -= _gravity * delta
-		_last_air_vel_y = velocity.y
-	elif Input.is_action_just_pressed("jump") and not mouse_look_locked:
-		velocity.y = jump_velocity
-		on_floor_now = false
+	if not mouse_look_locked and Input.is_action_just_pressed("jump"):
+		_jump_buffer_timer = JUMP_BUFFER_SEC
+	else:
+		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
 
 	var input_vec := Vector2.ZERO if mouse_look_locked else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var cam_basis := Basis(Vector3.UP, _yaw)
 	var move_dir: Vector3 = (cam_basis * Vector3(input_vec.x, 0.0, input_vec.y)).normalized()
 
-	var is_sprinting: bool = (not mouse_look_locked) and Input.is_action_pressed("sprint") and move_dir.length_squared() > 0.01
-	var target_speed: float = (sprint_speed if is_sprinting else walk_speed) * external_speed_mult
-	var accel: float = 12.0 if on_floor_now else 4.5
+	var sprint_pressed: bool = (not mouse_look_locked) and Input.is_action_pressed("sprint") and move_dir.length_squared() > 0.01
+	var ctrl_crouch: bool = (not mouse_look_locked) and Input.is_key_pressed(KEY_CTRL)
+	if sprint_pressed and _crouch_toggled and _has_headroom_to_stand():
+		_crouch_toggled = false
+
+	var want_crouch: bool = (_crouch_toggled or ctrl_crouch) and not sprint_pressed
+	var next_crouch: bool = want_crouch or (is_crouching_now and not _has_headroom_to_stand())
+	if next_crouch != is_crouching_now:
+		is_crouching_now = next_crouch
+		crouch_changed.emit(is_crouching_now)
+
+	# Smoothly adjust collision capsule height for crouching
+	_crouch_blend = lerpf(_crouch_blend, 1.0 if is_crouching_now else 0.0, minf(1.0, 12.0 * delta))
+	if col_shape != null and col_shape.shape is CapsuleShape3D:
+		var cap := col_shape.shape as CapsuleShape3D
+		var target_h: float = lerpf(STAND_CAPSULE_H, CROUCH_CAPSULE_H, _crouch_blend)
+		cap.height = target_h
+		col_shape.position.y = target_h * 0.5
+
+	# Jump with coyote time & jump buffer
+	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0:
+		var was_crouched: bool = is_crouching_now
+		if is_crouching_now and _has_headroom_to_stand():
+			_crouch_toggled = false
+			is_crouching_now = false
+			crouch_changed.emit(false)
+		velocity.y = jump_velocity * (0.88 if was_crouched else 1.0)
+		_coyote_timer = 0.0
+		_jump_buffer_timer = 0.0
+		on_floor_now = false
+		_air_peak_y = global_position.y
+		jumped.emit(was_crouched)
+	elif not on_floor_now:
+		velocity.y -= _gravity * delta
+		_last_air_vel_y = velocity.y
+
+	# Slope-aware target speed (uphill grade slows slightly, downhill carries slight momentum)
+	var is_sprinting: bool = sprint_pressed and not is_crouching_now
+	var base_speed: float = crouch_speed if is_crouching_now else (sprint_speed if is_sprinting else walk_speed)
+	var slope_mult: float = 1.0
+	current_slope_deg = 0.0
+	if on_floor_now:
+		var fn: Vector3 = get_floor_normal()
+		current_slope_deg = rad_to_deg(acos(clampf(fn.dot(Vector3.UP), -1.0, 1.0)))
+		if move_dir.length_squared() > 0.01 and current_slope_deg > 8.0:
+			var slope_dir := Vector3(fn.x, 0.0, fn.z).normalized()
+			var along: float = move_dir.dot(slope_dir)
+			slope_mult = clampf(1.0 + along * (current_slope_deg / 45.0) * 0.22, 0.72, 1.12)
+
+	var target_speed: float = base_speed * external_speed_mult * slope_mult
+	var accel: float = (13.0 if not is_crouching_now else 10.0) if on_floor_now else 4.2
 
 	if move_dir.length_squared() > 0.001:
 		velocity.x = move_toward(velocity.x, move_dir.x * target_speed, accel * delta * 3.0)
 		velocity.z = move_toward(velocity.z, move_dir.z * target_speed, accel * delta * 3.0)
-		var target_yaw: float = atan2(-move_dir.x, -move_dir.z)
-		rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, turn_speed * delta))
+		if is_first_person:
+			rotation.y = lerp_angle(rotation.y, _yaw, minf(1.0, 18.0 * delta))
+		else:
+			var target_yaw: float = atan2(-move_dir.x, -move_dir.z)
+			rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, turn_speed * delta))
 	else:
-		velocity.x = move_toward(velocity.x, 0.0, 14.0 * delta)
-		velocity.z = move_toward(velocity.z, 0.0, 14.0 * delta)
+		var decel: float = 15.0 if on_floor_now else 2.2
+		velocity.x = move_toward(velocity.x, 0.0, decel * delta)
+		velocity.z = move_toward(velocity.z, 0.0, decel * delta)
+		if is_first_person:
+			rotation.y = lerp_angle(rotation.y, _yaw, minf(1.0, 14.0 * delta))
 
 	move_and_slide()
 
 	if not _was_on_floor and is_on_floor():
-		if _last_air_vel_y < -8.5:
-			landed_heavy.emit(-_last_air_vel_y)
+		var impact_spd: float = maxf(0.0, -_last_air_vel_y)
+		var fall_h: float = maxf(0.0, _air_peak_y - global_position.y)
+		if impact_spd > 1.8 or fall_h > 0.22:
+			_cam_land_dip = clampf(impact_spd * 0.022, 0.03, 0.24)
+			landed.emit(impact_spd, fall_h)
+		if impact_spd > 8.5:
+			landed_heavy.emit(impact_spd)
 		if rig != null:
 			rig.play_land_impact()
 		_last_air_vel_y = 0.0
+		_air_peak_y = global_position.y
 	_was_on_floor = is_on_floor()
 
-	var horiz_speed: float = Vector2(velocity.x, velocity.z).length()
-	is_moving_now = horiz_speed > 0.25
+	current_horiz_speed = Vector2(velocity.x, velocity.z).length()
+	is_moving_now = current_horiz_speed > 0.22
 	is_sprinting_now = is_sprinting and is_moving_now
 	if rig != null:
-		rig.update_locomotion(delta, horiz_speed, is_on_floor(), is_sprinting, velocity.y)
+		rig.update_locomotion(delta, current_horiz_speed, is_on_floor(), is_sprinting, velocity.y, is_crouching_now)
 
-	_update_camera_and_flashlight(delta, horiz_speed, is_sprinting)
+	_update_camera_and_flashlight(delta, current_horiz_speed, is_sprinting)
 
 
 func _update_camera_and_flashlight(delta: float, horiz_speed: float, is_sprinting: bool) -> void:
+	_cam_land_dip = lerpf(_cam_land_dip, 0.0, minf(1.0, 10.0 * delta))
+
+	if horiz_speed > 0.25 and is_on_floor():
+		var bob_rate: float = 11.8 if is_sprinting else (5.4 if is_crouching_now else 7.4)
+		_bob_phase += delta * bob_rate * clampf(horiz_speed / (sprint_speed if is_sprinting else walk_speed), 0.55, 1.25)
+
+	var bob_amp: float = (0.042 if is_sprinting else (0.012 if is_crouching_now else 0.024)) if is_first_person else (0.032 if is_sprinting else (0.010 if is_crouching_now else 0.018))
+	var cam_bob_y: float = absf(cos(_bob_phase)) * bob_amp if (horiz_speed > 0.25 and is_on_floor()) else 0.0
+
 	if camera_pivot != null:
-		var pivot_target: Vector3 = global_position + Vector3(0.0, 1.32, 0.0)
-		camera_pivot.global_position = camera_pivot.global_position.lerp(pivot_target, minf(1.0, 16.0 * delta))
+		var base_cam_y: float = lerpf(STAND_FP_EYE_Y, CROUCH_FP_EYE_Y, _crouch_blend) if is_first_person else lerpf(STAND_CAM_Y, CROUCH_CAM_Y, _crouch_blend)
+		var pivot_target: Vector3 = global_position + Vector3(0.0, base_cam_y + cam_bob_y - _cam_land_dip, 0.0)
+		var follow_spd: float = 28.0 if is_first_person else 16.0
+		camera_pivot.global_position = camera_pivot.global_position.lerp(pivot_target, minf(1.0, follow_spd * delta))
 		camera_pivot.rotation = Vector3(_pitch, _yaw, 0.0)
 
 	if camera != null:
 		var cfg: Dictionary = CAMERA_MODES[_cam_mode_idx]
-		var target_fov: float = float(cfg["fov"]) + (4.5 if is_sprinting and horiz_speed > 2.5 else 0.0)
-		camera.fov = lerpf(camera.fov, target_fov, minf(1.0, 6.0 * delta))
+		var fov_delta: float = 5.0 if (is_sprinting and horiz_speed > 2.5) else (-2.5 if is_crouching_now else 0.0)
+		camera.fov = lerpf(camera.fov, float(cfg["fov"]) + fov_delta, minf(1.0, 6.0 * delta))
 
 	if flashlight != null:
-		# Offset emitter ahead of chest and clamp beam yaw inside forward torso cone so orbiting camera never blows out own shoulder
 		var mount: Node3D = flashlight.get_parent() as Node3D
 		if mount != null:
-			if horiz_speed > 0.3:
-				_bob_phase += delta * (11.5 if is_sprinting else 7.2)
-			var sway_x: float = sin(_bob_phase * 0.5) * (0.014 if horiz_speed > 0.3 else 0.004)
-			var sway_y: float = absf(cos(_bob_phase)) * (0.020 if horiz_speed > 0.3 else 0.005)
-			var rel_yaw: float = clampf(wrapf(_yaw - rotation.y, -PI, PI), -deg_to_rad(52.0), deg_to_rad(52.0))
-			var beam_yaw: float = rotation.y + rel_yaw
-			var aim_rot := Basis.from_euler(Vector3(_pitch + sway_x * 0.7, beam_yaw, 0.0))
-			var chest_pos: Vector3 = global_position + (Basis(Vector3.UP, rotation.y) * Vector3(-0.14 + sway_x, 1.40 + sway_y, -0.26))
-			mount.global_position = chest_pos + (-aim_rot.z * 0.24)
-			mount.global_transform.basis = mount.global_transform.basis.slerp(aim_rot, minf(1.0, 10.0 * delta))
+			var sway_x: float = sin(_bob_phase * 0.5) * (0.016 if is_sprinting else (0.006 if is_crouching_now else 0.012)) if horiz_speed > 0.3 else sin(Time.get_ticks_msec() * 0.0012) * 0.004
+			var sway_y: float = absf(cos(_bob_phase)) * (0.022 if is_sprinting else (0.008 if is_crouching_now else 0.016)) if horiz_speed > 0.3 else 0.004
+			if is_first_person:
+				var aim_rot := Basis.from_euler(Vector3(_pitch + sway_x * 0.5, _yaw, 0.0))
+				var eye_y: float = lerpf(STAND_FP_EYE_Y, CROUCH_FP_EYE_Y, _crouch_blend) - 0.14
+				var hand_off: Vector3 = Basis(Vector3.UP, _yaw) * Vector3(0.18 + sway_x, eye_y + sway_y - _cam_land_dip * 0.5, -0.18)
+				mount.global_position = global_position + hand_off
+				mount.global_transform.basis = mount.global_transform.basis.slerp(aim_rot, minf(1.0, 18.0 * delta))
+			else:
+				var rel_yaw: float = clampf(wrapf(_yaw - rotation.y, -PI, PI), -deg_to_rad(52.0), deg_to_rad(52.0))
+				var beam_yaw: float = rotation.y + rel_yaw
+				var aim_rot := Basis.from_euler(Vector3(_pitch + sway_x * 0.7, beam_yaw, 0.0))
+				var chest_y: float = lerpf(1.40, 0.94, _crouch_blend)
+				var chest_pos: Vector3 = global_position + (Basis(Vector3.UP, rotation.y) * Vector3(-0.14 + sway_x, chest_y + sway_y - _cam_land_dip * 0.5, -0.26))
+				mount.global_position = chest_pos + (-aim_rot.z * 0.24)
+				mount.global_transform.basis = mount.global_transform.basis.slerp(aim_rot, minf(1.0, 10.0 * delta))
 
 
 func _apply_camera_mode() -> void:
-	if spring_arm == null or camera == null:
-		return
 	var cfg: Dictionary = CAMERA_MODES[_cam_mode_idx]
-	spring_arm.position = cfg["offset"]
-	spring_arm.spring_length = float(cfg["length"])
-	camera.fov = float(cfg["fov"])
+	is_first_person = bool(cfg.get("first_person", false))
+	if rig != null:
+		rig.visible = not is_first_person
+	if spring_arm != null:
+		spring_arm.position = cfg["offset"]
+		spring_arm.spring_length = float(cfg["length"])
+	if camera != null:
+		camera.fov = float(cfg["fov"])
+	if is_first_person:
+		_pitch = clampf(_pitch, deg_to_rad(-82.0), deg_to_rad(80.0))
+	else:
+		_pitch = clampf(_pitch, deg_to_rad(-58.0), deg_to_rad(52.0))
+	camera_mode_changed.emit(String(cfg["name"]), is_first_person)

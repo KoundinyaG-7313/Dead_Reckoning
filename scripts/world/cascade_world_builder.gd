@@ -197,7 +197,7 @@ func _setup_phase4_systems(spawn_world: Vector3) -> void:
 	world_audio = WorldAudioController.new()
 	world_audio.name = "WorldAudioController"
 	add_child(world_audio)
-	world_audio.setup(player, sampler, floating_origin, clock_weather)
+	world_audio.setup(player, sampler, floating_origin, clock_weather, inventory, delta_store)
 
 	player.landed_heavy.connect(func(spd: float):
 		inventory.apply_fall_damage(spd)
@@ -211,7 +211,7 @@ func _setup_phase4_systems(spawn_world: Vector3) -> void:
 	add_child(cold_open)
 	var crash_local: Vector3 = floating_origin.world_to_local(blueprint.crash_site_pos)
 	var exit_local: Vector3 = floating_origin.world_to_local(spawn_world)
-	cold_open.setup(player, inventory, delta_store, crash_local, exit_local, skip_co)
+	cold_open.setup(player, inventory, delta_store, crash_local, exit_local, skip_co, world_audio)
 
 	dev_harness = DevPlaytestHarness.new()
 	dev_harness.name = "DevPlaytestHarness"

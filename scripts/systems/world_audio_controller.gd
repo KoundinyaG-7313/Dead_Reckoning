@@ -1,34 +1,59 @@
 class_name WorldAudioController
 extends Node
 
-## Phase 1 Core Spatial Audio & World SFX Controller.
-## Loads sourced external CC0 audio clips from res://assets/audio/... gracefully
-## (stays silent without errors until audio files are dropped into the folders).
+## Phase 1 Rich Spatial Audio, Locomotion Foley & Physiological Audio Controller.
+## Drives:
+## - Separate Walk / Run / Jump / Land surface-aware footsteps (3D collider + terrain)
+## - Dynamic male protagonist breathing (exertion/stamina, hypothermia shivering, gasps)
+## - Vocal jump efforts, heavy-landing pain grunts, and ash/rot biome coughs
+## - Dynamic BPM-scaled heartbeat on low health, hypothermia, or rising dread/insanity
+## - Bulletproof continuous Weather & Biome ambient loops, spatial river rushing,
+##   and indoor/van-cab shelter LPF + reverb occlusion
 
 const AUDIO_ROOT: String = "res://assets/audio/"
 const FOOTSTEP_DIR: String = AUDIO_ROOT + "footsteps/"
 const WEATHER_DIR: String = AUDIO_ROOT + "weather/"
 const AMBIENCE_DIR: String = AUDIO_ROOT + "ambience/"
 const SFX_DIR: String = AUDIO_ROOT + "sfx/"
+const VOICE_DIR: String = AUDIO_ROOT + "voice/"
+const BODY_DIR: String = AUDIO_ROOT + "body/"
 
-const WALK_STRIDE_M: float = 1.45
-const SPRINT_STRIDE_M: float = 2.05
+const CROUCH_STRIDE_M: float = 1.05
+const WALK_STRIDE_M: float = 1.48
+const SPRINT_STRIDE_M: float = 1.95
 const SFX_POOL_SIZE: int = 8
+
+## External tension/insanity hook (0.0 calm .. 1.0 panic) for Phase 9/10 encounters & relays
+var dread_level: float = 0.0
+## Forced indoor/cab shelter state (e.g., while trapped inside the wrecked van during Cold Open)
+var force_sheltered: bool = false
 
 var _player: ThirdPersonPlayer
 var _sampler: TerrainSampler
 var _origin: FloatingOrigin
 var _clock: WorldClockWeather
+var _inventory: SurvivalInventory
+var _delta_store: ChunkDeltaStore
 
-var _footstep_banks: Dictionary = {} # surface_tag -> Array[AudioStream]
-var _sfx_banks: Dictionary = {}      # tag -> Array[AudioStream]
-var _loop_players: Dictionary = {}   # loop_key -> AudioStreamPlayer
-var _footstep_player: AudioStreamPlayer
-var _gear_player: AudioStreamPlayer
-var _river_player: AudioStreamPlayer3D
+var _footstep_banks: Dictionary = {} # surface_tag -> { "flat": [], "walk": [], "run": [], "jump": [] }
+var _last_clip_idx: Dictionary = {}
+var _sfx_banks: Dictionary = {}
+var _voice_banks: Dictionary = {}
+var _loop_players: Dictionary = {}
+
+var _foot_players: Array[AudioStreamPlayer] = []
+var _foot_idx: int = 0
+var _gear_players: Array[AudioStreamPlayer] = []
+var _gear_idx: int = 0
+var _land_player: AudioStreamPlayer
+var _voice_player: AudioStreamPlayer
+var _breath_player: AudioStreamPlayer
+var _heart_player: AudioStreamPlayer
 var _ui_player: AudioStreamPlayer
+var _river_player: AudioStreamPlayer3D
 var _sfx_pool: Array[AudioStreamPlayer3D] = []
 var _sfx_pool_idx: int = 0
+var _heartbeat_clip: AudioStream = null
 
 var _last_local_pos: Vector3 = Vector3.ZERO
 var _stride_accum: float = 0.0
@@ -38,32 +63,53 @@ var _indoor_target: float = 0.0
 var _ray_timer: float = 0.0
 var _current_surface: String = "forest"
 
-# Cached DSP effects (from default_bus_layout.tres)
+var _exertion: float = 0.0
+var _breath_timer: float = 1.6
+var _heart_timer: float = 0.8
+var _cough_timer: float = 18.0
+
 var _amb_lpf: AudioEffectLowPassFilter = null
 var _wx_lpf: AudioEffectLowPassFilter = null
 var _foot_rev: AudioEffectReverb = null
 var _sfx_rev: AudioEffectReverb = null
 
 
-func setup(p_player: ThirdPersonPlayer, p_sampler: TerrainSampler, p_origin: FloatingOrigin, p_clock: WorldClockWeather) -> void:
+func setup(
+	p_player: ThirdPersonPlayer,
+	p_sampler: TerrainSampler,
+	p_origin: FloatingOrigin,
+	p_clock: WorldClockWeather,
+	p_inventory: SurvivalInventory = null,
+	p_delta_store: ChunkDeltaStore = null
+) -> void:
 	_player = p_player
 	_sampler = p_sampler
 	_origin = p_origin
 	_clock = p_clock
+	_inventory = p_inventory
+	_delta_store = p_delta_store
 
 	if _player != null:
 		_last_local_pos = _player.global_position
 		_last_flashlight_on = _player.flashlight_enabled
+		if _player.has_signal("jumped"):
+			_player.jumped.connect(_on_player_jumped)
+		if _player.has_signal("landed"):
+			_player.landed.connect(_on_player_landed)
+		if _player.has_signal("crouch_changed"):
+			_player.crouch_changed.connect(_on_player_crouch_changed)
 
 	_cache_bus_effects()
 	_scan_audio_libraries()
 	_build_players()
 
 	if not DisplayServer.get_name().contains("headless"):
-		print("[WorldAudio] Loaded %d footstep banks, %d sfx banks, %d ambient loops" % [
+		print("[WorldAudio] Loaded %d footstep surfaces, %d sfx, %d voice banks, %d loops, heartbeat=%s" % [
 			_footstep_banks.size(),
 			_sfx_banks.size(),
+			_voice_banks.size(),
 			_loop_players.size(),
+			str(_heartbeat_clip != null),
 		])
 
 
@@ -87,13 +133,28 @@ func _cache_bus_effects() -> void:
 
 func _scan_audio_libraries() -> void:
 	for surf in ["forest", "mud", "gravel", "asphalt", "rock", "snow", "ash", "water", "wood", "metal"]:
-		var clips := _load_dir_streams(FOOTSTEP_DIR + String(surf))
-		if not clips.is_empty():
-			_footstep_banks[String(surf)] = clips
+		var s_str: String = String(surf)
+		var base_dir: String = FOOTSTEP_DIR + s_str
+		var flat: Array = _load_dir_streams(base_dir)
+		var walk_c: Array = _load_dir_streams(base_dir + "/walk")
+		var run_c: Array = _load_dir_streams(base_dir + "/run")
+		var jump_c: Array = _load_dir_streams(base_dir + "/jump")
+		if not flat.is_empty() or not walk_c.is_empty() or not run_c.is_empty() or not jump_c.is_empty():
+			_footstep_banks[s_str] = {
+				"flat": flat,
+				"walk": walk_c,
+				"run": run_c,
+				"jump": jump_c,
+			}
 
-	for tag in ["flashlight_click", "pickup", "breaker_throw", "generator_start", "door_creak", "land_heavy", "compass_click", "paper_turn"]:
+	for tag in [
+		"flashlight_click", "pickup", "breaker_throw", "generator_start",
+		"door_creak", "land_heavy", "compass_click", "paper_turn",
+		"van_seatbelt", "van_body_move", "van_door_open", "van_door_kick",
+		"van_warning", "radio_squelch"
+	]:
 		var t_str: String = String(tag)
-		var clips := _load_dir_streams(SFX_DIR + t_str)
+		var clips: Array = _load_dir_streams(SFX_DIR + t_str)
 		if clips.is_empty():
 			var single := _try_load_audio(SFX_DIR + t_str)
 			if single != null:
@@ -101,18 +162,57 @@ func _scan_audio_libraries() -> void:
 		if not clips.is_empty():
 			_sfx_banks[t_str] = clips
 
+	for vtag in ["breath_normal", "breath_exertion", "breath_cold", "jump_effort", "land_pain", "cough", "gasp"]:
+		var v_str: String = String(vtag)
+		var vclips: Array = _load_dir_streams(VOICE_DIR + v_str)
+		if vclips.is_empty():
+			var vsingle := _try_load_audio(VOICE_DIR + v_str)
+			if vsingle != null:
+				vclips.append(vsingle)
+		if not vclips.is_empty():
+			_voice_banks[v_str] = vclips
+
+	_heartbeat_clip = _try_load_audio(BODY_DIR + "heartbeat")
+	if _heartbeat_clip == null:
+		var hb_clips: Array = _load_dir_streams(BODY_DIR)
+		if not hb_clips.is_empty():
+			_heartbeat_clip = hb_clips[0] as AudioStream
+
 
 func _build_players() -> void:
-	# Player-owned footsteps & gear use 2D players so third-person camera boom distance doesn't mute them
-	_footstep_player = AudioStreamPlayer.new()
-	_footstep_player.name = "FootstepPlayer"
-	_footstep_player.bus = _safe_bus("Footsteps")
-	add_child(_footstep_player)
+	for i in 3:
+		var fp := AudioStreamPlayer.new()
+		fp.name = "FootstepPlayer_%d" % i
+		fp.bus = _safe_bus("Footsteps")
+		add_child(fp)
+		_foot_players.append(fp)
 
-	_gear_player = AudioStreamPlayer.new()
-	_gear_player.name = "GearSfxPlayer"
-	_gear_player.bus = _safe_bus("WorldSFX")
-	add_child(_gear_player)
+	for i in 4:
+		var gp := AudioStreamPlayer.new()
+		gp.name = "GearSfxPlayer_%d" % i
+		gp.bus = _safe_bus("WorldSFX")
+		add_child(gp)
+		_gear_players.append(gp)
+
+	_land_player = AudioStreamPlayer.new()
+	_land_player.name = "LandingImpactPlayer"
+	_land_player.bus = _safe_bus("Footsteps")
+	add_child(_land_player)
+
+	_voice_player = AudioStreamPlayer.new()
+	_voice_player.name = "VoiceEffortPlayer"
+	_voice_player.bus = _safe_bus("WorldSFX")
+	add_child(_voice_player)
+
+	_breath_player = AudioStreamPlayer.new()
+	_breath_player.name = "BreathPlayer"
+	_breath_player.bus = _safe_bus("WorldSFX")
+	add_child(_breath_player)
+
+	_heart_player = AudioStreamPlayer.new()
+	_heart_player.name = "HeartbeatPlayer"
+	_heart_player.bus = _safe_bus("Master")
+	add_child(_heart_player)
 
 	_ui_player = AudioStreamPlayer.new()
 	_ui_player.name = "UISfxPlayer"
@@ -143,6 +243,11 @@ func _build_players() -> void:
 			ap.bus = _safe_bus(String(loop_defs[k][1]))
 			ap.stream = stream
 			ap.volume_db = -60.0
+			# Bulletproof restart if WAV import loop_end isn't set
+			ap.finished.connect(func():
+				if is_instance_valid(ap):
+					ap.play()
+			)
 			add_child(ap)
 			ap.play()
 			_loop_players[String(k)] = ap
@@ -156,6 +261,10 @@ func _build_players() -> void:
 		_river_player.unit_size = 14.0
 		_river_player.max_distance = 75.0
 		_river_player.volume_db = -60.0
+		_river_player.finished.connect(func():
+			if is_instance_valid(_river_player):
+				_river_player.play()
+		)
 		add_child(_river_player)
 		_river_player.play()
 
@@ -164,38 +273,103 @@ func _physics_process(delta: float) -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
 
-	_step_shelter_occlusion(delta)
+	_step_shelter_and_critical_muffle(delta)
 	_step_footsteps_and_gear()
+	_step_breathing_and_heartbeat(delta)
 	_step_weather_and_ambience(delta)
 
 
-func _step_shelter_occlusion(delta: float) -> void:
-	_ray_timer -= delta
-	if _ray_timer <= 0.0:
-		_ray_timer = 0.25
-		var space := _player.get_world_3d().direct_space_state
-		if space != null:
-			var from_p: Vector3 = _player.global_position + Vector3(0.0, 1.5, 0.0)
-			var to_p: Vector3 = from_p + Vector3(0.0, 8.0, 0.0)
-			var q := PhysicsRayQueryParameters3D.create(from_p, to_p)
-			q.exclude = [_player.get_rid()]
-			var hit := space.intersect_ray(q)
-			_indoor_target = 1.0 if not hit.is_empty() else 0.0
+func _step_shelter_and_critical_muffle(delta: float) -> void:
+	if force_sheltered:
+		_indoor_target = 1.0
+	else:
+		_ray_timer -= delta
+		if _ray_timer <= 0.0:
+			_ray_timer = 0.25
+			var space := _player.get_world_3d().direct_space_state
+			if space != null:
+				var from_p: Vector3 = _player.global_position + Vector3(0.0, 1.5, 0.0)
+				var to_p: Vector3 = from_p + Vector3(0.0, 8.0, 0.0)
+				var q := PhysicsRayQueryParameters3D.create(from_p, to_p)
+				q.exclude = [_player.get_rid()]
+				var hit := space.intersect_ray(q)
+				_indoor_target = 1.0 if not hit.is_empty() else 0.0
 
 	_indoor_factor = lerpf(_indoor_factor, _indoor_target, clampf(delta * 4.5, 0.02, 1.0))
 
+	var crit_muffle: float = 0.0
+	if _inventory != null and _inventory.health < 25.0:
+		crit_muffle = maxf(crit_muffle, clampf((25.0 - _inventory.health) / 20.0, 0.0, 1.0))
+	if dread_level > 0.70:
+		crit_muffle = maxf(crit_muffle, clampf((dread_level - 0.70) / 0.30, 0.0, 1.0))
+
+	var muffle: float = maxf(_indoor_factor, crit_muffle * 0.85)
 	if _amb_lpf != null:
-		_amb_lpf.cutoff_hz = lerpf(20500.0, 1400.0, _indoor_factor)
+		_amb_lpf.cutoff_hz = lerpf(20500.0, 1250.0, muffle)
 	if _wx_lpf != null:
-		_wx_lpf.cutoff_hz = lerpf(20500.0, 920.0, _indoor_factor)
+		_wx_lpf.cutoff_hz = lerpf(20500.0, 840.0, muffle)
 	if _foot_rev != null:
 		_foot_rev.wet = lerpf(0.0, 0.22, _indoor_factor)
 	if _sfx_rev != null:
 		_sfx_rev.wet = lerpf(0.0, 0.24, _indoor_factor)
 
 
+func _step_breathing_and_heartbeat(delta: float) -> void:
+	var target_exert: float = 0.0
+	if _player.is_sprinting_now:
+		target_exert = 0.85 + clampf(_player.current_slope_deg / 40.0, 0.0, 0.15)
+	elif _player.is_moving_now and _player.current_slope_deg > 16.0:
+		target_exert = 0.42
+	if _inventory != null and _inventory.energy < 40.0:
+		target_exert = maxf(target_exert, clampf((40.0 - _inventory.energy) / 40.0, 0.0, 1.0))
+
+	var rate: float = 0.45 if target_exert > _exertion else 0.18
+	_exertion = lerpf(_exertion, target_exert, clampf(delta * rate, 0.005, 1.0))
+
+	var is_freezing: bool = (_inventory != null and _inventory.warmth < 32.0)
+
+	_breath_timer -= delta
+	if _breath_timer <= 0.0 and _breath_player != null and not _breath_player.playing:
+		if _exertion > 0.32 and _voice_banks.has("breath_exertion"):
+			_play_voice_clip(_breath_player, "breath_exertion", lerpf(-14.0, -3.5, _exertion), randf_range(0.94, 1.08))
+			_breath_timer = lerpf(2.2, 0.95, _exertion)
+		elif is_freezing and _voice_banks.has("breath_cold"):
+			var cold_t: float = clampf((32.0 - _inventory.warmth) / 32.0, 0.0, 1.0)
+			_play_voice_clip(_breath_player, "breath_cold", lerpf(-13.0, -4.5, cold_t), randf_range(0.95, 1.05))
+			_breath_timer = lerpf(3.4, 1.6, cold_t)
+		elif _voice_banks.has("breath_normal") and _exertion > 0.12:
+			_play_voice_clip(_breath_player, "breath_normal", -17.0, randf_range(0.96, 1.04))
+			_breath_timer = randf_range(3.6, 5.2)
+		else:
+			_breath_timer = 1.2
+
+	_cough_timer -= delta
+	if _cough_timer <= 0.0:
+		_cough_timer = randf_range(22.0, 48.0)
+		if (_current_surface == "ash" or is_freezing) and _voice_banks.has("cough") and _voice_player != null and not _voice_player.playing:
+			_play_voice_clip(_voice_player, "cough", -7.5, randf_range(0.94, 1.04))
+
+	if _heartbeat_clip != null and _heart_player != null:
+		var stress: float = clampf(dread_level, 0.0, 1.0)
+		if _inventory != null:
+			if _inventory.health < 45.0:
+				stress = maxf(stress, clampf((45.0 - _inventory.health) / 40.0, 0.0, 1.0))
+			if _inventory.warmth < 25.0:
+				stress = maxf(stress, clampf((25.0 - _inventory.warmth) / 25.0, 0.0, 0.85))
+		if stress > 0.08:
+			_heart_timer -= delta
+			if _heart_timer <= 0.0:
+				var bpm: float = lerpf(64.0, 134.0, stress)
+				_heart_timer = 60.0 / bpm
+				_heart_player.stream = _heartbeat_clip
+				_heart_player.volume_db = lerpf(-22.0, 1.0, stress)
+				_heart_player.pitch_scale = lerpf(0.92, 1.14, stress)
+				_heart_player.play()
+		else:
+			_heart_timer = 0.25
+
+
 func _step_footsteps_and_gear() -> void:
-	# Flashlight click detection
 	if _player.flashlight_enabled != _last_flashlight_on:
 		_last_flashlight_on = _player.flashlight_enabled
 		play_gear_sfx("flashlight_click", -2.0)
@@ -204,22 +378,37 @@ func _step_footsteps_and_gear() -> void:
 	var horiz_d: float = Vector2(cur_pos.x - _last_local_pos.x, cur_pos.z - _last_local_pos.z).length()
 	_last_local_pos = cur_pos
 
-	# Ignore teleports or floating-origin shifts
 	if horiz_d > 5.0:
 		return
 
-	if _player.is_on_floor() and horiz_d > 0.002:
+	if _player.is_on_floor() and horiz_d > 0.002 and not _player.controls_locked:
+		var spd: float = _player.current_horiz_speed
+		var is_crouch: bool = _player.is_crouching_now
+		var is_sprint: bool = _player.is_sprinting_now
+		var stride_len: float = CROUCH_STRIDE_M if is_crouch else lerpf(WALK_STRIDE_M, SPRINT_STRIDE_M, clampf((spd - _player.walk_speed) / maxf(0.1, _player.sprint_speed - _player.walk_speed), 0.0, 1.0))
 		_stride_accum += horiz_d
-		var stride_len: float = SPRINT_STRIDE_M if _player.is_sprinting_now else WALK_STRIDE_M
 		if _stride_accum >= stride_len:
-			_stride_accum = 0.0
+			_stride_accum -= stride_len
 			_current_surface = _detect_surface_tag()
-			_play_footstep(_current_surface, _player.is_sprinting_now)
+			_play_dynamic_footstep(_current_surface, spd, is_crouch, is_sprint, _player.current_slope_deg)
 	else:
-		_stride_accum = minf(_stride_accum, 0.35)
+		_stride_accum = minf(_stride_accum, 0.55)
 
 
 func _detect_surface_tag() -> String:
+	var space := _player.get_world_3d().direct_space_state
+	if space != null:
+		var from_p: Vector3 = _player.global_position + Vector3(0.0, 0.35, 0.0)
+		var to_p: Vector3 = _player.global_position + Vector3(0.0, -0.45, 0.0)
+		var q := PhysicsRayQueryParameters3D.create(from_p, to_p)
+		q.exclude = [_player.get_rid()]
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			var col_obj: Node = hit.get("collider") as Node
+			var tag_from_col: String = _infer_surface_from_node_hierarchy(col_obj)
+			if not tag_from_col.is_empty():
+				return tag_from_col
+
 	if _clock != null and _clock.snow_cover >= 0.42:
 		return "snow"
 	if _sampler == null or _origin == null:
@@ -239,27 +428,155 @@ func _detect_surface_tag() -> String:
 	return String(BiomeRegistry.get_spec(bid).get("surface_tag", "forest"))
 
 
-func _play_footstep(surface_tag: String, is_sprinting: bool) -> void:
-	var bank: Array = _footstep_banks.get(surface_tag, _footstep_banks.get("forest", []))
-	if bank.is_empty() or _footstep_player == null:
+func _infer_surface_from_node_hierarchy(n: Node) -> String:
+	var cur: Node = n
+	var depth: int = 0
+	while cur != null and depth < 4:
+		var nm: String = cur.name.to_lower()
+		if nm.contains("terrain") or nm.contains("chunk"):
+			return ""
+		if nm.contains("wood") or nm.contains("plank") or nm.contains("cabin") or nm.contains("deck") or nm.contains("bridge") or nm.contains("porch") or nm.contains("shed") or nm.contains("outpost"):
+			return "wood"
+		if nm.contains("metal") or nm.contains("tower") or nm.contains("van") or nm.contains("wagon") or nm.contains("vehicle") or nm.contains("truck") or nm.contains("rail") or nm.contains("bunker") or nm.contains("roof"):
+			return "metal"
+		if nm.contains("concrete") or nm.contains("barrier") or nm.contains("asphalt") or nm.contains("slab"):
+			return "asphalt"
+		cur = cur.get_parent()
+		depth += 1
+	return ""
+
+
+func _pick_surface_clip(surface_tag: String, motion_type: String) -> AudioStream:
+	var key: String = surface_tag if _footstep_banks.has(surface_tag) else "forest"
+	if not _footstep_banks.has(key):
+		return null
+	var entry: Dictionary = _footstep_banks[key]
+	var bank: Array = entry.get(motion_type, [])
+	if bank.is_empty():
+		bank = entry.get("walk", [])
+	if bank.is_empty():
+		bank = entry.get("flat", [])
+	if bank.is_empty():
+		return null
+
+	var cache_k: String = key + ":" + motion_type
+	var count: int = bank.size()
+	if count == 1:
+		return bank[0] as AudioStream
+	var prev: int = int(_last_clip_idx.get(cache_k, -1))
+	var idx: int = randi() % count
+	if idx == prev:
+		idx = (idx + 1 + (randi() % maxi(1, count - 1))) % count
+	_last_clip_idx[cache_k] = idx
+	return bank[idx] as AudioStream
+
+
+func _play_foot_clip(clip: AudioStream, vol_db: float, pitch: float) -> void:
+	if clip == null or _foot_players.is_empty():
 		return
-	var clip: AudioStream = bank[randi() % bank.size()] as AudioStream
+	var fp: AudioStreamPlayer = _foot_players[_foot_idx % _foot_players.size()]
+	_foot_idx += 1
+	fp.stream = clip
+	fp.volume_db = vol_db
+	fp.pitch_scale = clampf(pitch, 0.65, 1.45)
+	fp.play()
+
+
+func _play_voice_clip(player_node: AudioStreamPlayer, bank_key: String, vol_db: float, pitch: float) -> void:
+	var bank: Array = _voice_banks.get(bank_key, [])
+	if bank.is_empty() or player_node == null:
+		return
+	var cache_k: String = "v:" + bank_key
+	var count: int = bank.size()
+	var prev: int = int(_last_clip_idx.get(cache_k, -1))
+	var idx: int = randi() % count
+	if count > 1 and idx == prev:
+		idx = (idx + 1) % count
+	_last_clip_idx[cache_k] = idx
+	player_node.stream = bank[idx] as AudioStream
+	player_node.volume_db = vol_db
+	player_node.pitch_scale = pitch
+	player_node.play()
+
+
+func play_voice_tag(bank_key: String, vol_db: float = -4.0, pitch: float = 1.0) -> void:
+	_play_voice_clip(_voice_player, bank_key, vol_db, pitch)
+
+
+func _play_dynamic_footstep(surface_tag: String, horiz_speed: float, is_crouch: bool, is_sprint: bool, slope_deg: float) -> void:
+	var motion_type: String = "run" if is_sprint else "walk"
+	var clip: AudioStream = _pick_surface_clip(surface_tag, motion_type)
 	if clip == null:
 		return
-	_footstep_player.stream = clip
-	_footstep_player.pitch_scale = randf_range(0.92, 1.10) * (1.06 if is_sprinting else 1.0)
-	_footstep_player.volume_db = (2.5 if is_sprinting else -1.0) + randf_range(-1.0, 1.0)
-	_footstep_player.play()
+
+	var speed_t: float = clampf((horiz_speed - 0.8) / 3.8, 0.0, 1.0)
+	var slope_weight: float = clampf(slope_deg / 38.0, 0.0, 1.0)
+
+	var vol_db: float
+	var pitch: float
+	if is_crouch:
+		vol_db = lerpf(-12.5, -8.5, speed_t) + randf_range(-1.0, 0.8)
+		pitch = randf_range(0.84, 0.95)
+	elif is_sprint:
+		vol_db = lerpf(1.5, 4.2, speed_t) + slope_weight * 0.8 + randf_range(-0.9, 0.9)
+		pitch = randf_range(1.02, 1.15) - slope_weight * 0.04
+	else:
+		vol_db = lerpf(-4.0, 0.2, speed_t) + slope_weight * 0.6 + randf_range(-1.2, 1.0)
+		pitch = randf_range(0.93, 1.06) - slope_weight * 0.03
+
+	_play_foot_clip(clip, vol_db, pitch)
+
+	if is_sprint and _sfx_banks.has("pickup") and randf() < 0.45:
+		play_gear_sfx("pickup", -14.5 + randf_range(-1.5, 1.0), randf_range(1.05, 1.22))
+
+
+func _on_player_jumped(from_crouch: bool) -> void:
+	_current_surface = _detect_surface_tag()
+	var clip: AudioStream = _pick_surface_clip(_current_surface, "jump")
+	if clip != null:
+		_play_foot_clip(clip, -2.0 if from_crouch else 1.5, randf_range(1.06, 1.18))
+	if _sfx_banks.has("pickup"):
+		play_gear_sfx("pickup", -11.0, randf_range(1.12, 1.26))
+	if _voice_banks.has("jump_effort") and _voice_player != null and not _voice_player.playing and randf() < 0.55:
+		_play_voice_clip(_voice_player, "jump_effort", -8.0, randf_range(0.95, 1.06))
+
+
+func _on_player_landed(impact_speed: float, fall_height_m: float) -> void:
+	_current_surface = _detect_surface_tag()
+	var severity: float = clampf(maxf((impact_speed - 2.0) / 8.5, fall_height_m / 3.5), 0.0, 1.0)
+
+	var clip1: AudioStream = _pick_surface_clip(_current_surface, "jump")
+	if clip1 != null:
+		var surf_vol: float = lerpf(-3.5, 4.5, severity)
+		var surf_pitch: float = lerpf(1.02, 0.78, severity) + randf_range(-0.04, 0.04)
+		_play_foot_clip(clip1, surf_vol, surf_pitch)
+
+	if severity > 0.28 and _sfx_banks.has("land_heavy") and _land_player != null:
+		var bank: Array = _sfx_banks["land_heavy"]
+		_land_player.stream = bank[randi() % bank.size()] as AudioStream
+		_land_player.volume_db = lerpf(-8.0, 4.0, severity)
+		_land_player.pitch_scale = lerpf(1.12, 0.78, severity)
+		_land_player.play()
+	elif severity <= 0.28:
+		var clip2: AudioStream = _pick_surface_clip(_current_surface, "walk")
+		if clip2 != null:
+			get_tree().create_timer(0.065).timeout.connect(func():
+				if is_instance_valid(self):
+					_play_foot_clip(clip2, -6.0, randf_range(0.92, 1.04))
+			)
+
+	if impact_speed > 7.5 and _voice_banks.has("land_pain") and _voice_player != null:
+		_play_voice_clip(_voice_player, "land_pain", lerpf(-5.0, 1.0, severity), randf_range(0.94, 1.04))
+
+
+func _on_player_crouch_changed(crouching: bool) -> void:
+	if _sfx_banks.has("pickup"):
+		play_gear_sfx("pickup", -12.0, 0.86 if crouching else 1.12)
 
 
 func on_player_landed_heavy(impact_speed: float) -> void:
-	if _player == null:
-		return
-	var vol: float = clampf(lerpf(-3.0, 3.0, (impact_speed - 5.0) / 10.0), -3.0, 3.0)
-	if _sfx_banks.has("land_heavy"):
-		play_gear_sfx("land_heavy", vol)
-	else:
-		_play_footstep(_detect_surface_tag(), true)
+	if _player != null and not _player.has_signal("landed"):
+		_on_player_landed(impact_speed, impact_speed * 0.35)
 
 
 func _step_weather_and_ambience(delta: float) -> void:
@@ -267,7 +584,7 @@ func _step_weather_and_ambience(delta: float) -> void:
 		return
 	var w: int = _clock.weather
 	var dark: float = _clock.get_darkness_factor()
-	var shelter_att: float = -7.0 * _indoor_factor
+	var shelter_att: float = -7.5 * _indoor_factor
 
 	var targets := {
 		"rain_light": -60.0,
@@ -279,27 +596,30 @@ func _step_weather_and_ambience(delta: float) -> void:
 
 	match w:
 		WorldClockWeather.WeatherState.DRIZZLE:
-			targets["rain_light"] = -9.0 + shelter_att
+			targets["rain_light"] = -8.0 + shelter_att
 			targets["forest_wind"] = -14.0
 		WorldClockWeather.WeatherState.HEAVY_RAIN:
-			targets["rain_heavy"] = -6.0 + shelter_att
+			targets["rain_heavy"] = -5.5 + shelter_att
 			targets["forest_wind"] = -10.0
 		WorldClockWeather.WeatherState.SLEET:
-			targets["rain_heavy"] = -8.0 + shelter_att
-			targets["blizzard_wind"] = -12.0 + shelter_att
+			targets["rain_heavy"] = -7.5 + shelter_att
+			targets["blizzard_wind"] = -11.0 + shelter_att
 		WorldClockWeather.WeatherState.WINTER_BLIZZARD:
-			targets["blizzard_wind"] = -5.0 + shelter_att
+			targets["blizzard_wind"] = -4.5 + shelter_att
 			targets["forest_wind"] = -16.0
 		WorldClockWeather.WeatherState.DENSE_FOG:
-			targets["forest_wind"] = -16.0
+			targets["forest_wind"] = -15.0
 		WorldClockWeather.WeatherState.CLEAR_SKIES, WorldClockWeather.WeatherState.PARTLY_CLOUDY:
 			targets["forest_wind"] = -13.0
 
-	var fade_t: float = clampf(delta * 1.8, 0.01, 1.0)
+	var fade_t: float = clampf(delta * 2.2, 0.02, 1.0)
 	for k in _loop_players:
 		var ap: AudioStreamPlayer = _loop_players[k] as AudioStreamPlayer
 		if is_instance_valid(ap):
-			ap.volume_db = lerpf(ap.volume_db, float(targets.get(k, -60.0)), fade_t)
+			var tgt_db: float = float(targets.get(k, -60.0))
+			ap.volume_db = lerpf(ap.volume_db, tgt_db, fade_t)
+			if not ap.playing and tgt_db > -55.0:
+				ap.play()
 
 	if _river_player != null and is_instance_valid(_river_player) and _sampler != null and _origin != null:
 		var wp: Vector3 = _origin.local_to_world(_player.global_position)
@@ -309,18 +629,22 @@ func _step_weather_and_ambience(delta: float) -> void:
 			var r_vol: float = lerpf(-2.0, -32.0, clampf(rdist / 65.0, 0.0, 1.0)) + shelter_att * 0.5
 			_river_player.global_position = _player.global_position + Vector3(0.0, -0.5, 0.0)
 			_river_player.volume_db = lerpf(_river_player.volume_db, r_vol, fade_t)
+			if not _river_player.playing:
+				_river_player.play()
 		else:
 			_river_player.volume_db = lerpf(_river_player.volume_db, -60.0, fade_t)
 
 
-func play_gear_sfx(tag: String, volume_db: float = 0.0) -> void:
+func play_gear_sfx(tag: String, volume_db: float = 0.0, pitch_override: float = -1.0) -> void:
 	var bank: Array = _sfx_banks.get(tag, [])
-	if bank.is_empty() or _gear_player == null:
+	if bank.is_empty() or _gear_players.is_empty():
 		return
-	_gear_player.stream = bank[randi() % bank.size()] as AudioStream
-	_gear_player.pitch_scale = randf_range(0.95, 1.05)
-	_gear_player.volume_db = volume_db
-	_gear_player.play()
+	var gp: AudioStreamPlayer = _gear_players[_gear_idx % _gear_players.size()]
+	_gear_idx += 1
+	gp.stream = bank[randi() % bank.size()] as AudioStream
+	gp.pitch_scale = pitch_override if pitch_override > 0.0 else randf_range(0.95, 1.05)
+	gp.volume_db = volume_db
+	gp.play()
 
 
 func play_world_sfx_3d(tag: String, local_pos: Vector3, volume_db: float = 2.0) -> void:
