@@ -5,8 +5,8 @@ signal chunk_loaded(coord: Vector2i, lod: int, metadata: Dictionary)
 signal chunk_unloaded(coord: Vector2i)
 signal initial_preload_finished()
 
-const MIN_CHUNK: int = -125
-const MAX_CHUNK: int = 124
+const MIN_CHUNK: int = -250
+const MAX_CHUNK: int = 249
 const TEX_BASE: String = "res://assets/textures/"
 const TERRAIN_SHADER_PATH: String = "res://shaders/cascade_terrain.gdshader"
 
@@ -16,6 +16,7 @@ const TERRAIN_SHADER_PATH: String = "res://shaders/cascade_terrain.gdshader"
 @export var physics_radius_chunks: int = 1
 @export var max_in_flight_tasks: int = 8
 @export var max_commits_per_frame: int = 2
+@export var max_landmark_budget_per_frame: int = 2
 
 var sampler: TerrainSampler
 var floating_origin: FloatingOrigin
@@ -27,6 +28,8 @@ var _pending_jobs: Dictionary = {}  # Vector2i -> ChunkBuildJob
 var _ready_commits: Array[ChunkBuildJob] = []
 var _active_landmarks: Dictionary = {} # site_id -> {id, coord, anchor_world, node, beacons, swaying, flickers}
 var _sites_by_chunk: Dictionary = {}   # Vector2i -> Array[Dictionary]
+var _pending_landmarks: Array[Dictionary] = [] # [{"coord": Vector2i, "site": Dictionary}]
+var _pending_landmark_ids: Dictionary = {}     # site_id -> true
 var _landmarks_root: Node3D
 var _variant_counts: Dictionary = {}
 var _terrain_material: ShaderMaterial
@@ -153,6 +156,9 @@ func step_streaming(current_focus_world: Vector3) -> void:
 				_last_commit_ms_max = maxi(_last_commit_ms_max, Time.get_ticks_msec() - c0)
 				committed += 1
 
+	# 2b. Commit queued landmarks under per-frame budget
+	_step_landmark_queue(center)
+
 	# 3. Enqueue missing chunks or LOD upgrades by proximity priority
 	var free_slots: int = maxi(0, max_in_flight_tasks - _pending_jobs.size())
 	if free_slots > 0:
@@ -275,6 +281,8 @@ func get_chunk_info(coord: Vector2i) -> Dictionary:
 func clear_all_chunks() -> void:
 	_flush_pending_tasks()
 	_ready_commits.clear()
+	_pending_landmarks.clear()
+	_pending_landmark_ids.clear()
 	for entry in _active_chunks.values():
 		var node: Node3D = entry["node"]
 		if is_instance_valid(node):
@@ -457,15 +465,44 @@ func _ensure_chunk_landmarks(c: Vector2i) -> void:
 		return
 	for site in _sites_by_chunk[c]:
 		var sid: int = int(site["id"])
-		if _active_landmarks.has(sid):
+		if _active_landmarks.has(sid) or _pending_landmark_ids.has(sid):
 			continue
-		var built: Dictionary = CascadeLandmarks.build_landmark(site, sampler, asset_bank)
-		var lnode: Node3D = built["node"]
-		var anchor_w: Vector3 = built["anchor_world"]
-		lnode.position = floating_origin.world_to_local(anchor_w)
-		_landmarks_root.add_child(lnode)
-		built["coord"] = c
-		_active_landmarks[sid] = built
+		if not _preloaded:
+			_instantiate_landmark(c, site)
+		else:
+			_pending_landmark_ids[sid] = true
+			_pending_landmarks.append({"coord": c, "site": site})
+
+
+func _step_landmark_queue(center: Vector2i) -> void:
+	if _pending_landmarks.is_empty():
+		return
+	_pending_landmarks.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return (a["coord"] as Vector2i).distance_squared_to(center) < (b["coord"] as Vector2i).distance_squared_to(center)
+	)
+	var spent: int = 0
+	while not _pending_landmarks.is_empty() and spent < max_landmark_budget_per_frame:
+		var item: Dictionary = _pending_landmarks.pop_front()
+		var c: Vector2i = item["coord"]
+		var site: Dictionary = item["site"]
+		var sid: int = int(site["id"])
+		_pending_landmark_ids.erase(sid)
+		if not _active_chunks.has(c) or _active_landmarks.has(sid):
+			continue
+		_instantiate_landmark(c, site)
+		var tier: int = int(site.get("tier", WorldBlueprint.SiteTier.MAJOR))
+		spent += 2 if tier == WorldBlueprint.SiteTier.MAJOR else 1
+
+
+func _instantiate_landmark(c: Vector2i, site: Dictionary) -> void:
+	var sid: int = int(site["id"])
+	var built: Dictionary = CascadeLandmarks.build_landmark(site, sampler, asset_bank)
+	var lnode: Node3D = built["node"]
+	var anchor_w: Vector3 = built["anchor_world"]
+	lnode.position = floating_origin.world_to_local(anchor_w)
+	_landmarks_root.add_child(lnode)
+	built["coord"] = c
+	_active_landmarks[sid] = built
 
 
 func _unload_chunk_landmarks(c: Vector2i) -> void:
@@ -473,6 +510,7 @@ func _unload_chunk_landmarks(c: Vector2i) -> void:
 		return
 	for site in _sites_by_chunk[c]:
 		var sid: int = int(site["id"])
+		_pending_landmark_ids.erase(sid)
 		if _active_landmarks.has(sid):
 			var lm: Dictionary = _active_landmarks[sid]
 			var ln: Node3D = lm["node"]

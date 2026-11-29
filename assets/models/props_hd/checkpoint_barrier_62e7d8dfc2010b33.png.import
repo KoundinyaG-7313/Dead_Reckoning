@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://w44oq1e81ti0"
-path="res://.godot/imported/checkpoint_barrier_62e7d8dfc2010b33.png-ca43a0343270e3394836989557313304.ctex"
+path.s3tc="res://.godot/imported/checkpoint_barrier_62e7d8dfc2010b33.png-ca43a0343270e3394836989557313304.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ed4987cf465d9a207e2ae4e5c2971e86"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props_hd/checkpoint_barrier_62e7d8dfc2010b33.png"
-dest_files=["res://.godot/imported/checkpoint_barrier_62e7d8dfc2010b33.png-ca43a0343270e3394836989557313304.ctex"]
+dest_files=["res://.godot/imported/checkpoint_barrier_62e7d8dfc2010b33.png-ca43a0343270e3394836989557313304.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

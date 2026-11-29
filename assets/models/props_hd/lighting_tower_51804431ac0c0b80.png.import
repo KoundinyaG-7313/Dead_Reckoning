@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://pusa8lj1kl4i"
-path="res://.godot/imported/lighting_tower_51804431ac0c0b80.png-db8e3982183546143510c880118f1603.ctex"
+path.s3tc="res://.godot/imported/lighting_tower_51804431ac0c0b80.png-db8e3982183546143510c880118f1603.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "dac1a277d1b12c72a804aa471970d8a0"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props_hd/lighting_tower_51804431ac0c0b80.png"
-dest_files=["res://.godot/imported/lighting_tower_51804431ac0c0b80.png-db8e3982183546143510c880118f1603.ctex"]
+dest_files=["res://.godot/imported/lighting_tower_51804431ac0c0b80.png-db8e3982183546143510c880118f1603.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

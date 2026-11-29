@@ -123,13 +123,11 @@ static func solve_chunk_props(
 
 			var bid: int = biome_ids[gi]
 			var nrm: Vector3 = normals[gi]
-			var rock_prob: float = 0.24
-			if bid == BiomeRegistry.Id.GRANITE_ESCARPMENT or bid == BiomeRegistry.Id.QUARRY_CUT:
-				rock_prob = 0.72
-			elif riv_dists[gi] < riv_hws[gi] + 7.5:
-				rock_prob = 0.56
+			var rock_prob: float = float(BiomeRegistry.get_spec(bid).get("rock_prob", 0.24))
+			if riv_dists[gi] < riv_hws[gi] + 7.5:
+				rock_prob = maxf(rock_prob, 0.56)
 			elif nrm.y < 0.85:
-				rock_prob = 0.52
+				rock_prob = maxf(rock_prob, 0.52)
 			if rng.randf() > rock_prob:
 				continue
 
@@ -174,7 +172,8 @@ static func solve_chunk_props(
 					continue
 
 				var rpick: float = rng.randf()
-				var bkey: String = "log" if rpick < 0.34 else ("stump" if rpick < 0.62 else "branch")
+				var stump_bias: float = float(spec.get("stump_bias", 0.28))
+				var bkey: String = "stump" if rpick < stump_bias else ("log" if rpick < stump_bias + (1.0 - stump_bias) * 0.48 else "branch")
 				_init_bucket.call(bkey)
 				var variants: Array = mm_data[bkey]
 				if variants.is_empty():
@@ -422,41 +421,11 @@ static func _build_corridor_instances(
 
 static func _pick_tree_species(biome_id: int, rng: RandomNumberGenerator) -> String:
 	var r: float = rng.randf()
-	match biome_id:
-		BiomeRegistry.Id.BURN_SCAR:
-			if r < 0.76: return "dead_char"
-			if r < 0.92: return "quiver"
-			return "dead"
-		BiomeRegistry.Id.PALE_BONEWOOD:
-			if r < 0.78: return "dead_pale"
-			if r < 0.90: return "dead"
-			return "birch"
-		BiomeRegistry.Id.MYCORRHIZAL_SINKHOLE, BiomeRegistry.Id.SULFUR_RAVINE:
-			if r < 0.46: return "quiver"
-			if r < 0.80: return "dead"
-			return "dead_pale"
-		BiomeRegistry.Id.ALDER_SLOUGH, BiomeRegistry.Id.CULVERT_DRAIN:
-			if r < 0.42: return "normal"
-			if r < 0.72: return "quiver"
-			if r < 0.88: return "dead"
-			return "birch"
-		BiomeRegistry.Id.WINDFALL_SADDLE:
-			if r < 0.40: return "pine"
-			if r < 0.82: return "dead"
-			return "normal"
-		BiomeRegistry.Id.GRANITE_ESCARPMENT, BiomeRegistry.Id.SUBALPINE_CREST, BiomeRegistry.Id.LOOKOUT_RIDGE:
-			if r < 0.62: return "pine"
-			if r < 0.82: return "birch"
-			return "dead"
-		BiomeRegistry.Id.GREEN_ISLAND:
-			if r < 0.78: return "pine"
-			if r < 0.92: return "birch"
-			return "normal"
-		_:
-			if r < 0.72: return "pine"
-			if r < 0.86: return "normal"
-			if r < 0.93: return "birch"
-			return "dead"
+	var weights: Array = BiomeRegistry.get_spec(biome_id)["tree_weights"]
+	for entry in weights:
+		if r <= float(entry[0]):
+			return String(entry[1])
+	return "pine"
 
 
 static func _grid_index(lx: float, lz: float, grid: int, stride: int, step: float) -> int:

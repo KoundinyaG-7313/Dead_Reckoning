@@ -80,7 +80,8 @@ func sample_point_sliced(x: float, z: float, slices: Dictionary) -> Dictionary:
 func _sample_with_lists(x: float, z: float, enc_list: Array, road_list: Array, riv_list: Array, site_list: Array) -> Dictionary:
 	var cf: Dictionary = blueprint.eval_climate_fields(x, z)
 	var base_biome: int = BiomeRegistry.classify_base_biome(
-		cf["elev_norm"], cf["moist"], cf["blight"], cf["human"]
+		cf["elev_norm"], cf["moist"], cf["blight"], cf["human"],
+		float(cf.get("region", 0.5)), float(cf.get("rim_factor", 0.0))
 	)
 
 	var enc_info: Dictionary = _eval_enclaves_list(x, z, enc_list)
@@ -363,7 +364,7 @@ func _eval_site_list(x: float, z: float, list: Array) -> Dictionary:
 	return {"weight": best_w, "target_y": best_y, "forced_biome": best_biome}
 
 
-func export_overview_image(size_px: int = 768) -> Image:
+func export_overview_image(size_px: int = 1536) -> Image:
 	var img := Image.create(size_px, size_px, false, Image.FORMAT_RGBA8)
 	var step_m: float = WorldBlueprint.WORLD_SIZE / float(size_px)
 
@@ -379,7 +380,7 @@ func export_overview_image(size_px: int = 768) -> Image:
 			var h_c: float = float(s["height"])
 			var h_dx: float = blueprint.eval_macro_height(wx + step_m, wz) - blueprint.eval_macro_height(wx - step_m, wz)
 			var h_dz: float = blueprint.eval_macro_height(wx, wz + step_m) - blueprint.eval_macro_height(wx, wz - step_m)
-			var shade: float = clampf(0.92 - (h_dx + h_dz) * 0.008 + (h_c / 340.0) * 0.25, 0.45, 1.38)
+			var shade: float = clampf(0.92 - ((h_dx + h_dz) / maxf(1.0, step_m)) * 0.35 + (h_c / 340.0) * 0.25, 0.45, 1.38)
 			col = Color(col.r * shade, col.g * shade, col.b * shade, 1.0)
 
 			var mod_h: float = fposmod(h_c, 25.0)
@@ -403,7 +404,7 @@ func export_overview_image(size_px: int = 768) -> Image:
 			col_r = Color(0.90, 0.70, 0.28, 1.0); thick = 1
 		_draw_polyline(img, r["points"], step_m, size_px, col_r, thick)
 
-	# 3. Stamp distinct landmark markers so 32km spatial layout is readable cleanly
+	# 3. Stamp distinct landmark markers so 64km spatial layout is readable cleanly
 	for st in blueprint.structures:
 		var sx: int = clampi(int((float(st["pos"].x) + WorldBlueprint.HALF_WORLD) / step_m), 0, size_px - 1)
 		var sy: int = clampi(int((float(st["pos"].z) + WorldBlueprint.HALF_WORLD) / step_m), 0, size_px - 1)
@@ -428,6 +429,16 @@ func export_overview_image(size_px: int = 768) -> Image:
 				col_m = Color(0.88, 0.85, 0.72); r_px = 1
 			WorldBlueprint.StructureKind.BRIDGE:
 				col_m = Color(0.95, 0.95, 1.0); r_px = 2
+			WorldBlueprint.StructureKind.RANGER_OUTPOST:
+				col_m = Color(0.25, 0.80, 1.0); r_px = 3
+			WorldBlueprint.StructureKind.FORESTRY_WORKSITE:
+				col_m = Color(0.95, 0.75, 0.25); r_px = 3
+			WorldBlueprint.StructureKind.ABANDONED_VEHICLE:
+				col_m = Color(0.85, 0.55, 0.35); r_px = 1
+			WorldBlueprint.StructureKind.ROAD_BARRICADE:
+				col_m = Color(0.95, 0.28, 0.28); r_px = 2
+			WorldBlueprint.StructureKind.ISOLATED_DISCOVERY:
+				col_m = Color(0.76, 0.90, 0.72); r_px = 1
 
 		for dy in range(-r_px, r_px + 1):
 			for dx in range(-r_px, r_px + 1):
