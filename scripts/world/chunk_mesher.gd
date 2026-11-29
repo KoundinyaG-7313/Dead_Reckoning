@@ -375,45 +375,16 @@ static func _compute_surface_splat(
 	riv_hw: float,
 	site_w: float = 0.0
 ) -> Array:
-	var mud: float = 0.12
-	var leaf: float = 0.28
-	var rock: float = 0.05
-	var wet: float = 0.35
-	var ash: float = 0.0
-	var myco: float = 0.0
-	var asphalt: float = 0.0
-	var gravel: float = 0.0
-
-	match biome_id:
-		BiomeRegistry.Id.HEMLOCK_HOLLOW, BiomeRegistry.Id.GREEN_ISLAND:
-			mud = 0.08; leaf = 0.34; wet = 0.38
-		BiomeRegistry.Id.CEDAR_FOG_BOTTOM, BiomeRegistry.Id.MOSS_CREEK_BASIN:
-			mud = 0.22; leaf = 0.56; wet = 0.52
-		BiomeRegistry.Id.ALDER_SLOUGH:
-			mud = 0.68; leaf = 0.24; wet = 0.85
-		BiomeRegistry.Id.BURN_SCAR:
-			mud = 0.38; leaf = 0.12; wet = 0.14; ash = 0.90
-		BiomeRegistry.Id.MYCORRHIZAL_SINKHOLE:
-			mud = 0.72; leaf = 0.18; wet = 0.78; myco = 0.92; ash = 0.25
-		BiomeRegistry.Id.PALE_BONEWOOD:
-			mud = 0.26; leaf = 0.20; rock = 0.16; wet = 0.12; ash = 0.74
-		BiomeRegistry.Id.SULFUR_RAVINE:
-			mud = 0.65; leaf = 0.10; rock = 0.22; wet = 0.84; myco = 0.80
-		BiomeRegistry.Id.LUMBER_MILL_GROUNDS, BiomeRegistry.Id.RAIL_SPUR_YARD, BiomeRegistry.Id.LOGGING_DEPOT:
-			mud = 0.42; leaf = 0.16; rock = 0.38; wet = 0.46; gravel = 0.55
-		BiomeRegistry.Id.QUARRY_CUT, BiomeRegistry.Id.GRANITE_ESCARPMENT:
-			mud = 0.12; leaf = 0.06; rock = 0.84; wet = 0.32
-		BiomeRegistry.Id.SUBALPINE_CREST, BiomeRegistry.Id.LOOKOUT_RIDGE:
-			mud = 0.16; leaf = 0.32; rock = 0.46; wet = 0.28
-		BiomeRegistry.Id.WINDFALL_SADDLE:
-			mud = 0.22; leaf = 0.66; rock = 0.12; wet = 0.36
-		BiomeRegistry.Id.QUARANTINE_PERIMETER:
-			mud = 0.46; leaf = 0.14; rock = 0.44; wet = 0.52; asphalt = 0.25
-		BiomeRegistry.Id.TELEMETRY_SWATH:
-			mud = 0.36; leaf = 0.44; rock = 0.18; wet = 0.42; myco = 0.18
-		BiomeRegistry.Id.CULVERT_DRAIN:
-			mud = 0.74; leaf = 0.16; rock = 0.22; wet = 0.88; myco = 0.26
-
+	var sp: Array = BiomeRegistry.get_spec(biome_id)["splat"]
+	var mud: float = float(sp[0])
+	var leaf: float = float(sp[1])
+	var rock: float = float(sp[2])
+	var wet: float = float(sp[3])
+	var ash: float = float(sp[4])
+	var myco: float = float(sp[5])
+	var asphalt: float = float(sp[6])
+	var gravel: float = float(sp[7])
+	
 	# Steep terrain exposes rockfaces
 	var slope: float = clampf((0.88 - normal_y) / 0.34, 0.0, 1.0)
 	if slope > 0.01:

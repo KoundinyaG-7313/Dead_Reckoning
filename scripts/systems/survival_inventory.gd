@@ -57,7 +57,7 @@ func _init() -> void:
 
 
 func apply_cold_open_escape_time(seconds: float) -> void:
-	# Quick escape leaves Nadia near peak health; slow hesitation causes glass/smoke cuts
+# Quick escape leaves Forestry Unit-4 near peak health; slow hesitation causes glass/smoke cuts
 	var penalty: float = clampf((seconds - 8.0) * 1.4, 0.0, 34.0)
 	health = clampf(100.0 - penalty, 62.0, 100.0)
 	vitals_changed.emit()
@@ -77,7 +77,7 @@ func is_overloaded() -> bool:
 
 
 func is_one_handed_restricted() -> bool:
-	# Carrying hand Duffel Bag limits Nadia to one-handed equipment
+# Carrying hand Duffel Bag limits Forestry Unit-4 to one-handed equipment
 	return has_duffel
 
 

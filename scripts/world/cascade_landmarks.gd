@@ -6,6 +6,17 @@ const PROPS_HD_BASE: String = "res://assets/models/props_hd/"
 const KENNEY_BASE: String = "res://assets/models/kenney/"
 const FOREST_BASE: String = "res://assets/models/forest/"
 
+static var _scene_cache: Dictionary = {}
+
+
+static func _load_scene(path: String) -> PackedScene:
+	if _scene_cache.has(path):
+		return _scene_cache[path] as PackedScene
+	var ps: PackedScene = ResourceLoader.load(path) as PackedScene
+	if ps != null:
+		_scene_cache[path] = ps
+	return ps
+
 
 static func build_landmark(site: Dictionary, sampler: TerrainSampler, assets: CascadeAssetBank) -> Dictionary:
 	var root := Node3D.new()
@@ -40,6 +51,16 @@ static func build_landmark(site: Dictionary, sampler: TerrainSampler, assets: Ca
 			_build_campsite(root, int(site["id"]), assets, beacons, flickers)
 		WorldBlueprint.StructureKind.FINALE_CACHE:
 			_build_finale_cache(root, assets, beacons, flickers)
+		WorldBlueprint.StructureKind.RANGER_OUTPOST:
+			_build_ranger_outpost(root, site, assets, swaying, flickers)
+		WorldBlueprint.StructureKind.FORESTRY_WORKSITE:
+			_build_forestry_worksite(root, site, assets, flickers)
+		WorldBlueprint.StructureKind.ABANDONED_VEHICLE:
+			_build_abandoned_vehicle(root, site, assets, flickers)
+		WorldBlueprint.StructureKind.ROAD_BARRICADE:
+			_build_road_barricade(root, site, assets, flickers)
+		WorldBlueprint.StructureKind.ISOLATED_DISCOVERY:
+			_build_isolated_discovery(root, site, assets, flickers)
 
 	return {
 		"id": int(site["id"]),
@@ -73,7 +94,7 @@ static func _build_crash_site(root: Node3D, assets: CascadeAssetBank, flickers: 
 	van.rotation = Vector3(-0.03, -PI * 0.5 + 0.34, -0.05) # Nose (-X) skewed toward right guardrail
 	root.add_child(van)
 
-	var van_ps: PackedScene = load("res://assets/models/vehicles/cargo_van.glb") as PackedScene
+	var van_ps: PackedScene = _load_scene("res://assets/models/vehicles/cargo_van.glb")
 	if van_ps != null:
 		var van_inst := van_ps.instantiate() as Node3D
 		van_inst.name = "CargoVanModel"
@@ -765,6 +786,219 @@ static func _build_finale_cache(root: Node3D, assets: CascadeAssetBank, beacons:
 	flickers.append({"light": work_lt, "base": 3.2, "speed": 2.8, "phase": 0.2})
 
 
+static func _build_ranger_outpost(root: Node3D, site: Dictionary, assets: CascadeAssetBank, swaying: Array, flickers: Array) -> void:
+	var sid: int = int(site["id"])
+	var sub: String = String(site.get("subtype", "forestry_station"))
+
+	# Main forestry station cabin on concrete skirt
+	var main_cab := Node3D.new()
+	main_cab.name = "OutpostMainCabin"
+	main_cab.position = Vector3(-3.6, 0.0, -1.2)
+	main_cab.rotation.y = 0.25
+	root.add_child(main_cab)
+	_add_box_col(main_cab, Vector3(0.0, -0.85, 0.0), Vector3(5.6, 1.7, 4.6), assets.mat_concrete)
+	_build_simple_shack_shell(main_cab, 5.4, 4.4, 2.9, assets, true)
+
+	# Interior radio desk, log clipboard, medkit & stove
+	_place_gltf(PROPS_BASE + "WoodenTable_01/WoodenTable_01.gltf", main_cab, "OutpostDesk", Vector3(1.1, 0.10, -0.5), Vector3.ZERO, Vector3.ONE * 1.25)
+	_place_gltf(PROPS_HD_BASE + "vintage_radio_transceiver/vintage_radio_transceiver.gltf", main_cab, "OutpostRadio", Vector3(0.75, 0.78, -0.5), Vector3(0.0, -0.3, 0.0), Vector3.ONE * 1.1)
+	_place_gltf(PROPS_BASE + "cassette_player/cassette_player.gltf", main_cab, "OutpostTape", Vector3(1.38, 0.78, -0.45), Vector3(0.0, 0.35, 0.0), Vector3.ONE * 1.3)
+	_place_gltf(PROPS_HD_BASE + "clipboard/clipboard.gltf", main_cab, "OutpostLogClipboard", Vector3(1.05, 0.78, -0.15), Vector3(0.0, 0.4, 0.0), Vector3.ONE * 1.3)
+	_place_gltf(PROPS_BASE + "WoodenChair_01/WoodenChair_01.gltf", main_cab, "OutpostChair", Vector3(1.0, 0.10, -1.1), Vector3(0.0, 0.2, 0.0), Vector3.ONE * 0.36)
+	_place_gltf(PROPS_HD_BASE + "barrel_stove/barrel_stove.gltf", main_cab, "OutpostStove", Vector3(-1.7, 0.10, -1.2), Vector3(0.0, 0.5, 0.0), Vector3.ONE)
+	_tag_interactable(main_cab, Vector3(-1.7, 0.52, -1.2), Vector3(0.85, 0.90, 0.85), "stove", "Warm / Boil Water at Outpost Stove", {"site_id": sid})
+	_place_gltf(PROPS_HD_BASE + "vintage_day_bed/vintage_day_bed.gltf", main_cab, "OutpostCot", Vector3(-1.4, 0.10, 0.85), Vector3(0.0, PI * 0.5, 0.0), Vector3.ONE)
+	_tag_interactable(main_cab, Vector3(-1.4, 0.48, 0.85), Vector3(1.1, 0.75, 2.0), "cot", "Rest on Outpost Cot", {"site_id": sid})
+	_place_gltf(PROPS_HD_BASE + "medical_box/medical_box.gltf", main_cab, "OutpostMedkit", Vector3(1.55, 0.78, -0.62), Vector3(0.0, -0.4, 0.0), Vector3.ONE)
+	_tag_interactable(main_cab, Vector3(1.55, 0.86, -0.62), Vector3(0.55, 0.35, 0.45), "pickup", "Take Outpost Medkit", {"pickup_id": "ro_med_%d" % sid, "loot_kind": "medkit"})
+	_attach_swaying_lantern(main_cab, Vector3(-1.7, 2.20, 2.45), assets, swaying, flickers, Color(1.0, 0.64, 0.28), 3.6)
+
+	# Generator & sanctuary floodlight outside cabin
+	_place_gltf(PROPS_HD_BASE + "portable_generator/portable_generator.gltf", root, "OutpostGen", Vector3(-7.2, 0.0, 0.4), Vector3(0.0, 0.8, 0.0), Vector3.ONE * 1.2)
+	_tag_interactable(root, Vector3(-7.2, 0.35, 0.4), Vector3(1.0, 0.75, 0.8), "generator", "Service Outpost Generator", {"site_id": sid})
+	_place_gltf(PROPS_HD_BASE + "metal_jerrycan_green/metal_jerrycan_green.gltf", root, "OutpostDiesel", Vector3(-6.4, 0.0, 1.5), Vector3(0.0, -0.3, 0.0), Vector3.ONE)
+	_tag_interactable(root, Vector3(-6.4, 0.25, 1.5), Vector3(0.5, 0.5, 0.5), "pickup", "Take 5L Diesel Jerrycan", {"pickup_id": "ro_diesel_%d" % sid, "loot_kind": "diesel"})
+	_place_gltf(PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "OutpostCrate", Vector3(1.8, 0.0, 3.2), Vector3(0.0, 0.5, 0.0), Vector3.ONE * 0.9)
+	_tag_interactable(root, Vector3(1.8, 0.25, 3.2), Vector3(1.1, 0.55, 0.6), "pickup", "Loot Outpost Rations", {"pickup_id": "ro_rat_%d" % sid, "loot_kind": "ration"})
+
+	var sanc_lt := OmniLight3D.new()
+	sanc_lt.position = Vector3(0.0, 4.4, 1.2)
+	sanc_lt.light_color = Color(0.95, 0.90, 0.78)
+	sanc_lt.omni_range = 22.0
+	sanc_lt.visible = false
+	sanc_lt.set_meta("sanctuary_light", true)
+	sanc_lt.set_meta("powered_energy", 5.5)
+	root.add_child(sanc_lt)
+
+	# Subtype variation: helipad apron, secondary weather shed, or parked ranger wagon
+	if sub == "helipad_clearing":
+		_add_box_col(root, Vector3(4.8, -0.35, -1.0), Vector3(8.5, 0.90, 8.5), assets.mat_concrete)
+		_place_gltf(PROPS_HD_BASE + "lighting_tower.glb", root, "HelipadTower", Vector3(8.2, 0.0, 3.2), Vector3(0.0, -0.9, 0.0), Vector3.ONE)
+	elif sub == "weather_post":
+		var shed := Node3D.new()
+		shed.position = Vector3(4.4, 0.0, -2.0)
+		shed.rotation.y = -0.45
+		root.add_child(shed)
+		_build_simple_shack_shell(shed, 3.0, 2.6, 2.5, assets, true)
+		_place_gltf(PROPS_HD_BASE + "utility_box_01/utility_box_01.gltf", root, "WeatherBox", Vector3(3.0, 0.0, 1.4), Vector3.ZERO, Vector3.ONE)
+	else:
+		_place_gltf("res://assets/models/vehicles/station_wagon.glb", root, "OutpostWagon", Vector3(4.2, 0.0, 1.2), Vector3(0.0, -0.65, 0.0), Vector3.ONE)
+		_place_chainlink_run(root, Vector3(-4.2, 0.0, -6.2), 4, 0.0)
+
+
+static func _build_forestry_worksite(root: Node3D, site: Dictionary, assets: CascadeAssetBank, flickers: Array) -> void:
+	var sid: int = int(site["id"])
+	var sub: String = String(site.get("subtype", "clearcut_landing"))
+
+	_place_kenney(KENNEY_BASE + "log_stackLarge.glb", root, "WorkLogsA", Vector3(-3.8, 0.14, -2.4), Vector3(0.0, 0.25, 0.0), Vector3.ONE * 3.0, assets.mat_plank)
+	_place_kenney(KENNEY_BASE + "log_stackLarge.glb", root, "WorkLogsB", Vector3(-3.4, 0.14, 1.8), Vector3(0.0, -0.35, 0.0), Vector3.ONE * 2.7, assets.mat_creosote)
+	_place_kenney(KENNEY_BASE + "truck-green-cargo.glb", root, "WorkTruck", Vector3(3.6, 0.0, -0.8), Vector3(0.0, -0.55, 0.0), Vector3.ONE * 3.0, null)
+	_place_gltf(PROPS_HD_BASE + "portable_generator/portable_generator.gltf", root, "WorkGen", Vector3(-0.6, 0.0, -3.2), Vector3(0.0, 0.6, 0.0), Vector3.ONE * 1.25)
+	_place_gltf(PROPS_HD_BASE + "tool_cart/tool_cart.gltf", root, "WorkCart", Vector3(0.8, 0.0, 1.6), Vector3(0.0, 0.4, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf", root, "WorkToolbox", Vector3(1.1, 0.04, 2.6), Vector3(0.0, -0.4, 0.0), Vector3.ONE * 1.1)
+	_tag_interactable(root, Vector3(1.1, 0.16, 2.6), Vector3(0.55, 0.35, 0.45), "pickup", "Search Worksite Toolbox (Spark Plug)", {"pickup_id": "fw_plug_%d" % sid, "loot_kind": "spark_plug"})
+	_place_gltf(PROPS_HD_BASE + "metal_jerrycan_green/metal_jerrycan_green.gltf", root, "WorkDiesel", Vector3(-1.4, 0.0, -2.6), Vector3(0.0, 0.5, 0.0), Vector3.ONE)
+	_tag_interactable(root, Vector3(-1.4, 0.25, -2.6), Vector3(0.5, 0.5, 0.5), "pickup", "Take 5L Diesel Jerrycan", {"pickup_id": "fw_diesel_%d" % sid, "loot_kind": "diesel"})
+	_place_gltf(PROPS_HD_BASE + "wooden_axe_02/wooden_axe_02.gltf", root, "WorkAxe", Vector3(-2.1, 0.08, 0.4), Vector3(0.1, 0.8, 1.3), Vector3.ONE * 1.2)
+	_place_gltf(PROPS_BASE + "Barrel_01/Barrel_01.gltf", root, "WorkDrum", Vector3(-0.4, 0.0, 3.0), Vector3.ZERO, Vector3.ONE * 1.15)
+
+	if sub == "portable_sawmill" or sub == "cable_yarder":
+		_place_gltf(PROPS_HD_BASE + "old_military_compressor/old_military_compressor.gltf", root, "WorkCompressor", Vector3(0.4, 0.0, -0.6), Vector3(0.0, 0.9, 0.0), Vector3.ONE)
+		_place_floodlight_stand(root, Vector3(2.4, 0.0, 3.8), -0.6)
+	else:
+		_place_gltf(PROPS_HD_BASE + "wooden_crate_01/wooden_crate_01.gltf", root, "WorkCrate", Vector3(0.4, 0.0, -0.8), Vector3(0.0, 0.3, 0.0), Vector3.ONE * 1.15)
+		var work_lt := OmniLight3D.new()
+		work_lt.position = Vector3(0.0, 2.6, 0.0)
+		work_lt.light_color = Color(1.0, 0.72, 0.36)
+		work_lt.light_energy = 2.2
+		work_lt.omni_range = 12.0
+		work_lt.shadow_enabled = false
+		root.add_child(work_lt)
+		flickers.append({"light": work_lt, "base": 2.2, "speed": 6.4, "phase": float(sid)})
+
+
+static func _build_abandoned_vehicle(root: Node3D, site: Dictionary, assets: CascadeAssetBank, flickers: Array) -> void:
+	var sid: int = int(site["id"])
+	var sub: String = String(site.get("subtype", "station_wagon"))
+
+	if sub == "derailed_boxcar":
+		_place_kenney(KENNEY_BASE + "train-carriage-box.glb", root, "DerailedBoxcar", Vector3(0.0, 0.12, 0.0), Vector3(0.06, 0.22, -0.14), Vector3.ONE * 2.55, assets.mat_rusted_iron)
+		_attach_box_col(root, Vector3(0.0, 1.4, 0.0), Vector3(2.8, 2.8, 7.2), Vector3(0.06, 0.22, -0.14))
+	elif sub == "log_truck":
+		_place_kenney(KENNEY_BASE + "truck-green-cargo.glb", root, "AbandonedLogTruck", Vector3.ZERO, Vector3(0.0, 0.0, 0.04), Vector3.ONE * 3.0, null)
+		_attach_box_col(root, Vector3(0.0, 1.3, 0.0), Vector3(2.5, 2.5, 6.2), Vector3.ZERO)
+	elif sub == "patrol_sedan":
+		_place_gltf(PROPS_HD_BASE + "covered_car/covered_car.gltf", root, "AbandonedCoveredCar", Vector3.ZERO, Vector3.ZERO, Vector3.ONE)
+		_attach_box_col(root, Vector3(0.0, 0.85, 0.0), Vector3(2.0, 1.6, 4.6), Vector3.ZERO)
+	elif sub == "forestry_pickup":
+		_place_gltf("res://assets/models/vehicles/cargo_van.glb", root, "AbandonedForestryVan", Vector3.ZERO, Vector3(0.0, PI * 0.5, 0.0), Vector3.ONE)
+		_attach_box_col(root, Vector3(0.0, 1.25, 0.0), Vector3(2.1, 2.3, 5.4), Vector3.ZERO)
+	else:
+		_place_gltf("res://assets/models/vehicles/station_wagon.glb", root, "AbandonedWagon", Vector3.ZERO, Vector3.ZERO, Vector3.ONE)
+		_attach_box_col(root, Vector3(0.0, 0.85, 0.0), Vector3(2.0, 1.6, 4.6), Vector3.ZERO)
+
+	# Salvageable trunk/side loot
+	var loot_pool: Array[String] = ["battery", "medkit", "diesel", "ration", "flare"]
+	var chosen: String = loot_pool[sid % loot_pool.size()]
+	var label_map: Dictionary = {
+		"battery": "Salvage Spare Battery from Wreck",
+		"medkit": "Take First-Aid Kit from Vehicle",
+		"diesel": "Siphon 5L Diesel from Tank",
+		"ration": "Scavenge Rations from Cab",
+		"flare": "Take Road Flares from Trunk",
+	}
+	_place_gltf(PROPS_HD_BASE + "plastic_crate_02/plastic_crate_02.gltf", root, "VehSalvageCrate", Vector3(1.5, 0.0, 1.2), Vector3(0.0, 0.4, 0.0), Vector3.ONE)
+	_tag_interactable(root, Vector3(1.5, 0.25, 1.2), Vector3(0.8, 0.55, 0.8), "pickup", String(label_map[chosen]), {"pickup_id": "veh_loot_%d" % sid, "loot_kind": chosen})
+
+	if sid % 3 == 0:
+		var haz := OmniLight3D.new()
+		haz.position = Vector3(0.0, 0.9, 2.5)
+		haz.light_color = Color(1.0, 0.36, 0.08)
+		haz.light_energy = 1.6
+		haz.omni_range = 6.5
+		haz.shadow_enabled = false
+		root.add_child(haz)
+		flickers.append({"light": haz, "base": 1.6, "speed": 3.8, "phase": float(sid) * 0.7})
+
+
+static func _build_road_barricade(root: Node3D, site: Dictionary, assets: CascadeAssetBank, flickers: Array) -> void:
+	var sid: int = int(site["id"])
+	var sub: String = String(site.get("subtype", "jersey_chicane"))
+
+	if sub == "fallen_pole":
+		_place_gltf(FOREST_BASE + "dead_tree_trunk/dead_tree_trunk.gltf", root, "BarricadeFallenTree", Vector3(0.0, 0.12, 0.0), Vector3(0.05, 1.45, 0.06), Vector3.ONE * 1.45)
+		_place_gltf(PROPS_BASE + "Barrel_01/Barrel_01.gltf", root, "BarricadeDrum", Vector3(2.4, 0.0, 1.2), Vector3.ZERO, Vector3.ONE * 1.1)
+	elif sub == "smashed_gate":
+		_place_kenney(KENNEY_BASE + "barrier-strong-damaged.glb", root, "SmashedBarrierA", Vector3(-1.8, 0.0, 0.0), Vector3(0.08, 0.25, -0.12), Vector3(3.4, 2.6, 2.6), assets.mat_rusted_iron)
+		_place_kenney(KENNEY_BASE + "barrier-strong-damaged.glb", root, "SmashedBarrierB", Vector3(2.1, 0.0, 0.6), Vector3(-0.06, -0.45, 0.15), Vector3(3.4, 2.6, 2.6), assets.mat_rusted_iron)
+		_place_kenney(KENNEY_BASE + "sign.glb", root, "BarricadeSign", Vector3(3.4, 0.14, 1.4), Vector3(0.15, -0.4, 0.1), Vector3.ONE * 3.0, assets.mat_dark_wood)
+	else:
+		_place_gltf(PROPS_HD_BASE + "concrete_road_barrier_02/concrete_road_barrier_02.gltf", root, "BarJerseyL", Vector3(-1.8, 0.0, -0.8), Vector3(0.0, 0.22, 0.0), Vector3.ONE)
+		_place_gltf(PROPS_HD_BASE + "concrete_road_barrier_02/concrete_road_barrier_02.gltf", root, "BarJerseyR", Vector3(1.8, 0.0, 0.9), Vector3(0.0, -0.28, 0.0), Vector3.ONE)
+		_place_kenney(KENNEY_BASE + "sign.glb", root, "BarDetourSign", Vector3(3.2, 0.14, 1.6), Vector3(0.0, -0.35, 0.0), Vector3.ONE * 3.0, assets.mat_dark_wood)
+
+	var warn := OmniLight3D.new()
+	warn.position = Vector3(0.0, 0.55, 0.0)
+	warn.light_color = Color(1.0, 0.22, 0.08) if (sid % 2 == 0) else Color(1.0, 0.56, 0.12)
+	warn.light_energy = 1.9
+	warn.omni_range = 8.0
+	warn.shadow_enabled = false
+	root.add_child(warn)
+	flickers.append({"light": warn, "base": 1.9, "speed": 5.2, "phase": float(sid)})
+
+
+static func _build_isolated_discovery(root: Node3D, site: Dictionary, assets: CascadeAssetBank, flickers: Array) -> void:
+	var sid: int = int(site["id"])
+	var sub: String = String(site.get("subtype", "survey_cairn"))
+
+	match sub:
+		"survey_cairn":
+			_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "CairnBase", Vector3(0.0, -0.15, 0.0), Vector3(0.0, 0.5, 0.0), Vector3.ONE * 1.1)
+			_place_kenney(KENNEY_BASE + "sign.glb", root, "SurveyMarkerPost", Vector3(0.8, 0.12, 0.2), Vector3(0.04, 0.6, 0.0), Vector3.ONE * 2.8, assets.mat_dark_wood)
+			_place_gltf(PROPS_HD_BASE + "seadogs_compass/seadogs_compass.gltf", root, "CairnCompass", Vector3(0.3, 0.12, 0.8), Vector3(0.0, 0.9, 0.0), Vector3.ONE * 1.3)
+			_tag_interactable(root, Vector3(0.3, 0.22, 0.8), Vector3(0.55, 0.4, 0.55), "pickup", "Pick Up Survey Compass", {"pickup_id": "iso_comp_%d" % sid, "loot_kind": "compass"})
+		"collapsed_shed":
+			_add_box_col(root, Vector3(0.0, 0.45, 0.0), Vector3(2.8, 0.16, 2.4), assets.mat_plank)
+			_place_gltf(PROPS_HD_BASE + "wooden_crate_01/wooden_crate_01.gltf", root, "ShedCrate", Vector3(1.2, 0.0, 0.8), Vector3(0.0, 0.4, 0.0), Vector3.ONE)
+			_place_gltf(PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf", root, "ShedToolbox", Vector3(-1.0, 0.05, 0.9), Vector3(0.0, -0.6, 0.0), Vector3.ONE)
+			_tag_interactable(root, Vector3(-1.0, 0.16, 0.9), Vector3(0.55, 0.35, 0.45), "pickup", "Salvage Spark Plug", {"pickup_id": "iso_plug_%d" % sid, "loot_kind": "spark_plug"})
+			_place_gltf(PROPS_HD_BASE + "wooden_axe_02/wooden_axe_02.gltf", root, "ShedAxe", Vector3(0.5, 0.08, -1.1), Vector3(0.1, 0.2, 1.35), Vector3.ONE)
+		"tree_stand":
+			for sx in [-0.85, 0.85]:
+				for sz in [-0.85, 0.85]:
+					var st := _make_cyl(0.09, 3.2, assets.mat_creosote)
+					st.position = Vector3(sx, 1.5, sz)
+					root.add_child(st)
+			_add_box_col(root, Vector3(0.0, 3.05, 0.0), Vector3(2.0, 0.16, 2.0), assets.mat_plank)
+			_place_gltf(PROPS_HD_BASE + "wooden_ladder/wooden_ladder.gltf", root, "StandLadder", Vector3(0.0, 0.0, 1.25), Vector3(-0.22, 0.0, 0.0), Vector3(0.85, 2.2, 0.85))
+			_place_gltf(PROPS_HD_BASE + "russian_food_cans_01/russian_food_cans_01.gltf", root, "StandCans", Vector3(0.6, 0.04, 1.6), Vector3.ZERO, Vector3.ONE)
+			_tag_interactable(root, Vector3(0.6, 0.18, 1.6), Vector3(0.55, 0.35, 0.55), "pickup", "Take Cached Rations", {"pickup_id": "iso_rat_%d" % sid, "loot_kind": "ration"})
+		"spring_pump":
+			_add_box_col(root, Vector3(0.0, 0.25, 0.0), Vector3(1.8, 0.7, 1.8), assets.mat_concrete)
+			_place_gltf(PROPS_HD_BASE + "water_manhole_cover/water_manhole_cover.gltf", root, "SpringCap", Vector3(0.0, 0.62, 0.0), Vector3.ZERO, Vector3.ONE * 1.1)
+			_place_gltf(PROPS_HD_BASE + "plastic_bottle_gallon/plastic_bottle_gallon.gltf", root, "SpringJug", Vector3(1.2, 0.02, 0.5), Vector3(0.0, 0.7, 0.0), Vector3.ONE * 1.15)
+			_place_gltf(PROPS_BASE + "Barrel_01/Barrel_01.gltf", root, "SpringDrum", Vector3(-1.3, 0.0, -0.4), Vector3.ZERO, Vector3.ONE)
+		"dropped_pack":
+			_place_gltf(PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "DroppedCrate", Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.6, 0.0), Vector3.ONE * 0.78)
+			_place_gltf(PROPS_HD_BASE + "medical_box/medical_box.gltf", root, "DroppedMed", Vector3(0.9, 0.04, 0.4), Vector3(0.0, -0.4, 0.0), Vector3.ONE)
+			_tag_interactable(root, Vector3(0.9, 0.16, 0.4), Vector3(0.55, 0.35, 0.45), "pickup", "Take Abandoned Medkit", {"pickup_id": "iso_med_%d" % sid, "loot_kind": "medkit"})
+			_place_gltf(PROPS_HD_BASE + "clipboard/clipboard.gltf", root, "DroppedLog", Vector3(-0.6, 0.04, 0.7), Vector3(0.0, 1.1, 0.0), Vector3.ONE * 1.25)
+		_:
+			# burned_radio_crate
+			_place_gltf(PROPS_HD_BASE + "stone_fire_pit/stone_fire_pit.gltf", root, "BurnedPit", Vector3(0.0, 0.14, 0.0), Vector3.ZERO, Vector3.ONE)
+			_place_gltf(PROPS_HD_BASE + "vintage_radio_transceiver/vintage_radio_transceiver.gltf", root, "BurnedRadio", Vector3(1.1, 0.04, 0.4), Vector3(0.15, 0.8, 0.2), Vector3.ONE)
+			_place_gltf(PROPS_BASE + "ammo_box/ammo_box.gltf", root, "BurnedBattBox", Vector3(-0.9, 0.04, 0.6), Vector3(0.0, 0.3, 0.0), Vector3.ONE * 1.2)
+			_tag_interactable(root, Vector3(-0.9, 0.16, 0.6), Vector3(0.55, 0.35, 0.45), "pickup", "Salvage Spare Battery", {"pickup_id": "iso_batt_%d" % sid, "loot_kind": "battery"})
+			var emb := OmniLight3D.new()
+			emb.position = Vector3(0.0, 0.35, 0.0)
+			emb.light_color = Color(1.0, 0.42, 0.14)
+			emb.light_energy = 1.2
+			emb.omni_range = 6.0
+			emb.shadow_enabled = false
+			root.add_child(emb)
+			flickers.append({"light": emb, "base": 1.2, "speed": 3.4, "phase": float(sid)})
+
+
 static func _build_simple_shack_shell(parent: Node3D, w: float, d: float, h: float, assets: CascadeAssetBank, open_doorway: bool) -> void:
 	# Multi-element architectural forestry cabin / ranger outpost shell with corner timber pilasters,
 	# recessed glowing multi-pane frosted windows, overhanging porch deck & posts, fascia roof beams, & exterior sconces.
@@ -884,7 +1118,7 @@ static func _attach_swaying_lantern(parent: Node3D, hook_pos: Vector3, _assets: 
 	var hook := Node3D.new()
 	hook.position = hook_pos
 	parent.add_child(hook)
-	var ps: PackedScene = load(PROPS_BASE + "Lantern_01/Lantern_01.gltf")
+	var ps: PackedScene = _load_scene(PROPS_BASE + "Lantern_01/Lantern_01.gltf")
 	if ps != null:
 		var ln: Node3D = ps.instantiate() as Node3D
 		ln.scale = Vector3.ONE * 1.2
@@ -927,7 +1161,7 @@ static func _glow_oil_lamp(n: Node, flame_mat: Material) -> void:
 
 
 static func _place_gltf(path: String, parent: Node3D, node_name: String, pos: Vector3, rot: Vector3, sc: Vector3) -> void:
-	var ps: PackedScene = load(path)
+	var ps: PackedScene = _load_scene(path)
 	if ps == null:
 		return
 	var n: Node3D = ps.instantiate() as Node3D
@@ -955,7 +1189,7 @@ static func _darken_subtree(n: Node, factor: float) -> void:
 
 
 static func _place_kenney(path: String, parent: Node3D, node_name: String, pos: Vector3, rot: Vector3, sc: Vector3, fallback_mat: Material) -> void:
-	var ps: PackedScene = load(path)
+	var ps: PackedScene = _load_scene(path)
 	if ps == null:
 		return
 	var n: Node3D = ps.instantiate() as Node3D
@@ -968,7 +1202,7 @@ static func _place_kenney(path: String, parent: Node3D, node_name: String, pos: 
 
 
 static func _place_kenney_mapped(path: String, parent: Node3D, node_name: String, pos: Vector3, rot: Vector3, sc: Vector3, mat_map: Dictionary) -> void:
-	var ps: PackedScene = load(path)
+	var ps: PackedScene = _load_scene(path)
 	if ps == null:
 		return
 	var n: Node3D = ps.instantiate() as Node3D

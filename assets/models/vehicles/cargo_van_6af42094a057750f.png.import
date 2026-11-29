@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxhshug2t18oh"
-path="res://.godot/imported/cargo_van_6af42094a057750f.png-ba5579452d840af73552c8b51683f248.ctex"
+path.s3tc="res://.godot/imported/cargo_van_6af42094a057750f.png-ba5579452d840af73552c8b51683f248.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "612e00b193bc5ea5d37e0c75d1e5537a"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/vehicles/cargo_van_6af42094a057750f.png"
-dest_files=["res://.godot/imported/cargo_van_6af42094a057750f.png-ba5579452d840af73552c8b51683f248.ctex"]
+dest_files=["res://.godot/imported/cargo_van_6af42094a057750f.png-ba5579452d840af73552c8b51683f248.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

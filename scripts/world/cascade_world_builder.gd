@@ -19,6 +19,8 @@ var clock_weather: WorldClockWeather
 var diegetic_ui: DiegeticUIOverlays
 var cold_open: ColdOpenSequence
 var interaction: WorldInteractionController
+var dev_harness: DevPlaytestHarness
+var sky3d: Node = null
 var rain_particles: GPUParticles3D
 var snow_particles: GPUParticles3D
 
@@ -171,11 +173,13 @@ func _spawn_player_at_world(world_pos: Vector3) -> void:
 
 
 func _setup_phase4_systems(spawn_world: Vector3) -> void:
-	delta_store = ChunkDeltaStore.new()
+	delta_store = ChunkDeltaStore.new(world_seed, WorldBlueprint.WORLD_SIZE)
 	inventory = SurvivalInventory.new()
 	clock_weather = WorldClockWeather.new()
 	if chunk_streamer != null and chunk_streamer._terrain_material != null:
 		clock_weather.bind_terrain_material(chunk_streamer._terrain_material)
+	if sky3d != null:
+		clock_weather.bind_sky3d(sky3d)
 
 	_build_weather_particles()
 
@@ -198,6 +202,14 @@ func _setup_phase4_systems(spawn_world: Vector3) -> void:
 	var crash_local: Vector3 = floating_origin.world_to_local(blueprint.crash_site_pos)
 	var exit_local: Vector3 = floating_origin.world_to_local(spawn_world)
 	cold_open.setup(player, inventory, delta_store, crash_local, exit_local, skip_co)
+
+	dev_harness = DevPlaytestHarness.new()
+	dev_harness.name = "DevPlaytestHarness"
+	add_child(dev_harness)
+	dev_harness.setup(self)
+
+	# Sync Sky3D, lights, fog, and weather particles immediately on frame 1
+	clock_weather.advance(0.0, get_node_or_null("MoonlightKey") as DirectionalLight3D, get_node_or_null("CanopySkyRim") as DirectionalLight3D, get_node_or_null("CascadeAtmosphere") as WorldEnvironment, rain_particles, snow_particles)
 
 
 func _build_weather_particles() -> void:
@@ -249,34 +261,56 @@ func _build_weather_particles() -> void:
 
 func _clear_children() -> void:
 	_tracked_nodes.clear()
+	sky3d = null
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
 
 
 func _build_atmosphere_and_lighting() -> void:
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.016, 0.026, 0.050)
-	sky_mat.sky_horizon_color = Color(0.058, 0.088, 0.132)
-	sky_mat.ground_bottom_color = Color(0.012, 0.016, 0.022)
-	sky_mat.ground_horizon_color = Color(0.042, 0.062, 0.090)
-	sky_mat.sky_curve = 0.24
-	sky_mat.ground_curve = 0.14
-	sky_mat.sun_angle_max = 8.0
-	sky_mat.sun_curve = 0.08
+	var env: Environment = null
+	var sky3d_script: Script = ResourceLoader.load("res://addons/sky_3d/src/Sky3D.gd") as Script
+	if sky3d_script != null:
+		var s3d := sky3d_script.new() as WorldEnvironment
+		if s3d != null:
+			s3d.name = "CascadeAtmosphere"
+			add_child(s3d)
+			sky3d = s3d
+			env = s3d.environment
 
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
+	if env == null:
+		# Fallback if Sky3D addon is missing or disabled
+		var sky_mat := ProceduralSkyMaterial.new()
+		sky_mat.sky_top_color = Color(0.016, 0.026, 0.050)
+		sky_mat.sky_horizon_color = Color(0.058, 0.088, 0.132)
+		var sky := Sky.new()
+		sky.sky_material = sky_mat
+		env = Environment.new()
+		env.background_mode = Environment.BG_SKY
+		env.sky = sky
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_color = Color(0.14, 0.20, 0.29)
+		env.ambient_light_energy = 0.72
+		var we := WorldEnvironment.new()
+		we.name = "CascadeAtmosphere"
+		we.environment = env
+		add_child(we)
 
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_color = Color(0.14, 0.20, 0.29)
-	env.ambient_light_energy = 0.72
+		var moon := DirectionalLight3D.new()
+		moon.name = "MoonlightKey"
+		moon.rotation_degrees = Vector3(-34.0, 128.0, 0.0)
+		moon.light_color = Color(0.56, 0.70, 0.96)
+		moon.light_energy = 0.98
+		moon.shadow_enabled = true
+		moon.shadow_bias = 0.05
+		moon.shadow_normal_bias = 1.5
+		moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		moon.directional_shadow_blend_splits = true
+		moon.directional_shadow_max_distance = 120.0
+		add_child(moon)
 
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.20
+	env.tonemap_exposure = 1.15
 	env.tonemap_white = 4.6
 
 	env.ssao_enabled = true
@@ -310,43 +344,25 @@ func _build_atmosphere_and_lighting() -> void:
 
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_density = 0.0048
+	env.fog_density = 0.0042
 	env.fog_light_color = Color(0.105, 0.160, 0.235)
 	env.fog_light_energy = 0.92
-	env.fog_sky_affect = 0.68
+	env.fog_sky_affect = 0.42
 	env.fog_height = 8.5
 	env.fog_height_density = 0.032
 
 	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.026
+	env.volumetric_fog_density = 0.018
 	env.volumetric_fog_albedo = Color(0.26, 0.37, 0.50)
 	env.volumetric_fog_emission = Color(0.012, 0.022, 0.036)
 	env.volumetric_fog_anisotropy = 0.68
 	env.volumetric_fog_length = 125.0
 	env.volumetric_fog_detail_spread = 2.2
 
-	var we := WorldEnvironment.new()
-	we.name = "CascadeAtmosphere"
-	we.environment = env
-	add_child(we)
-
-	var moon := DirectionalLight3D.new()
-	moon.name = "MoonlightKey"
-	moon.rotation_degrees = Vector3(-34.0, 128.0, 0.0)
-	moon.light_color = Color(0.56, 0.70, 0.96)
-	moon.light_energy = 0.98
-	moon.shadow_enabled = true
-	moon.shadow_bias = 0.05
-	moon.shadow_normal_bias = 1.5
-	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	moon.directional_shadow_blend_splits = true
-	moon.directional_shadow_max_distance = 120.0
-	add_child(moon)
-
 	var rim := DirectionalLight3D.new()
 	rim.name = "CanopySkyRim"
 	rim.rotation_degrees = Vector3(-48.0, -44.0, 0.0)
 	rim.light_color = Color(0.26, 0.36, 0.52)
-	rim.light_energy = 0.36
+	rim.light_energy = 0.32
 	rim.shadow_enabled = false
 	add_child(rim)

@@ -3,20 +3,32 @@ extends RefCounted
 
 signal state_changed(kind: String, id: String)
 
-## Persistent delta state across all 32km x 32km chunks and landmarks
+const SAVE_SCHEMA_VERSION: int = 1
+
+## Persistent delta state across all 64km x 64km chunks and landmarks
+var world_seed: int = 4041994
+var world_size_m: float = WorldBlueprint.WORLD_SIZE
+var relay_escalation_tier: int = 0       # 0..3 shared across radio, mental strain & threats
+
 var powered_sites: Dictionary = {}       # site_id(int) -> {"diesel": float, "spark_plug": bool, "active": bool}
 var activated_towers: Dictionary = {}    # site_id(int) -> {"pos": Vector3, "name": String, "freq_mhz": float}
 var collected_pickups: Dictionary = {}   # pickup_id(String) -> bool
 var carved_blazes: Array = []            # Array[{"chunk": Vector2i, "world_pos": Vector3, "normal": Vector3}]
 var dropped_bags: Dictionary = {}        # bag_kind("rucksack"|"duffel") -> {"world_pos": Vector3, "yaw": float, "placed": bool}
-var map_strokes: Array = []              # Array[{"color_idx": int, "points": Array[Vector2], "stamp": String}]
+var map_strokes: Array = []              # Array[{"color_idx": int, "points": Array[Vector2], "stamp": String, "space": "world"|"px"}]
 var logbook_entries: Array = []          # Array[{"date": String, "time": String, "weather": String, "title": String, "body": String}]
 var cold_open_completed: bool = false
 var cold_open_escape_sec: float = 0.0
 var discovered_clues: Dictionary = {}    # clue_id(String) -> Dictionary
 
+## Quick-save snapshots for player position/vitals and world clock/weather
+var player_state: Dictionary = {}
+var clock_state: Dictionary = {}
 
-func _init() -> void:
+
+func _init(p_seed: int = 4041994, p_world_size: float = WorldBlueprint.WORLD_SIZE) -> void:
+	world_seed = p_seed
+	world_size_m = p_world_size
 	logbook_entries.append({
 		"date": "OCT 24, 1998",
 		"time": "17:42",
@@ -55,6 +67,10 @@ func get_activated_tower_count() -> int:
 	return activated_towers.size()
 
 
+func get_relay_escalation_tier() -> int:
+	return relay_escalation_tier
+
+
 func service_site_generator(site_id: int, add_diesel: float, add_plug: bool) -> Dictionary:
 	var st: Dictionary = get_site_power_state(site_id)
 	st["diesel"] = clampf(float(st["diesel"]) + add_diesel, 0.0, 20.0)
@@ -70,12 +86,17 @@ func service_site_generator(site_id: int, add_diesel: float, add_plug: bool) -> 
 func activate_relay_tower(site_id: int, world_pos: Vector3, tower_name: String) -> bool:
 	if is_tower_activated(site_id):
 		return false
-	var freq: float = 148.20 + float(site_id % 19) * 0.15
+	# 74 unique 0.05 MHz channels across 148.20..151.85 MHz (no collisions across 28+ relays)
+	var freq: float = 148.20 + float(site_id % 74) * 0.05
 	activated_towers[site_id] = {
 		"pos": world_pos,
 		"name": tower_name,
 		"freq_mhz": freq,
 	}
+	var new_tier: int = mini(3, activated_towers.size())
+	if new_tier != relay_escalation_tier:
+		relay_escalation_tier = new_tier
+		state_changed.emit("escalation", str(relay_escalation_tier))
 	state_changed.emit("tower_activated", str(site_id))
 	return true
 
@@ -130,6 +151,40 @@ func add_log_entry(date_str: String, time_str: String, weather_str: String, titl
 	state_changed.emit("logbook", title)
 
 
+func capture_runtime_state(world_pos: Vector3, yaw: float, inv: SurvivalInventory, clock: WorldClockWeather) -> void:
+	player_state = {
+		"world_pos": [world_pos.x, world_pos.y, world_pos.z],
+		"yaw": yaw,
+	}
+	if inv != null:
+		player_state["health"] = inv.health
+		player_state["hunger"] = inv.hunger
+		player_state["thirst"] = inv.thirst
+		player_state["energy"] = inv.energy
+		player_state["warmth"] = inv.warmth
+		player_state["hours_awake"] = inv.hours_awake
+		player_state["flashlight_battery"] = inv.flashlight_battery
+		player_state["rations"] = inv.rations
+		player_state["clean_water_liters"] = inv.clean_water_liters
+		player_state["raw_water_liters"] = inv.raw_water_liters
+		player_state["medkits"] = inv.medkits
+		player_state["batteries"] = inv.batteries
+		player_state["road_flares"] = inv.road_flares
+		player_state["diesel_liters"] = inv.diesel_liters
+		player_state["spark_plugs"] = inv.spark_plugs
+		player_state["has_compass"] = inv.has_compass
+		player_state["has_rucksack"] = inv.has_rucksack
+		player_state["has_duffel"] = inv.has_duffel
+		player_state["radio_freq_mhz"] = inv.radio_freq_mhz
+	if clock != null:
+		clock_state = {
+			"day_index": clock.day_index,
+			"time_of_day_sec": clock.time_of_day_sec,
+			"weather": clock.weather,
+			"snow_cover": clock.snow_cover,
+		}
+
+
 func save_to_disk(path: String = "user://detour_world_delta.json") -> Error:
 	var ser_towers: Dictionary = {}
 	for k in activated_towers.keys():
@@ -153,17 +208,22 @@ func save_to_disk(path: String = "user://detour_world_delta.json") -> Error:
 	for st in map_strokes:
 		var pts_ser: Array = []
 		for p in st.get("points", []):
-			if p is Vector2i:
-				pts_ser.append([(p as Vector2i).x, (p as Vector2i).y])
-			elif p is Vector2:
-				pts_ser.append([int((p as Vector2).x), int((p as Vector2).y)])
+			if p is Vector2:
+				pts_ser.append([(p as Vector2).x, (p as Vector2).y])
+			elif p is Vector2i:
+				pts_ser.append([float((p as Vector2i).x), float((p as Vector2i).y)])
 		ser_strokes.append({
 			"color_idx": int(st.get("color_idx", 0)),
 			"points": pts_ser,
 			"stamp": String(st.get("stamp", "")),
+			"space": String(st.get("space", "px")),
 		})
 
 	var payload := {
+		"schema_version": SAVE_SCHEMA_VERSION,
+		"world_seed": world_seed,
+		"world_size_m": world_size_m,
+		"relay_escalation_tier": relay_escalation_tier,
 		"powered_sites": powered_sites,
 		"activated_towers": ser_towers,
 		"collected_pickups": collected_pickups,
@@ -174,6 +234,8 @@ func save_to_disk(path: String = "user://detour_world_delta.json") -> Error:
 		"cold_open_completed": cold_open_completed,
 		"cold_open_escape_sec": cold_open_escape_sec,
 		"discovered_clues": discovered_clues,
+		"player_state": player_state,
+		"clock_state": clock_state,
 	}
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
@@ -192,6 +254,12 @@ func load_from_disk(path: String = "user://detour_world_delta.json") -> bool:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return false
 	var d: Dictionary = parsed
+
+	var saved_size: float = float(d.get("world_size_m", 32000.0))
+	if absf(saved_size - world_size_m) > 1.0:
+		push_warning("[ChunkDeltaStore] Save world_size_m (%.0f) mismatches current world (%.0f) — ignoring stale save." % [saved_size, world_size_m])
+		return false
+
 	powered_sites.clear()
 	for k in d.get("powered_sites", {}).keys():
 		powered_sites[int(k)] = d["powered_sites"][k]
@@ -200,6 +268,7 @@ func load_from_disk(path: String = "user://detour_world_delta.json") -> bool:
 		var tw: Dictionary = d["activated_towers"][k]
 		var pa: Array = tw["pos"]
 		activated_towers[int(k)] = {"pos": Vector3(pa[0], pa[1], pa[2]), "name": String(tw["name"]), "freq_mhz": float(tw["freq_mhz"])}
+	relay_escalation_tier = int(d.get("relay_escalation_tier", mini(3, activated_towers.size())))
 	collected_pickups = d.get("collected_pickups", {})
 	carved_blazes.clear()
 	for b in d.get("carved_blazes", []):
@@ -214,11 +283,15 @@ func load_from_disk(path: String = "user://detour_world_delta.json") -> bool:
 		dropped_bags[String(bk)] = {"placed": true, "world_pos": Vector3(wp[0], wp[1], wp[2]), "yaw": float(bg["yaw"])}
 	map_strokes.clear()
 	for st in d.get("map_strokes", []):
+		var space_str: String = String(st.get("space", "px"))
 		var pts_out: Array = []
 		for p in st.get("points", []):
 			if p is Array and (p as Array).size() >= 2:
-				pts_out.append(Vector2i(int(p[0]), int(p[1])))
-		var entry := {"color_idx": int(st.get("color_idx", 0)), "points": pts_out}
+				if space_str == "world":
+					pts_out.append(Vector2(float(p[0]), float(p[1])))
+				else:
+					pts_out.append(Vector2i(int(p[0]), int(p[1])))
+		var entry := {"color_idx": int(st.get("color_idx", 0)), "points": pts_out, "space": space_str}
 		var stamp_str := String(st.get("stamp", ""))
 		if stamp_str != "":
 			entry["stamp"] = stamp_str
@@ -228,4 +301,6 @@ func load_from_disk(path: String = "user://detour_world_delta.json") -> bool:
 	cold_open_completed = bool(d.get("cold_open_completed", false))
 	cold_open_escape_sec = float(d.get("cold_open_escape_sec", 0.0))
 	discovered_clues = d.get("discovered_clues", {})
+	player_state = d.get("player_state", {})
+	clock_state = d.get("clock_state", {})
 	return true

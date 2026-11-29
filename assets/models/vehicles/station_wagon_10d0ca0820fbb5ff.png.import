@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://f7thsqbgt6si"
-path="res://.godot/imported/station_wagon_10d0ca0820fbb5ff.png-e5a164a118bc52b627a10aaddf7a3e0a.ctex"
+path.s3tc="res://.godot/imported/station_wagon_10d0ca0820fbb5ff.png-e5a164a118bc52b627a10aaddf7a3e0a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b6efe2a1ed79cfececba44084f624333"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/vehicles/station_wagon_10d0ca0820fbb5ff.png"
-dest_files=["res://.godot/imported/station_wagon_10d0ca0820fbb5ff.png-e5a164a118bc52b627a10aaddf7a3e0a.ctex"]
+dest_files=["res://.godot/imported/station_wagon_10d0ca0820fbb5ff.png-e5a164a118bc52b627a10aaddf7a3e0a.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
