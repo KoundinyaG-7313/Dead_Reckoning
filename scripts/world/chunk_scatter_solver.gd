@@ -487,3 +487,7 @@ static func _slope_aligned_basis(nrm: Vector3, yaw: float, max_tilt: float, alig
 	fwd = right.cross(up_dir).normalized()
 	return Basis(right, up_dir, fwd).rotated(Vector3.RIGHT, max_tilt * 0.25).scaled(Vector3.ONE * sc)
 
+
+
+
+

@@ -14,9 +14,6 @@ var logbook_entries: Array = []          # Array[{"date": String, "time": String
 var cold_open_completed: bool = false
 var cold_open_escape_sec: float = 0.0
 var discovered_clues: Dictionary = {}    # clue_id(String) -> Dictionary
-var quarantine_gate_open: bool = false   # Phase 5: barrier raised after 3 relay towers active
-var finale_triggered: bool = false       # Phase 5: HF transceiver activated — endgame begun
-const TOWERS_NEEDED_FOR_FINALE: int = 3  # Phase 5: relay count required to unlock gate
 
 
 func _init() -> void:
@@ -177,8 +174,6 @@ func save_to_disk(path: String = "user://detour_world_delta.json") -> Error:
 		"cold_open_completed": cold_open_completed,
 		"cold_open_escape_sec": cold_open_escape_sec,
 		"discovered_clues": discovered_clues,
-		"quarantine_gate_open": quarantine_gate_open,
-		"finale_triggered": finale_triggered,
 	}
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
@@ -233,6 +228,4 @@ func load_from_disk(path: String = "user://detour_world_delta.json") -> bool:
 	cold_open_completed = bool(d.get("cold_open_completed", false))
 	cold_open_escape_sec = float(d.get("cold_open_escape_sec", 0.0))
 	discovered_clues = d.get("discovered_clues", {})
-	quarantine_gate_open = bool(d.get("quarantine_gate_open", false))
-	finale_triggered = bool(d.get("finale_triggered", false))
 	return true

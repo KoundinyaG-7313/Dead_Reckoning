@@ -652,9 +652,6 @@ static func _build_quarantine_gate(root: Node3D, assets: CascadeAssetBank, flick
 	_place_chainlink_run(root, Vector3(8.2, 0.0, 0.4), 3, 0.0)
 	_place_kenney(KENNEY_BASE + "sign.glb", root, "QuarantineStopSign", Vector3(4.5, 0.16, 2.4), Vector3(0.0, -0.35, 0.0), Vector3.ONE * 3.2, assets.mat_dark_wood)
 	_place_gltf(PROPS_BASE + "Barrel_01/Barrel_01.gltf", root, "GateDrum", Vector3(4.6, 0.0, 1.2), Vector3.ZERO, Vector3.ONE * 1.15)
-	# Phase 5: quarantine barrier interaction tag (raise arm on [E] when 3 towers active)
-	_tag_interactable(root, Vector3(-1.83, 1.4, -0.51), Vector3(9.2, 0.42, 0.42),
-		"raise_barrier", "[E] Raise Quarantine Barrier", {})
 
 	var amber := OmniLight3D.new()
 	amber.position = Vector3(0.0, 3.6, 0.4)
@@ -738,9 +735,6 @@ static func _build_finale_cache(root: Node3D, assets: CascadeAssetBank, beacons:
 	_place_gltf(PROPS_BASE + "WoodenTable_01/WoodenTable_01.gltf", root, "HFConsoleDesk", Vector3(0.0, 0.175, -0.8), Vector3.ZERO, Vector3.ONE * 1.4)
 	var hf_top: float = 0.944
 	_place_gltf(PROPS_HD_BASE + "vintage_radio_transceiver/vintage_radio_transceiver.gltf", root, "HFTransceiver", Vector3(-0.35, hf_top, -0.8), Vector3.ZERO, Vector3.ONE * 1.35)
-	# Phase 5: HF transceiver interaction tag — triggers finale cutscene
-	_tag_interactable(root, Vector3(-0.35, hf_top + 0.22, -0.8), Vector3(0.72, 0.52, 0.72),
-		"activate_hf", "[E] Transmit HF Emergency Signal", {})
 	_place_gltf(PROPS_BASE + "cassette_player/cassette_player.gltf", root, "HFRecorder", Vector3(0.55, hf_top, -0.78), Vector3(0.0, -0.35, 0.0), Vector3.ONE * 1.4)
 	_place_gltf(PROPS_HD_BASE + "vintage_oil_lamp/vintage_oil_lamp.gltf", root, "HFLamp", Vector3(-1.05, hf_top, -0.88), Vector3.ZERO, Vector3.ONE * 0.72)
 	_place_gltf(PROPS_HD_BASE + "portable_generator/portable_generator.gltf", root, "CacheGen", Vector3(-2.4, 0.175, 2.2), Vector3(0.0, 0.4, 0.0), Vector3.ONE * 1.3)
