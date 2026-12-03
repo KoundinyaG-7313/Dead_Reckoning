@@ -143,12 +143,18 @@ func _physics_process(_delta: float) -> void:
 		var env_n := get_node_or_null("CascadeAtmosphere") as WorldEnvironment
 		var sim_hrs: float = clock_weather.advance(_delta, moon, rim, env_n, rain_particles, snow_particles)
 		var near_stove: bool = inventory.warmth > 95.0
-		inventory.step_simulation(_delta, sim_hrs, player.is_moving_now, player.is_sprinting_now, player.flashlight_enabled, clock_weather.ambient_cold_rate, near_stove)
+		var is_rain: bool = (clock_weather.weather == WorldClockWeather.WeatherState.DRIZZLE or clock_weather.weather == WorldClockWeather.WeatherState.HEAVY_RAIN or clock_weather.weather == WorldClockWeather.WeatherState.SLEET)
+		var is_snow: bool = (clock_weather.weather == WorldClockWeather.WeatherState.WINTER_BLIZZARD or clock_weather.weather == WorldClockWeather.WeatherState.SLEET)
+		inventory.step_simulation(_delta, sim_hrs, player.is_moving_now, player.is_sprinting_now, player.flashlight_enabled, clock_weather.ambient_cold_rate, near_stove, is_rain, is_snow, clock_weather._wind_speed_cur, player.current_slope_deg)
 		player.external_speed_mult = inventory.get_move_speed_multiplier()
+		var csum: Dictionary = inventory.get_clothing_summary()
+		player.gear_traction_mult = float(csum.get("slope_traction", 1.0))
+		player.max_climb_angle_deg = float(csum.get("max_climb_angle_deg", 46.0))
 		var fl := inventory.get_flashlight_beam_params(_anim_elapsed)
 		player.set_flashlight_diegetic(bool(fl["on"]), float(fl["energy"]), fl["color"])
 		if player.rig != null:
 			player.rig.set_bag_visuals(inventory.has_rucksack, inventory.has_duffel)
+			player.rig.apply_clothing_visuals(inventory.equipped_gear, inventory.wetness)
 
 	if rain_particles != null and is_instance_valid(rain_particles):
 		rain_particles.global_position = player.global_position + Vector3(0.0, 7.5, 0.0)

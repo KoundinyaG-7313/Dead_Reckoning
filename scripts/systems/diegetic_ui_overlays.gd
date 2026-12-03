@@ -83,6 +83,9 @@ var _ecg_status_lbl: Label
 var _ecg_vitals_lbl: Label
 var _quick_nodes: Dictionary = {} # slot_key ("up"|"left"|"right"|"down") -> Dictionary
 var _hotbar_assign_btns: Array[Button] = []
+var _gear_summary_lbl: Label = null
+var _gear_slot_btns: Dictionary = {}
+var _gear_repair_btn: Button = null
 var _hotbar_strip: PanelContainer
 var _hotbar_strip_slots: Array[Dictionary] = []
 var _hotbar_strip_timer: float = 0.0
@@ -206,6 +209,10 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_clock: World
 
 	if _inventory != null:
 		_inventory.item_feedback.connect(_show_toast)
+		_inventory.clothing_changed.connect(func():
+			if active_sheet == ActiveSheet.BAG_INSPECT:
+				_refresh_inventory_view()
+		)
 		_inventory.vitals_changed.connect(_on_vitals_changed)
 		_inventory.equipped_changed.connect(_on_equipped_changed)
 		_inventory.hotbar_changed.connect(_on_hotbar_changed)
@@ -582,9 +589,9 @@ func _build_re3_inventory_view() -> void:
 
 	# 1. Left Minimalist Objectives & Load Weight (matches RE3 left edge text)
 	var left_vb := VBoxContainer.new()
-	left_vb.anchor_left = 0.04; left_vb.anchor_right = 0.28
-	left_vb.anchor_top = 0.17; left_vb.anchor_bottom = 0.45
-	left_vb.add_theme_constant_override("separation", 8)
+	left_vb.anchor_left = 0.03; left_vb.anchor_right = 0.29
+	left_vb.anchor_top = 0.13; left_vb.anchor_bottom = 0.34
+	left_vb.add_theme_constant_override("separation", 5)
 	_inv_root.add_child(left_vb)
 
 	_obj_title_lbl = Label.new()
@@ -603,6 +610,66 @@ func _build_re3_inventory_view() -> void:
 	_load_lbl = Label.new()
 	DetourUITheme.style_label(_load_lbl, DetourUITheme.FONT_TECH, 12, DetourUITheme.C_DIM)
 	left_vb.add_child(_load_lbl)
+
+	# 1b. Left Lower 6-Slot Clothing & Peak Alpine Gear Panel (Phase 4A)
+	var gear_panel := PanelContainer.new()
+	gear_panel.anchor_left = 0.03; gear_panel.anchor_right = 0.29
+	gear_panel.anchor_top = 0.35; gear_panel.anchor_bottom = 0.90
+	var gp_sb := StyleBoxFlat.new()
+	gp_sb.bg_color = Color(0.05, 0.07, 0.09, 0.72)
+	gp_sb.border_color = Color(0.45, 0.52, 0.58, 0.35)
+	gp_sb.set_border_width_all(1)
+	gp_sb.set_content_margin_all(10)
+	gear_panel.add_theme_stylebox_override("panel", gp_sb)
+	_inv_root.add_child(gear_panel)
+
+	var gear_vb := VBoxContainer.new()
+	gear_vb.add_theme_constant_override("separation", 5)
+	gear_panel.add_child(gear_vb)
+
+	var gear_hdr := Label.new()
+	gear_hdr.text = "EQUIPPED KIT & ALPINE GEAR (CLICK TO SWAP)"
+	DetourUITheme.style_label(gear_hdr, DetourUITheme.FONT_MONO_BOLD, 11, DetourUITheme.C_BONE)
+	gear_vb.add_child(gear_hdr)
+
+	_gear_summary_lbl = Label.new()
+	_gear_summary_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	DetourUITheme.style_label(_gear_summary_lbl, DetourUITheme.FONT_TECH, 11, DetourUITheme.C_FINE_GREEN)
+	gear_vb.add_child(_gear_summary_lbl)
+
+	gear_vb.add_child(DetourUITheme.make_hairline(240.0, Color(0.55, 0.58, 0.62, 0.28)))
+
+	_gear_slot_btns.clear()
+	for slot_name in ItemRegistry.GEAR_SLOTS_ORDER:
+		var sbtn := Button.new()
+		sbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		sbtn.custom_minimum_size = Vector2(0, 28)
+		DetourUITheme.style_clean_button(sbtn, DetourUITheme.C_BONE, 11)
+		var sn_local: String = slot_name
+		sbtn.mouse_entered.connect(func():
+			if _inventory != null:
+				var gid: String = String(_inventory.equipped_gear.get(sn_local, ""))
+				if gid != "":
+					_update_item_description(gid)
+		)
+		sbtn.pressed.connect(func():
+			if _inventory != null:
+				_inventory.cycle_gear_slot(sn_local)
+				_refresh_inventory_view()
+		)
+		gear_vb.add_child(sbtn)
+		_gear_slot_btns[slot_name] = sbtn
+
+	_gear_repair_btn = Button.new()
+	_gear_repair_btn.text = "PATCH WORN GEAR (REPAIR KIT)"
+	_gear_repair_btn.custom_minimum_size = Vector2(0, 28)
+	DetourUITheme.style_clean_button(_gear_repair_btn, DetourUITheme.C_CAUTION_AMBER, 11)
+	_gear_repair_btn.pressed.connect(func():
+		if _inventory != null:
+			_inventory.repair_most_worn_gear()
+			_refresh_inventory_view()
+	)
+	gear_vb.add_child(_gear_repair_btn)
 
 	# 2. Center 4x4 Recessed Translucent Item Grid (anchored cleanly center!)
 	var grid_holder := Control.new()
@@ -631,7 +698,7 @@ func _build_re3_inventory_view() -> void:
 		{"col": 0, "row": 3, "span": 1, "id": "rucksack"},
 		{"col": 1, "row": 3, "span": 1, "id": "duffel"},
 		{"col": 2, "row": 3, "span": 1, "id": "diesel"},
-		{"col": 3, "row": 3, "span": 1, "id": ""},
+		{"col": 3, "row": 3, "span": 1, "id": "repair_kit"},
 	]
 
 	for spec in layout_defs:
@@ -925,6 +992,9 @@ func _refresh_inventory_view() -> void:
 			"diesel":
 				qty_txt = "%.0fL" % _inventory.diesel_liters
 				has_it = _inventory.diesel_liters > 0.1
+			"repair_kit":
+				qty_txt = str(_inventory.repair_kits)
+				has_it = _inventory.repair_kits > 0
 
 		btn.add_theme_stylebox_override("normal", DetourUITheme.make_slot_style(is_sel, is_eq))
 		btn.add_theme_stylebox_override("hover", DetourUITheme.make_slot_style(true, is_eq))
@@ -949,6 +1019,36 @@ func _refresh_inventory_view() -> void:
 	for hi in range(_hotbar_assign_btns.size()):
 		var is_mapped: bool = hi < _inventory.quick_slots.size() and _inventory.quick_slots[hi] == _selected_item_id
 		DetourUITheme.style_clean_button(_hotbar_assign_btns[hi], DetourUITheme.C_FINE_GREEN if is_mapped else DetourUITheme.C_SILVER, 10)
+
+	if _gear_summary_lbl != null:
+		var csum: Dictionary = _inventory.get_clothing_summary()
+		_gear_summary_lbl.text = "WARMTH +%.1f C · WIND %.0f%% · WATER %.0f%%\nWET %.0f%% · TRACTION %.2fx · CLIMB %.0f°" % [
+			float(csum.get("total_warmth_c", 0.0)),
+			float(csum.get("windproof_pct", 0.0)),
+			float(csum.get("waterproof_pct", 0.0)),
+			float(csum.get("avg_wetness", 0.0)),
+			float(csum.get("slope_traction", 1.0)),
+			float(csum.get("max_climb_angle_deg", 46.0)),
+		]
+	for slot_name in ItemRegistry.GEAR_SLOTS_ORDER:
+		if not _gear_slot_btns.has(slot_name):
+			continue
+		var sbtn: Button = _gear_slot_btns[slot_name]
+		var slbl: String = String(ItemRegistry.GEAR_SLOT_LABELS.get(slot_name, slot_name.to_upper()))
+		var gid: String = String(_inventory.equipped_gear.get(slot_name, ""))
+		var owned_cnt: int = _inventory.get_owned_gear_for_slot(slot_name).size()
+		if gid == "":
+			sbtn.text = "[%s] NONE  (%d in pack)" % [slbl, owned_cnt]
+		else:
+			var st: Dictionary = _inventory.owned_gear.get(gid, {"condition": 100.0, "wetness": 0.0})
+			var dname: String = ItemRegistry.get_display_name(gid)
+			var swap_tag: String = " [+%d]" % (owned_cnt - 1) if owned_cnt > 1 else ""
+			sbtn.text = "[%s] %s · %.0f%% · W%.0f%%%s" % [
+				slbl, dname, float(st.get("condition", 100.0)), float(st.get("wetness", 0.0)), swap_tag
+			]
+	if _gear_repair_btn != null:
+		_gear_repair_btn.text = "PATCH MOST WORN GEAR  (KITS: %d)" % _inventory.repair_kits
+		_gear_repair_btn.disabled = (_inventory.repair_kits <= 0)
 
 	_update_item_description(_selected_item_id)
 
@@ -1015,7 +1115,25 @@ func _update_item_description(iid: String) -> void:
 		"diesel":
 			_desc_title_lbl.text = "5L Diesel Jerrycan (%.1f L)" % _inventory.diesel_liters
 			_desc_body_lbl.text = "Siphoned generator fuel. Approach dead sanctuary or relay generators and press [E] to fuel."
-
+		"repair_kit":
+			_desc_title_lbl.text = ItemRegistry.get_display_name("repair_kit")
+			_desc_body_lbl.text = ItemRegistry.get_examine_text("repair_kit") + " (%d in pack)" % _inventory.repair_kits
+		_:
+			if ItemRegistry.is_clothing(iid):
+				var gs: Dictionary = ItemRegistry.get_gear_spec(iid)
+				var st: Dictionary = _inventory.owned_gear.get(iid, {"condition": 100.0, "wetness": 0.0})
+				_desc_title_lbl.text = "%s  [%s]" % [ItemRegistry.get_display_name(iid), String(gs.get("tier", ""))]
+				_desc_body_lbl.text = "%s\nWarmth +%.1f C · Wind %.0f%% · Water %.0f%% · Cond %.0f%% · Wet %.0f%%" % [
+					ItemRegistry.get_examine_text(iid),
+					float(gs.get("warmth_c", 0.0)),
+					float(gs.get("windproof", 0.0)) * 100.0,
+					float(gs.get("waterproof", 0.0)) * 100.0,
+					float(st.get("condition", 100.0)),
+					float(st.get("wetness", 0.0)),
+				]
+			else:
+				_desc_title_lbl.text = ItemRegistry.get_display_name(iid)
+				_desc_body_lbl.text = ItemRegistry.get_examine_text(iid)
 
 func _trigger_item_action(iid: String) -> void:
 	if _inventory == null:
@@ -1032,6 +1150,8 @@ func _trigger_item_action(iid: String) -> void:
 			_inventory.drink_water()
 		"medkit":
 			_inventory.use_medkit()
+		"repair_kit":
+			_inventory.repair_most_worn_gear()
 		"battery":
 			_inventory.swap_battery()
 		"flare":

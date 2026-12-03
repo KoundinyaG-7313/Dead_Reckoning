@@ -57,6 +57,8 @@ var _fp_use_kick: float = 0.0
 var controls_locked: bool = false
 var mouse_look_locked: bool = false
 var external_speed_mult: float = 1.0
+var gear_traction_mult: float = 1.0
+var max_climb_angle_deg: float = 46.0
 
 var rig: CharacterRig
 var col_shape: CollisionShape3D
@@ -302,7 +304,9 @@ func _physics_process(delta: float) -> void:
 		if move_dir.length_squared() > 0.01 and current_slope_deg > 8.0:
 			var slope_dir := Vector3(fn.x, 0.0, fn.z).normalized()
 			var along: float = move_dir.dot(slope_dir)
-			slope_mult = clampf(1.0 + along * (current_slope_deg / 45.0) * 0.22, 0.72, 1.12)
+			floor_max_angle = deg_to_rad(clampf(max_climb_angle_deg, 42.0, 58.0))
+			var uphill_pen: float = 0.22 / maxf(1.0, gear_traction_mult)
+			slope_mult = clampf(1.0 + along * (current_slope_deg / 45.0) * (uphill_pen if along < 0.0 else 0.16), 0.74, 1.12)
 
 	var target_speed: float = base_speed * external_speed_mult * slope_mult
 	var accel: float = (13.0 if not is_crouching_now else 10.0) if on_floor_now else 4.2
