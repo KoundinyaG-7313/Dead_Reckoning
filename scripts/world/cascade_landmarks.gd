@@ -3,6 +3,25 @@ extends RefCounted
 
 const PROPS_BASE: String = "res://assets/models/props/"
 const PROPS_HD_BASE: String = "res://assets/models/props_hd/"
+
+const CAMP_GEAR_POOL: Array[String] = [
+	"trapper_hat", "thermal_balaclava", "waxed_bush_hat", "trucker_cap",
+	"denim_chore_coat", "rain_poncho", "m65_field_jacket", "oilskin_duster", "storm_shell",
+	"thermal_henley", "wool_mackinaw", "grid_fleece", "down_mid_vest",
+	"carpenter_jeans", "bdu_cargo_pants", "rain_overpants", "softshell_pants",
+	"fingerless_wool", "neoprene_gloves", "goretex_gloves",
+	"muck_boots", "combat_boots", "trail_runners_gtx",
+	"wool_scarf", "snow_gaiters", "microspikes",
+]
+
+const ALPINE_GEAR_POOL: Array[String] = [
+	"alpine_hood", "thermal_balaclava", "alpine_down_parka", "belay_anorak", "storm_shell",
+	"merino_base_pro", "grid_fleece", "wool_mackinaw",
+	"insulated_bibs", "softshell_pants", "rain_overpants",
+	"insulated_mitts", "goretex_gloves", "neoprene_gloves",
+	"alpine_boots", "combat_boots", "trail_runners_gtx",
+	"steel_crampons", "snow_gaiters", "microspikes",
+]
 const KENNEY_BASE: String = "res://assets/models/kenney/"
 const FOREST_BASE: String = "res://assets/models/forest/"
 
@@ -246,6 +265,9 @@ static func _build_crash_site(root: Node3D, assets: CascadeAssetBank, flickers: 
 	_tag_interactable(root, Vector3(1.2, 0.25, 3.3), Vector3(0.5, 0.5, 0.5), "pickup", "Take 5L Diesel Jerrycan", {"pickup_id": "crash_diesel", "loot_kind": "diesel"})
 	_place_gltf(PROPS_HD_BASE + "seadogs_compass/seadogs_compass.gltf", root, "CrashCompassPickup", Vector3(-3.2, 0.08, 1.4), Vector3(0.0, 0.7, 0.0), Vector3.ONE * 1.3)
 	_tag_interactable(root, Vector3(-3.2, 0.18, 1.4), Vector3(0.55, 0.4, 0.55), "pickup", "Pick Up Dropped Lensatic Compass", {"pickup_id": "crash_compass", "loot_kind": "compass"})
+	_spawn_clothing_cache(root, Vector3(2.4, 0.0, 2.1), "crash_gear_1", "trapper_hat", assets, 0.4)
+	_spawn_clothing_cache(root, Vector3(-2.6, 0.0, -1.8), "crash_gear_2", "grid_fleece", assets, -0.7)
+	_spawn_clothing_cache(root, Vector3(3.1, 0.0, -1.2), "crash_gear_3", "microspikes", assets, 1.1)
 
 
 static func _setup_hinged_passenger_door(van_root: Node3D, van_inst: Node3D) -> void:
@@ -449,6 +471,10 @@ static func _build_relay_tower_site(root: Node3D, site_id: int, site_name: Strin
 	_tag_interactable(shack, Vector3(2.45, 1.45, 0.2), Vector3(0.55, 0.7, 0.55), "relay_breaker", "Throw Relay Main Breaker", {"site_id": site_id, "site_name": site_name})
 	_place_gltf(PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "TowerCrate", Vector3(1.5, 0.0, -2.5), Vector3(0.0, -0.45, 0.0), Vector3.ONE * 0.85)
 	_tag_interactable(root, Vector3(1.5, 0.25, -2.5), Vector3(1.1, 0.55, 0.6), "pickup", "Loot Supply Crate (Flares)", {"pickup_id": "relay_crate_%d" % site_id, "loot_kind": "flare"})
+	var relg1: String = _pick_gear(ALPINE_GEAR_POOL, site_id * 17 + 3)
+	var relg2: String = _pick_gear(ALPINE_GEAR_POOL, site_id * 19 + 8)
+	_spawn_clothing_cache(root, Vector3(-2.4, 0.0, 2.2), "rel_gear_a_%d" % site_id, relg1, assets, 0.6)
+	_spawn_clothing_cache(root, Vector3(2.8, 0.0, 1.9), "rel_gear_b_%d" % site_id, relg2, assets, -0.4)
 	_place_gltf(PROPS_HD_BASE + "utility_box_01/utility_box_01.gltf", tower, "TowerUtilityBox", Vector3(-2.3, 0.0, 1.5), Vector3(0.0, 0.65, 0.0), Vector3.ONE)
 	var sanc_lt := OmniLight3D.new()
 	sanc_lt.position = Vector3(-1.5, 4.2, 2.2)
@@ -528,6 +554,11 @@ static func _build_safehouse_cabin(root: Node3D, site_id: int, assets: CascadeAs
 	_place_gltf(PROPS_HD_BASE + "plastic_bottle_gallon/plastic_bottle_gallon.gltf", deck, "CabinWater", Vector3(1.56, 0.10, 0.35), Vector3(0.0, 0.6, 0.0), Vector3.ONE * 1.15)
 	_place_gltf(PROPS_HD_BASE + "metal_jerrycan_green/metal_jerrycan_green.gltf", root, "CabinJerrycan", Vector3(-2.6, 0.0, 0.25), Vector3(0.0, -0.35, 0.0), Vector3.ONE)
 	_tag_interactable(root, Vector3(-2.6, 0.25, 0.25), Vector3(0.5, 0.5, 0.5), "pickup", "Take 5L Diesel Jerrycan", {"pickup_id": "sh_diesel_%d" % site_id, "loot_kind": "diesel"})
+	var shg1: String = _pick_gear(ALPINE_GEAR_POOL if elevated_lookout else CAMP_GEAR_POOL, site_id * 5 + 2)
+	var shg2: String = _pick_gear(ALPINE_GEAR_POOL, site_id * 9 + 7)
+	_spawn_clothing_cache(root, Vector3(2.8, 0.0, 1.6), "sh_gear_a_%d" % site_id, shg1, assets, 0.3)
+	_spawn_clothing_cache(root, Vector3(-2.8, 0.0, -1.9), "sh_gear_b_%d" % site_id, shg2, assets, -0.6)
+	_spawn_clothing_cache(root, Vector3(2.1, 0.0, -2.2), "sh_rep_%d" % site_id, "repair_kit", assets, 0.9)
 	_place_gltf(PROPS_BASE + "WoodenChair_01/WoodenChair_01.gltf", deck, "CabinChair", Vector3(0.45, 0.10, -0.88), Vector3(0.0, 0.5, 0.0), Vector3.ONE * 0.36)
 	_place_gltf(PROPS_BASE + "caged_hanging_light/caged_hanging_light.gltf", deck, "CabinCeilingLamp", Vector3(0.0, 2.87, 0.0), Vector3.ZERO, Vector3.ONE * 0.72)
 	_place_gltf(PROPS_HD_BASE + "portable_generator/portable_generator.gltf", root, "CabinGen", Vector3(-3.3, 0.0, 0.8), Vector3(0.0, 0.9, 0.0), Vector3.ONE * 1.15)
@@ -618,6 +649,11 @@ static func _build_industrial_hub(root: Node3D, site: Dictionary, assets: Cascad
 	_tag_interactable(root, Vector3(2.8, 0.25, -3.1), Vector3(1.1, 0.55, 0.6), "pickup", "Salvage 6V Batteries", {"pickup_id": "hub_batt_%d" % h_sid, "loot_kind": "battery"})
 	_place_gltf(PROPS_HD_BASE + "russian_food_cans_01/russian_food_cans_01.gltf", root, "HubRations", Vector3(-2.6, 0.0, -2.5), Vector3(0.0, 0.2, 0.0), Vector3.ONE * 1.15)
 	_tag_interactable(root, Vector3(-2.6, 0.16, -2.5), Vector3(0.55, 0.35, 0.55), "pickup", "Loot Hub Rations", {"pickup_id": "hub_rat_%d" % h_sid, "loot_kind": "ration"})
+	var hg1: String = _pick_gear(CAMP_GEAR_POOL, h_sid * 5 + 3)
+	var hg2: String = _pick_gear(CAMP_GEAR_POOL, h_sid * 13 + 6)
+	_spawn_clothing_cache(root, Vector3(4.2, 0.0, -1.6), "hub_gear_a_%d" % h_sid, hg1, assets, 0.7)
+	_spawn_clothing_cache(root, Vector3(-4.1, 0.0, 1.1), "hub_gear_b_%d" % h_sid, hg2, assets, -0.5)
+	_spawn_clothing_cache(root, Vector3(1.2, 0.0, 3.8), "hub_rep_%d" % h_sid, "repair_kit", assets, 0.1)
 
 
 static func _build_quarantine_gate(root: Node3D, site_id: int, assets: CascadeAssetBank, flickers: Array) -> void:
@@ -698,6 +734,10 @@ static func _build_quarantine_gate(root: Node3D, site_id: int, assets: CascadeAs
 	_tag_interactable(root, Vector3(-5.2, 0.18, 1.4), Vector3(0.55, 0.35, 0.45), "pickup", "Take Checkpoint Medkit", {"pickup_id": "qg_med_%d" % site_id, "loot_kind": "medkit"})
 	_place_gltf(PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf", root, "GateBattBox", Vector3(-4.6, 0.0, -1.6), Vector3(0.0, 0.2, 0.0), Vector3.ONE)
 	_tag_interactable(root, Vector3(-4.6, 0.18, -1.6), Vector3(0.55, 0.35, 0.45), "pickup", "Salvage 6V Battery", {"pickup_id": "qg_batt_%d" % site_id, "loot_kind": "battery"})
+	var qgg1: String = _pick_gear(ALPINE_GEAR_POOL, site_id * 7 + 2)
+	var qgg2: String = _pick_gear(CAMP_GEAR_POOL, site_id * 9 + 4)
+	_spawn_clothing_cache(root, Vector3(5.6, 0.0, 1.8), "qg_gear_a_%d" % site_id, qgg1, assets, 0.4)
+	_spawn_clothing_cache(root, Vector3(-5.8, 0.0, -2.5), "qg_gear_b_%d" % site_id, qgg2, assets, -0.9)
 
 
 static func _build_tunnel_portal(root: Node3D, site_id: int, assets: CascadeAssetBank, flickers: Array) -> void:
@@ -748,6 +788,13 @@ static func _build_campsite(root: Node3D, site_id: int, assets: CascadeAssetBank
 	_tag_interactable(root, Vector3(-1.8, 0.24, 2.2), Vector3(1.1, 0.55, 0.6), "pickup", "Scavenge Lensatic Compass & Rations", {"pickup_id": "camp_compass_%d" % site_id, "loot_kind": "compass"})
 	_place_gltf(PROPS_HD_BASE + "medical_box/medical_box.gltf", root, "CampMedBox", Vector3(0.8, 0.02, -0.6), Vector3(0.0, -0.3, 0.0), Vector3.ONE)
 	_tag_interactable(root, Vector3(0.8, 0.14, -0.6), Vector3(0.55, 0.35, 0.45), "pickup", "Loot Field Rations", {"pickup_id": "camp_med_%d" % site_id, "loot_kind": "ration"})
+	var cg1: String = _pick_gear(CAMP_GEAR_POOL, site_id * 7 + 1)
+	var cg2: String = _pick_gear(CAMP_GEAR_POOL, site_id * 11 + 5)
+	var cg3: String = _pick_gear(ALPINE_GEAR_POOL, site_id * 13 + 3)
+	_spawn_clothing_cache(root, Vector3(2.1, 0.0, 1.4), "camp_gear_a_%d" % site_id, cg1, assets, 0.5)
+	_spawn_clothing_cache(root, Vector3(-2.2, 0.0, -1.5), "camp_gear_b_%d" % site_id, cg2, assets, -0.8)
+	_spawn_clothing_cache(root, Vector3(0.4, 0.0, 2.7), "camp_gear_c_%d" % site_id, cg3, assets, 1.4)
+	_spawn_clothing_cache(root, Vector3(-0.9, 0.0, -2.1), "camp_rep_%d" % site_id, "repair_kit", assets, 0.2)
 	_place_gltf(PROPS_HD_BASE + "vintage_oil_lamp/vintage_oil_lamp.gltf", root, "CampLamp", Vector3(1.1, 0.02, 0.4), Vector3.ZERO, Vector3.ONE * 0.72)
 	_place_gltf(PROPS_BASE + "barrel_03/barrel_03.gltf", root, "CampDrum", Vector3(-2.6, 0.0, -1.2), Vector3.ZERO, Vector3.ONE * 1.1)
 
@@ -840,6 +887,13 @@ static func _build_ranger_outpost(root: Node3D, site: Dictionary, assets: Cascad
 	_tag_interactable(root, Vector3(1.8, 0.25, 3.2), Vector3(1.1, 0.55, 0.6), "pickup", "Loot Outpost Rations", {"pickup_id": "ro_rat_%d" % sid, "loot_kind": "ration"})
 	_place_gltf(PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf", root, "OutpostBatteryBox", Vector3(2.9, 0.0, 2.4), Vector3(0.0, -0.4, 0.0), Vector3.ONE)
 	_tag_interactable(root, Vector3(2.9, 0.18, 2.4), Vector3(0.55, 0.35, 0.45), "pickup", "Take Outpost 6V Battery", {"pickup_id": "ro_batt_%d" % sid, "loot_kind": "battery"})
+	var rog1: String = _pick_gear(ALPINE_GEAR_POOL, sid * 3 + 1)
+	var rog2: String = _pick_gear(ALPINE_GEAR_POOL, sid * 7 + 4)
+	var rog3: String = _pick_gear(CAMP_GEAR_POOL, sid * 11 + 2)
+	_spawn_clothing_cache(root, Vector3(4.2, 0.0, 1.2), "ro_gear_a_%d" % sid, rog1, assets, 0.2)
+	_spawn_clothing_cache(root, Vector3(-4.5, 0.0, -2.4), "ro_gear_b_%d" % sid, rog2, assets, -1.1)
+	_spawn_clothing_cache(root, Vector3(0.5, 0.0, -4.2), "ro_gear_c_%d" % sid, rog3, assets, 0.8)
+	_spawn_clothing_cache(root, Vector3(-3.1, 0.0, 3.0), "ro_rep_%d" % sid, "repair_kit", assets, 0.4)
 
 	var sanc_lt := OmniLight3D.new()
 	sanc_lt.position = Vector3(0.0, 4.4, 1.2)
@@ -879,6 +933,7 @@ static func _build_forestry_worksite(root: Node3D, site: Dictionary, assets: Cas
 	_tag_interactable(root, Vector3(1.1, 0.16, 2.6), Vector3(0.55, 0.35, 0.45), "pickup", "Search Worksite Toolbox (Spark Plug)", {"pickup_id": "fw_plug_%d" % sid, "loot_kind": "spark_plug"})
 	_place_gltf(PROPS_HD_BASE + "metal_jerrycan_green/metal_jerrycan_green.gltf", root, "WorkDiesel", Vector3(-1.4, 0.0, -2.6), Vector3(0.0, 0.5, 0.0), Vector3.ONE)
 	_tag_interactable(root, Vector3(-1.4, 0.25, -2.6), Vector3(0.5, 0.5, 0.5), "pickup", "Take 5L Diesel Jerrycan", {"pickup_id": "fw_diesel_%d" % sid, "loot_kind": "diesel"})
+	_spawn_clothing_cache(root, Vector3(2.4, 0.0, -1.8), "fw_gear_%d" % sid, _pick_gear(CAMP_GEAR_POOL, sid * 6 + 1), assets, 0.5)
 	_place_gltf(PROPS_HD_BASE + "wooden_axe_02/wooden_axe_02.gltf", root, "WorkAxe", Vector3(-2.1, 0.08, 0.4), Vector3(0.1, 0.8, 1.3), Vector3.ONE * 1.2)
 	_place_gltf(PROPS_BASE + "Barrel_01/Barrel_01.gltf", root, "WorkDrum", Vector3(-0.4, 0.0, 3.0), Vector3.ZERO, Vector3.ONE * 1.15)
 
@@ -929,6 +984,7 @@ static func _build_abandoned_vehicle(root: Node3D, site: Dictionary, assets: Cas
 	}
 	_place_gltf(PROPS_HD_BASE + "plastic_crate_02/plastic_crate_02.gltf", root, "VehSalvageCrate", Vector3(1.5, 0.0, 1.2), Vector3(0.0, 0.4, 0.0), Vector3.ONE)
 	_tag_interactable(root, Vector3(1.5, 0.25, 1.2), Vector3(0.8, 0.55, 0.8), "pickup", String(label_map[chosen]), {"pickup_id": "veh_loot_%d" % sid, "loot_kind": chosen})
+	_spawn_clothing_cache(root, Vector3(-1.9, 0.0, 1.4), "veh_gear_%d" % sid, _pick_gear(CAMP_GEAR_POOL, sid * 13 + 5), assets, -0.4)
 
 	if sid % 3 == 0:
 		var haz := OmniLight3D.new()
@@ -969,6 +1025,7 @@ static func _build_road_barricade(root: Node3D, site: Dictionary, assets: Cascad
 	var bar_pick: String = bar_kinds[sid % bar_kinds.size()]
 	_place_gltf(PROPS_HD_BASE + "plastic_crate_02/plastic_crate_02.gltf", root, "BarricadeSupply", Vector3(2.2, 0.0, -1.3), Vector3(0.0, 0.45, 0.0), Vector3.ONE * 0.9)
 	_tag_interactable(root, Vector3(2.2, 0.22, -1.3), Vector3(0.75, 0.50, 0.65), "pickup", "Salvage Barricade Supplies", {"pickup_id": "bar_loot_%d" % sid, "loot_kind": bar_pick})
+	_spawn_clothing_cache(root, Vector3(-2.4, 0.0, 1.5), "bar_gear_%d" % sid, _pick_gear(ALPINE_GEAR_POOL, sid * 8 + 3), assets, 0.9)
 
 
 static func _build_isolated_discovery(root: Node3D, site: Dictionary, assets: CascadeAssetBank, flickers: Array) -> void:
@@ -1368,3 +1425,25 @@ static func _add_catenary(parent: Node3D, a: Vector3, b: Vector3, sag: float, se
 		p.y -= 4.0 * sag * t * (1.0 - t)
 		_add_strut(parent, prev, p, 0.016, mat)
 		prev = p
+
+
+static func _pick_gear(pool: Array[String], seed_int: int) -> String:
+	if pool.is_empty():
+		return "storm_shell"
+	return pool[abs(seed_int) % pool.size()]
+
+
+static func _spawn_clothing_cache(parent: Node3D, pos: Vector3, pickup_id: String, gear_id: String, assets: CascadeAssetBank, rot_y: float = 0.35) -> void:
+	var prop_path: String = PROPS_HD_BASE + "wooden_crate_01/wooden_crate_01.gltf"
+	var p_scale: Vector3 = Vector3(0.58, 0.42, 0.48)
+	if gear_id == "repair_kit":
+		prop_path = PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf"
+		p_scale = Vector3(0.75, 0.75, 0.75)
+	_place_gltf(prop_path, parent, "Gear_" + pickup_id, pos, Vector3(0.0, rot_y, 0.0), p_scale)
+	var label_name: String = ItemRegistry.get_display_name(gear_id)
+	var prompt_txt: String = "Take %s" % label_name
+	if ItemRegistry.is_clothing(gear_id):
+		var gs: Dictionary = ItemRegistry.get_gear_spec(gear_id)
+		prompt_txt = "Take %s [%s]" % [label_name, String(gs.get("tier", "GEAR"))]
+	_tag_interactable(parent, pos + Vector3(0.0, 0.24, 0.0), Vector3(0.75, 0.55, 0.75), "pickup", prompt_txt, {"pickup_id": pickup_id, "loot_kind": gear_id})
+

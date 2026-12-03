@@ -237,6 +237,86 @@ static func _ensure_init() -> void:
 		_make_gear("steel_crampons", "12-Point Steel Alpine Crampons", "accessory", "PEAK ALPINE", 0.88,
 			0.0, 0.0, 0.0, 1.45, 55.0, 1.0, Color(0.62, 0.66, 0.70, 1.0), 0.25,
 			"Chromoly steel mountaineering spikes. Lets you climb steep icy/rocky ridges up to 55 deg with firm grip."),
+
+		# --- EXPANDED HEAD ---
+		_make_gear("trucker_cap", "USFS Mesh Field Cap", "head", "STANDARD", 0.09,
+			0.8, 0.18, 0.20, 1.0, 46.0, 0.45, Color(0.22, 0.34, 0.20, 1.0), 0.78,
+			"Faded Cascade Ranger District cap. Keeps drizzle off your brow; minimal warmth."),
+		_make_gear("trapper_hat", "Fur-Lined Ushanka Trapper Hat", "head", "BACKCOUNTRY", 0.24,
+			4.6, 0.78, 0.55, 1.0, 46.0, 0.62, Color(0.32, 0.22, 0.16, 1.0), 0.86,
+			"Shearling ear-flap winter cap built for sub-freezing Cascade nights."),
+		_make_gear("waxed_bush_hat", "Oilskin Rain Bush Hat", "head", "BACKCOUNTRY", 0.18,
+			2.4, 0.70, 0.92, 1.0, 46.0, 0.75, Color(0.26, 0.22, 0.16, 1.0), 0.44,
+			"Wide-brimmed waxed cotton rain hat. Sheds steady valley downpours cleanly."),
+
+		# --- EXPANDED OUTER SHELL ---
+		_make_gear("denim_chore_coat", "Blanket-Lined Chore Jacket", "outer", "STANDARD", 1.30,
+			5.2, 0.58, 0.38, 1.0, 46.0, 0.42, Color(0.28, 0.34, 0.42, 1.0), 0.76,
+			"Heavy duck-canvas work jacket with wool blanket lining. Tough, but soaks in rain."),
+		_make_gear("rain_poncho", "Heavy PVC Forestry Rain Slicker", "outer", "STANDARD", 0.72,
+			2.8, 0.88, 0.98, 1.0, 46.0, 0.85, Color(0.76, 0.64, 0.14, 1.0), 0.26,
+			"High-vis yellow rubberized slicker. Totally waterproof, though light on insulation."),
+		_make_gear("m65_field_jacket", "Surplus M-65 Field Jacket", "outer", "BACKCOUNTRY", 1.50,
+			7.4, 0.80, 0.68, 1.0, 46.0, 0.60, Color(0.25, 0.29, 0.21, 1.0), 0.64,
+			"Quilted-liner military field coat with storm cuffs. Rugged all-weather valley gear."),
+		_make_gear("oilskin_duster", "Heavy Cascade Oilskin Coat", "outer", "BACKCOUNTRY", 1.65,
+			7.0, 0.90, 0.94, 1.0, 46.0, 0.72, Color(0.19, 0.16, 0.13, 1.0), 0.40,
+			"Long waxed drover coat built for Pacific Northwest logging camps and gale rain."),
+		_make_gear("belay_anorak", "High-Altitude Synthetic Belay Anorak", "outer", "PEAK ALPINE", 1.15,
+			10.2, 0.94, 0.92, 1.0, 46.0, 0.88, Color(0.18, 0.38, 0.56, 1.0), 0.38,
+			"Climashield summit pullover engineered to keep insulating even in freezing sleet."),
+
+		# --- EXPANDED MID-LAYER ---
+		_make_gear("thermal_henley", "Waffle-Knit Cotton Henley", "mid", "STANDARD", 0.36,
+			2.0, 0.20, 0.08, 1.0, 46.0, 0.30, Color(0.56, 0.54, 0.48, 1.0), 0.88,
+			"Classic long-sleeve thermal shirt. Comfortable dry base layer; chills fast when wet."),
+		_make_gear("wool_mackinaw", "Cruiser Wool Mackinaw Vest", "mid", "BACKCOUNTRY", 0.62,
+			5.4, 0.62, 0.45, 1.0, 46.0, 0.78, Color(0.46, 0.16, 0.14, 1.0), 0.82,
+			"Dense 24oz Pacific Northwest virgin wool cruiser vest. Warm even in damp timber."),
+		_make_gear("down_mid_vest", "Packable 650-Fill Down Vest", "mid", "BACKCOUNTRY", 0.32,
+			5.8, 0.55, 0.35, 1.0, 46.0, 0.42, Color(0.22, 0.25, 0.28, 1.0), 0.48,
+			"Ultralight core-warmer layer that packs tiny under any shell."),
+
+		# --- EXPANDED PANTS ---
+		_make_gear("carpenter_jeans", "Fleece-Lined Denim Jeans", "pants", "STANDARD", 0.78,
+			3.4, 0.45, 0.22, 1.0, 46.0, 0.32, Color(0.20, 0.26, 0.36, 1.0), 0.80,
+			"Warm fleece-backed work jeans. Cozy in dry cold, heavy when soaked."),
+		_make_gear("bdu_cargo_pants", "Ripstop Surplus Cargo Pants", "pants", "BACKCOUNTRY", 0.68,
+			3.8, 0.65, 0.52, 1.02, 46.5, 0.60, Color(0.27, 0.29, 0.22, 1.0), 0.68,
+			"Reinforced ripstop field trousers that dry quickly after creek crossings."),
+		_make_gear("rain_overpants", "Seam-Sealed Rain Overpants", "pants", "BACKCOUNTRY", 0.46,
+			3.2, 0.90, 0.97, 1.0, 46.0, 0.84, Color(0.18, 0.20, 0.22, 1.0), 0.34,
+			"Full-zip waterproof shell trousers. Stops soaking brush and sideways rain cold."),
+
+		# --- EXPANDED GLOVES ---
+		_make_gear("fingerless_wool", "Ragg Wool Fingerless Gloves", "gloves", "STANDARD", 0.12,
+			1.2, 0.25, 0.15, 1.0, 46.0, 0.65, Color(0.42, 0.40, 0.36, 1.0), 0.88,
+			"Knit camp gloves for fine compass and radio work in chilly weather."),
+		_make_gear("neoprene_gloves", "Waterproof Neoprene Creek Gloves", "gloves", "BACKCOUNTRY", 0.20,
+			2.6, 0.85, 0.98, 1.0, 46.0, 0.90, Color(0.14, 0.16, 0.18, 1.0), 0.36,
+			"Sealed 3mm neoprene gloves built for freezing stream crossings and sleet."),
+		_make_gear("goretex_gloves", "Gore-Tex Ski & Patrol Gloves", "gloves", "BACKCOUNTRY", 0.24,
+			3.6, 0.86, 0.90, 1.0, 46.0, 0.78, Color(0.22, 0.24, 0.26, 1.0), 0.46,
+			"Articulated mountain patrol gloves balancing warmth and tool dexterity."),
+
+		# --- EXPANDED BOOTS ---
+		_make_gear("muck_boots", "Vulcanized Rubber Mud Boots", "boots", "STANDARD", 1.55,
+			2.8, 0.85, 0.99, 1.02, 46.0, 0.92, Color(0.16, 0.22, 0.16, 1.0), 0.32,
+			"Knee-high waterproof rubber boots. Impervious to bog water and slush."),
+		_make_gear("combat_boots", "Surplus Insulated Cold Boots", "boots", "BACKCOUNTRY", 1.50,
+			3.8, 0.80, 0.82, 1.12, 48.0, 0.74, Color(0.15, 0.15, 0.14, 1.0), 0.48,
+			"Thinsulate-lined surplus boots with deep lug soles for steep gravel grades."),
+		_make_gear("trail_runners_gtx", "Gore-Tex Trail Approach Boots", "boots", "BACKCOUNTRY", 0.95,
+			2.6, 0.78, 0.88, 1.18, 49.0, 0.78, Color(0.24, 0.28, 0.30, 1.0), 0.50,
+			"Lightweight rocky-approach footwear with sticky rubber grip on wet basalt."),
+
+		# --- EXPANDED PEAK ACCESSORIES ---
+		_make_gear("wool_scarf", "Heavy Merino Neck Gaiter", "accessory", "STANDARD", 0.14,
+			2.2, 0.55, 0.25, 1.0, 46.0, 0.75, Color(0.32, 0.24, 0.20, 1.0), 0.86,
+			"Seals the collar gap against icy Cascade drafts. Simple, warm, and light."),
+		_make_gear("microspikes", "Stainless Trail Microspikes", "accessory", "BACKCOUNTRY", 0.42,
+			0.0, 0.0, 0.0, 1.28, 51.0, 1.0, Color(0.55, 0.58, 0.62, 1.0), 0.30,
+			"Slip-on stainless traction chains for icy logging roads and frozen switchbacks."),
 	]
 	for d in defs:
 		_SPECS[String(d["id"])] = d
