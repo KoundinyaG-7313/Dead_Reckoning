@@ -44,9 +44,9 @@ static func build_landmark(site: Dictionary, sampler: TerrainSampler, assets: Ca
 		WorldBlueprint.StructureKind.INDUSTRIAL_HUB:
 			_build_industrial_hub(root, site, assets, flickers)
 		WorldBlueprint.StructureKind.QUARANTINE_GATE:
-			_build_quarantine_gate(root, assets, flickers)
+			_build_quarantine_gate(root, int(site["id"]), assets, flickers)
 		WorldBlueprint.StructureKind.TUNNEL_PORTAL:
-			_build_tunnel_portal(root, assets, flickers)
+			_build_tunnel_portal(root, int(site["id"]), assets, flickers)
 		WorldBlueprint.StructureKind.CAMPSITE_OR_DECOY:
 			_build_campsite(root, int(site["id"]), assets, beacons, flickers)
 		WorldBlueprint.StructureKind.FINALE_CACHE:
@@ -524,6 +524,7 @@ static func _build_safehouse_cabin(root: Node3D, site_id: int, assets: CascadeAs
 	_place_gltf(PROPS_HD_BASE + "medical_box/medical_box.gltf", deck, "CabinFirstAid", Vector3(1.42, cab_top, -0.35), Vector3(0.0, 0.4, 0.0), Vector3.ONE)
 	_tag_interactable(deck, Vector3(1.42, cab_top + 0.08, -0.35), Vector3(0.55, 0.3, 0.4), "pickup", "Take Cabin Medkit", {"pickup_id": "sh_med_%d" % site_id, "loot_kind": "medkit"})
 	_place_gltf(PROPS_HD_BASE + "russian_food_cans_01/russian_food_cans_01.gltf", deck, "CabinCans", Vector3(0.95, cab_top, -0.62), Vector3(0.0, -0.5, 0.0), Vector3.ONE)
+	_tag_interactable(deck, Vector3(0.95, cab_top + 0.08, -0.62), Vector3(0.48, 0.28, 0.42), "pickup", "Take Cabin Rations", {"pickup_id": "sh_rat_%d" % site_id, "loot_kind": "ration"})
 	_place_gltf(PROPS_HD_BASE + "plastic_bottle_gallon/plastic_bottle_gallon.gltf", deck, "CabinWater", Vector3(1.56, 0.10, 0.35), Vector3(0.0, 0.6, 0.0), Vector3.ONE * 1.15)
 	_place_gltf(PROPS_HD_BASE + "metal_jerrycan_green/metal_jerrycan_green.gltf", root, "CabinJerrycan", Vector3(-2.6, 0.0, 0.25), Vector3(0.0, -0.35, 0.0), Vector3.ONE)
 	_tag_interactable(root, Vector3(-2.6, 0.25, 0.25), Vector3(0.5, 0.5, 0.5), "pickup", "Take 5L Diesel Jerrycan", {"pickup_id": "sh_diesel_%d" % site_id, "loot_kind": "diesel"})
@@ -608,9 +609,18 @@ static func _build_industrial_hub(root: Node3D, site: Dictionary, assets: Cascad
 	cage.shadow_enabled = false
 	root.add_child(cage)
 	flickers.append({"light": cage, "base": 3.2, "speed": 9.2, "phase": 2.4})
+	var h_sid: int = int(site["id"])
+	_place_gltf(PROPS_HD_BASE + "metal_jerrycan_green/metal_jerrycan_green.gltf", root, "HubDiesel", Vector3(3.4, 0.0, 2.8), Vector3(0.0, 0.4, 0.0), Vector3.ONE)
+	_tag_interactable(root, Vector3(3.4, 0.25, 2.8), Vector3(0.55, 0.55, 0.55), "pickup", "Take 5L Diesel Jerrycan", {"pickup_id": "hub_diesel_%d" % h_sid, "loot_kind": "diesel"})
+	_place_gltf(PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf", root, "HubPlugBox", Vector3(-3.2, 0.0, 2.4), Vector3(0.0, -0.5, 0.0), Vector3.ONE * 1.1)
+	_tag_interactable(root, Vector3(-3.2, 0.18, 2.4), Vector3(0.6, 0.4, 0.45), "pickup", "Search Hub Toolbox (Spark Plug)", {"pickup_id": "hub_plug_%d" % h_sid, "loot_kind": "spark_plug"})
+	_place_gltf(PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "HubSupplyCrate", Vector3(2.8, 0.0, -3.1), Vector3(0.0, 0.3, 0.0), Vector3.ONE * 0.9)
+	_tag_interactable(root, Vector3(2.8, 0.25, -3.1), Vector3(1.1, 0.55, 0.6), "pickup", "Salvage 6V Batteries", {"pickup_id": "hub_batt_%d" % h_sid, "loot_kind": "battery"})
+	_place_gltf(PROPS_HD_BASE + "russian_food_cans_01/russian_food_cans_01.gltf", root, "HubRations", Vector3(-2.6, 0.0, -2.5), Vector3(0.0, 0.2, 0.0), Vector3.ONE * 1.15)
+	_tag_interactable(root, Vector3(-2.6, 0.16, -2.5), Vector3(0.55, 0.35, 0.55), "pickup", "Loot Hub Rations", {"pickup_id": "hub_rat_%d" % h_sid, "loot_kind": "ration"})
 
 
-static func _build_quarantine_gate(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> void:
+static func _build_quarantine_gate(root: Node3D, site_id: int, assets: CascadeAssetBank, flickers: Array) -> void:
 	# Highway-aligned Quarantine Checkpoint: open 2-lane tarmac runs CLEANLY under checkpoint_barrier.glb gantry!
 	# Centered checkpoint_barrier.glb gantry straddling the highway lanes
 	var gate_holder := Node3D.new()
@@ -682,9 +692,15 @@ static func _build_quarantine_gate(root: Node3D, assets: CascadeAssetBank, flick
 	amber.shadow_enabled = false
 	root.add_child(amber)
 	flickers.append({"light": amber, "base": 3.2, "speed": 2.4, "phase": 0.9})
+	_place_gltf(PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "GateFlareCrate", Vector3(4.8, 0.0, -0.6), Vector3(0.0, 0.35, 0.0), Vector3.ONE * 0.85)
+	_tag_interactable(root, Vector3(4.8, 0.25, -0.6), Vector3(1.0, 0.55, 0.6), "pickup", "Take Checkpoint Road Flares", {"pickup_id": "qg_flare_%d" % site_id, "loot_kind": "flare"})
+	_place_gltf(PROPS_HD_BASE + "medical_box/medical_box.gltf", root, "GateMedkit", Vector3(-5.2, 0.0, 1.4), Vector3(0.0, -0.4, 0.0), Vector3.ONE * 1.05)
+	_tag_interactable(root, Vector3(-5.2, 0.18, 1.4), Vector3(0.55, 0.35, 0.45), "pickup", "Take Checkpoint Medkit", {"pickup_id": "qg_med_%d" % site_id, "loot_kind": "medkit"})
+	_place_gltf(PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf", root, "GateBattBox", Vector3(-4.6, 0.0, -1.6), Vector3(0.0, 0.2, 0.0), Vector3.ONE)
+	_tag_interactable(root, Vector3(-4.6, 0.18, -1.6), Vector3(0.55, 0.35, 0.45), "pickup", "Salvage 6V Battery", {"pickup_id": "qg_batt_%d" % site_id, "loot_kind": "battery"})
 
 
-static func _build_tunnel_portal(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> void:
+static func _build_tunnel_portal(root: Node3D, site_id: int, assets: CascadeAssetBank, flickers: Array) -> void:
 	# Hillside-aligned subterranean culvert bunker anchored deep (-2.0m skirt) + rail tracks + maintenance tools
 	_add_box_col(root, Vector3(0.0, -0.95, 1.2), Vector3(8.4, 2.0, 7.6), assets.mat_concrete)
 	_add_box_col(root, Vector3(-2.6, 2.2, -1.6), Vector3(1.6, 4.6, 3.8), assets.mat_concrete)
@@ -717,6 +733,8 @@ static func _build_tunnel_portal(root: Node3D, assets: CascadeAssetBank, flicker
 	lamp.shadow_enabled = false
 	root.add_child(lamp)
 	flickers.append({"light": lamp, "base": 2.1, "speed": 5.8, "phase": 1.7})
+	_tag_interactable(root, Vector3(2.9, 0.65, 0.6), Vector3(0.95, 1.1, 0.75), "pickup", "Take Tunnel Emergency Flares", {"pickup_id": "tun_flare_%d" % site_id, "loot_kind": "flare"})
+	_tag_interactable(root, Vector3(-3.0, 0.55, 0.8), Vector3(0.75, 0.9, 0.75), "pickup", "Salvage Tunnel 6V Battery", {"pickup_id": "tun_batt_%d" % site_id, "loot_kind": "battery"})
 
 
 static func _build_campsite(root: Node3D, site_id: int, assets: CascadeAssetBank, beacons: Array, flickers: Array) -> void:
@@ -820,6 +838,8 @@ static func _build_ranger_outpost(root: Node3D, site: Dictionary, assets: Cascad
 	_tag_interactable(root, Vector3(-6.4, 0.25, 1.5), Vector3(0.5, 0.5, 0.5), "pickup", "Take 5L Diesel Jerrycan", {"pickup_id": "ro_diesel_%d" % sid, "loot_kind": "diesel"})
 	_place_gltf(PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "OutpostCrate", Vector3(1.8, 0.0, 3.2), Vector3(0.0, 0.5, 0.0), Vector3.ONE * 0.9)
 	_tag_interactable(root, Vector3(1.8, 0.25, 3.2), Vector3(1.1, 0.55, 0.6), "pickup", "Loot Outpost Rations", {"pickup_id": "ro_rat_%d" % sid, "loot_kind": "ration"})
+	_place_gltf(PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf", root, "OutpostBatteryBox", Vector3(2.9, 0.0, 2.4), Vector3(0.0, -0.4, 0.0), Vector3.ONE)
+	_tag_interactable(root, Vector3(2.9, 0.18, 2.4), Vector3(0.55, 0.35, 0.45), "pickup", "Take Outpost 6V Battery", {"pickup_id": "ro_batt_%d" % sid, "loot_kind": "battery"})
 
 	var sanc_lt := OmniLight3D.new()
 	sanc_lt.position = Vector3(0.0, 4.4, 1.2)
@@ -945,6 +965,10 @@ static func _build_road_barricade(root: Node3D, site: Dictionary, assets: Cascad
 	warn.shadow_enabled = false
 	root.add_child(warn)
 	flickers.append({"light": warn, "base": 1.9, "speed": 5.2, "phase": float(sid)})
+	var bar_kinds: Array[String] = ["flare", "battery", "ration"]
+	var bar_pick: String = bar_kinds[sid % bar_kinds.size()]
+	_place_gltf(PROPS_HD_BASE + "plastic_crate_02/plastic_crate_02.gltf", root, "BarricadeSupply", Vector3(2.2, 0.0, -1.3), Vector3(0.0, 0.45, 0.0), Vector3.ONE * 0.9)
+	_tag_interactable(root, Vector3(2.2, 0.22, -1.3), Vector3(0.75, 0.50, 0.65), "pickup", "Salvage Barricade Supplies", {"pickup_id": "bar_loot_%d" % sid, "loot_kind": bar_pick})
 
 
 static func _build_isolated_discovery(root: Node3D, site: Dictionary, assets: CascadeAssetBank, flickers: Array) -> void:

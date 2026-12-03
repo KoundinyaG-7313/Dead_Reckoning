@@ -8,21 +8,55 @@ const LOOPING_CLIPS: Array[String] = [
 	"crouch_idle", "crouch_walk"
 ]
 
+# Real sourced CC0 3D models already in assets/models/props_hd & props
+# rot_3p / rot_fp orient each prop naturally in the palm (3P) and viewmodel (FP)
+const HELD_MODEL_SPECS: Dictionary = {
+	"flashlight": {"path": "res://assets/models/props_hd/pastic_torch_6v/pastic_torch_6v.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.0, PI, 0.0), "off_3p": Vector3(0.0, 0.02, 0.05)},
+	"ration": {"path": "res://assets/models/props_hd/russian_food_cans_01/russian_food_cans_01.gltf", "size": 0.14, "rot_3p": Vector3(0.0, 0.4, 0.0), "rot_fp": Vector3(0.15, 0.5, 0.0), "off_3p": Vector3(0.0, 0.02, 0.02)},
+	"water": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.08, 0.2, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
+	"canteen": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.08, 0.2, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
+	"medkit": {"path": "res://assets/models/props_hd/medical_box/medical_box.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 1.57, 0.0), "rot_fp": Vector3(0.15, 0.35, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
+	"compass": {"path": "res://assets/models/props_hd/seadogs_compass/seadogs_compass.gltf", "size": 0.11, "rot_3p": Vector3(0.25, 0.0, 0.0), "rot_fp": Vector3(0.55, 0.0, 0.0), "off_3p": Vector3(0.0, 0.03, 0.03)},
+	"radio": {"path": "res://assets/models/props_hd/vintage_radio_transceiver/vintage_radio_transceiver.gltf", "size": 0.20, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.12, -0.25, 0.0), "off_3p": Vector3(0.0, 0.03, 0.03)},
+	"knife": {"path": "res://assets/models/props_hd/fish_knife/fish_knife.gltf", "size": 0.24, "rot_3p": Vector3(0.0, 1.57, 0.0), "rot_fp": Vector3(0.25, -1.35, 0.15), "off_3p": Vector3(0.0, 0.02, 0.06)},
+	"tools": {"path": "res://assets/models/props_hd/adjustable_wrench/adjustable_wrench.gltf", "size": 0.25, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.35, 0.2, 0.1), "off_3p": Vector3(0.0, 0.02, 0.05)},
+	"mechanic_tools": {"path": "res://assets/models/props_hd/adjustable_wrench/adjustable_wrench.gltf", "size": 0.25, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.35, 0.2, 0.1), "off_3p": Vector3(0.0, 0.02, 0.05)},
+	"diesel": {"path": "res://assets/models/props_hd/metal_jerrycan_green/metal_jerrycan_green.gltf", "size": 0.30, "rot_3p": Vector3(0.0, 1.57, 0.0), "rot_fp": Vector3(0.05, 0.4, 0.0), "off_3p": Vector3(0.0, -0.06, 0.02)},
+	"battery": {"path": "res://assets/models/props/ammo_box/ammo_box.gltf", "size": 0.14, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.15, 0.3, 0.0), "off_3p": Vector3(0.0, 0.02, 0.02)},
+	"usgs_map": {"path": "res://assets/models/props_hd/clipboard/clipboard.gltf", "size": 0.24, "rot_3p": Vector3(0.35, 0.0, 0.0), "rot_fp": Vector3(0.50, 0.0, 0.0), "off_3p": Vector3(0.0, 0.03, 0.04)},
+	"logbook": {"path": "res://assets/models/props_hd/clipboard/clipboard.gltf", "size": 0.22, "rot_3p": Vector3(0.35, 0.0, 0.0), "rot_fp": Vector3(0.50, 0.0, 0.0), "off_3p": Vector3(0.0, 0.03, 0.04)},
+}
+
+static var _held_scene_cache: Dictionary = {}
+
 var skeleton: Skeleton3D
 var anim_player: AnimationPlayer
 var chest_lamp_mount: BoneAttachment3D
 var _body_root: Node3D
 var _rucksack_mesh: Node3D
 var _duffel_mesh: Node3D
+var _hand_item_mount: Node3D
+var _hair_meshes: Array[MeshInstance3D] = []
+var _head_bone_idx: int = -1
 
 var _current_clip: String = ""
 var _idle_variation_timer: float = 0.0
 var _use_look_idle: bool = false
 var _crouch_visual: float = 0.0
+var _is_first_person: bool = false
+var _held_item_id: String = ""
 
 
 func _ready() -> void:
 	_assemble_character()
+
+
+func _process(_delta: float) -> void:
+	if skeleton != null and _head_bone_idx >= 0:
+		if _is_first_person:
+			skeleton.set_bone_pose_scale(_head_bone_idx, Vector3(0.001, 0.001, 0.001))
+		else:
+			skeleton.set_bone_pose_scale(_head_bone_idx, Vector3.ONE)
 
 
 func _assemble_character() -> void:
@@ -43,6 +77,8 @@ func _assemble_character() -> void:
 		push_error("[CharacterRig] Missing Skeleton3D or AnimationPlayer in base_body_anim.glb")
 		return
 
+	_find_head_bones()
+
 	var outfit_parts: Array[String] = [
 		"clothing_shirt.glb",
 		"clothing_jeans.glb",
@@ -62,14 +98,186 @@ func _assemble_character() -> void:
 			dup.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			skeleton.add_child(dup)
 			dup.skeleton = NodePath("..")
+			if part_file.contains("hair"):
+				_hair_meshes.append(dup)
 		inst.free()
 
 	_apply_nocturnal_material_tuning(skeleton)
 	_configure_animation_loops()
 	_attach_chest_flashlight_socket()
 	_attach_bag_mounts()
+	_attach_hand_item_socket()
 
 	play_locomotion(0.0, true, false, false, 0.0, false)
+
+
+func _find_head_bones() -> void:
+	if skeleton == null:
+		return
+	for bname in ["head", "Head", "mixamorig_Head", "head_01"]:
+		var idx: int = skeleton.find_bone(bname)
+		if idx >= 0:
+			_head_bone_idx = idx
+			break
+	if _head_bone_idx < 0:
+		for i in range(skeleton.get_bone_count()):
+			if skeleton.get_bone_name(i).to_lower().contains("head"):
+				_head_bone_idx = i
+				break
+
+
+func set_first_person_mode(enabled: bool) -> void:
+	_is_first_person = enabled
+	visible = true
+	for hm in _hair_meshes:
+		if is_instance_valid(hm):
+			hm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if enabled else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if _hand_item_mount != null:
+		_hand_item_mount.visible = not enabled
+	if skeleton != null and _head_bone_idx >= 0:
+		skeleton.set_bone_pose_scale(_head_bone_idx, Vector3(0.001, 0.001, 0.001) if enabled else Vector3.ONE)
+
+
+func clear_held_item() -> void:
+	_held_item_id = ""
+	if _hand_item_mount == null:
+		return
+	for ch in _hand_item_mount.get_children():
+		_hand_item_mount.remove_child(ch)
+		ch.queue_free()
+	_hand_item_mount.position = Vector3(-0.025, 0.095, 0.035)
+	_hand_item_mount.rotation = Vector3.ZERO
+
+
+func set_held_item(item_id: String, force_reset: bool = true) -> void:
+	if not force_reset and _held_item_id == item_id:
+		return
+	clear_held_item()
+	_held_item_id = item_id
+	if _hand_item_mount == null or item_id == "":
+		return
+	var prop: Node3D = build_held_item_mesh(item_id, false)
+	if prop != null:
+		_hand_item_mount.add_child(prop)
+		_hand_item_mount.visible = not _is_first_person
+
+
+static func build_held_item_mesh(item_id: String, for_first_person: bool = false) -> Node3D:
+	if item_id == "":
+		return null
+	var holder := Node3D.new()
+	holder.name = "HeldProp_" + item_id
+
+	if item_id == "flare":
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.018; cm.bottom_radius = 0.020; cm.height = 0.22
+		mi.mesh = cm
+		mi.material_override = ForestMaterials.build_emissive_material(Color(0.95, 0.16, 0.10), 1.4)
+		holder.add_child(mi)
+		return holder
+
+	if not HELD_MODEL_SPECS.has(item_id):
+		return null
+
+	var spec: Dictionary = HELD_MODEL_SPECS[item_id]
+	var path: String = String(spec["path"])
+	var ps: PackedScene = _held_scene_cache.get(path, null) as PackedScene
+	if ps == null:
+		ps = ResourceLoader.load(path) as PackedScene
+		if ps != null:
+			_held_scene_cache[path] = ps
+	if ps == null:
+		return null
+
+	var inst: Node3D = ps.instantiate() as Node3D
+	if inst == null:
+		return null
+
+	_strip_physics_nodes(inst)
+
+	# Wrap in a pivot so hierarchical glTF child transforms are centered accurately in the palm
+	var pivot := Node3D.new()
+	pivot.name = "Pivot"
+	pivot.add_child(inst)
+	holder.add_child(pivot)
+
+	_normalize_prop_hierarchy(inst, pivot, float(spec.get("size", 0.22)))
+	pivot.rotation = spec.get("rot_fp" if for_first_person else "rot_3p", Vector3.ZERO)
+	if not for_first_person:
+		pivot.position += spec.get("off_3p", Vector3.ZERO)
+	return holder
+
+
+static func _strip_physics_nodes(node: Node) -> void:
+	for ch in node.get_children():
+		if ch is CollisionObject3D or ch is CollisionShape3D:
+			node.remove_child(ch)
+			ch.queue_free()
+		else:
+			_strip_physics_nodes(ch)
+
+
+static func _normalize_prop_hierarchy(inst: Node3D, pivot: Node3D, target_extent: float) -> void:
+	var has_box: bool = false
+	var combined := AABB()
+	var stack: Array = [[inst, Transform3D.IDENTITY]]
+	while not stack.is_empty():
+		var pair: Array = stack.pop_back()
+		var n: Node = pair[0] as Node
+		var xf: Transform3D = pair[1] as Transform3D
+		if n is Node3D and n != inst:
+			xf = xf * (n as Node3D).transform
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if mi.mesh != null:
+				var lb: AABB = mi.mesh.get_aabb()
+				var tb: AABB = xf * lb
+				if not has_box:
+					combined = tb
+					has_box = true
+				else:
+					combined = combined.merge(tb)
+		for ch in n.get_children():
+			stack.append([ch, xf])
+
+	if not has_box:
+		return
+	var max_dim: float = maxf(0.001, maxf(combined.size.x, maxf(combined.size.y, combined.size.z)))
+	var s: float = target_extent / max_dim
+	inst.scale = Vector3.ONE * s
+	inst.position = -combined.get_center() * s
+
+
+func _attach_hand_item_socket() -> void:
+	if skeleton == null:
+		return
+	# Strictly bind held items to LEFT hand so right-hand DuffelMount NEVER overlaps
+	var bone_name: String = ""
+	for cand in ["hand_l", "Hand_L", "mixamorig_LeftHand", "hand.L", "left_hand"]:
+		if skeleton.find_bone(cand) >= 0:
+			bone_name = cand
+			break
+	if bone_name == "":
+		for i in range(skeleton.get_bone_count()):
+			var bn: String = skeleton.get_bone_name(i)
+			var low: String = bn.to_lower()
+			if low.contains("hand") and (low.ends_with("_l") or low.ends_with(".l") or low.contains("left")):
+				bone_name = bn
+				break
+	if bone_name == "":
+		return
+
+	var attach := BoneAttachment3D.new()
+	attach.name = "HeldItemSocket_L"
+	attach.bone_name = bone_name
+	skeleton.add_child(attach)
+
+	_hand_item_mount = Node3D.new()
+	_hand_item_mount.name = "HeldItemMount"
+	_hand_item_mount.position = Vector3(-0.025, 0.095, 0.035)
+	attach.add_child(_hand_item_mount)
 
 
 func update_locomotion(
@@ -92,7 +300,6 @@ func update_locomotion(
 		_idle_variation_timer = 0.0
 		_use_look_idle = false
 
-	# Smooth procedural crouch posture when dedicated crouch clips aren't in the GLB
 	_crouch_visual = lerpf(_crouch_visual, 1.0 if (is_crouching and is_grounded) else 0.0, minf(1.0, 12.0 * delta))
 	if _body_root != null:
 		var has_native_crouch: bool = anim_player.has_animation("crouch_walk") or anim_player.has_animation("crouch_idle")
@@ -267,9 +474,10 @@ func _attach_bag_mounts() -> void:
 		hand_attach.bone_name = "hand_r"
 		skeleton.add_child(hand_attach)
 
+		# Hang Duffel cleanly off the outer right hand so it never overlaps left-hand held items or FP view
 		_duffel_mesh = Node3D.new()
-		_duffel_mesh.position = Vector3(0.02, 0.18, 0.02)
-		_duffel_mesh.rotation = Vector3(0.15, 0.0, 0.08)
+		_duffel_mesh.position = Vector3(0.08, 0.16, -0.02)
+		_duffel_mesh.rotation = Vector3(0.12, 0.0, 0.08)
 		hand_attach.add_child(_duffel_mesh)
 
 		var d_mat := StandardMaterial3D.new()
@@ -277,9 +485,9 @@ func _attach_bag_mounts() -> void:
 		d_mat.albedo_color = Color(0.22, 0.25, 0.19, 1.0)
 		d_mat.roughness = 0.76
 		var d_cyl := MeshInstance3D.new()
-		var dcm := CylinderMesh.new(); dcm.top_radius = 0.095; dcm.bottom_radius = 0.095; dcm.height = 0.42; dcm.radial_segments = 12
+		var dcm := CylinderMesh.new(); dcm.top_radius = 0.092; dcm.bottom_radius = 0.092; dcm.height = 0.40; dcm.radial_segments = 12
 		d_cyl.mesh = dcm; d_cyl.rotation.x = PI * 0.5
-		d_cyl.position = Vector3(0.0, 0.08, 0.0)
+		d_cyl.position = Vector3(0.0, 0.06, 0.0)
 		d_cyl.material_override = d_mat
 		_duffel_mesh.add_child(d_cyl)
 
