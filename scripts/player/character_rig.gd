@@ -45,6 +45,9 @@ var _use_look_idle: bool = false
 var _crouch_visual: float = 0.0
 var _is_first_person: bool = false
 var _held_item_id: String = ""
+var _cloth_mats: Dictionary = {}
+var _headgear_mesh: MeshInstance3D = null
+var _crampon_nodes: Array[Node3D] = []
 
 
 func _ready() -> void:
@@ -106,6 +109,7 @@ func _assemble_character() -> void:
 	_configure_animation_loops()
 	_attach_chest_flashlight_socket()
 	_attach_bag_mounts()
+	_attach_gear_visual_sockets()
 	_attach_hand_item_socket()
 
 	play_locomotion(0.0, true, false, false, 0.0, false)
@@ -136,6 +140,8 @@ func set_first_person_mode(enabled: bool) -> void:
 		_hand_item_mount.visible = not enabled
 	if skeleton != null and _head_bone_idx >= 0:
 		skeleton.set_bone_pose_scale(_head_bone_idx, Vector3(0.001, 0.001, 0.001) if enabled else Vector3.ONE)
+	if _headgear_mesh != null and is_instance_valid(_headgear_mesh):
+		_headgear_mesh.visible = (not enabled) and bool(_headgear_mesh.get_meta("has_hat", false))
 
 
 func clear_held_item() -> void:
@@ -525,6 +531,10 @@ func _apply_nocturnal_material_tuning(skel: Skeleton3D) -> void:
 				mat.albedo_color = Color(0.92, 0.75, 0.65, 1.0)
 				mat.roughness = 0.62
 			mi.set_surface_override_material(s, mat)
+			if overrides.has(mname):
+				if not _cloth_mats.has(mname):
+					_cloth_mats[mname] = []
+				(_cloth_mats[mname] as Array).append(mat)
 
 
 func _find_node_by_class(n: Node, cls_name: String) -> Node:
@@ -544,3 +554,114 @@ func _collect_meshes(n: Node) -> Array[MeshInstance3D]:
 	for c in n.get_children():
 		out.append_array(_collect_meshes(c))
 	return out
+
+
+func _attach_gear_visual_sockets() -> void:
+	if skeleton == null:
+		return
+	var head_idx: int = _head_bone_idx
+	if head_idx < 0:
+		for candidate in ["head", "Head", "mixamorig:Head"]:
+			head_idx = skeleton.find_bone(candidate)
+			if head_idx >= 0:
+				break
+	if head_idx >= 0:
+		var ba_h := BoneAttachment3D.new()
+		ba_h.name = "HeadgearMount"
+		ba_h.bone_idx = head_idx
+		skeleton.add_child(ba_h)
+		var cap := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.118
+		sm.height = 0.135
+		sm.radial_segments = 14
+		sm.rings = 8
+		cap.mesh = sm
+		cap.position = Vector3(0.0, 0.115, -0.01)
+		cap.scale = Vector3(1.02, 0.78, 1.08)
+		var cmat := StandardMaterial3D.new()
+		cmat.albedo_color = Color(0.24, 0.26, 0.22, 1.0)
+		cmat.roughness = 0.85
+		cap.material_override = cmat
+		cap.set_meta("has_hat", true)
+		cap.visible = not _is_first_person
+		ba_h.add_child(cap)
+		_headgear_mesh = cap
+
+	_crampon_nodes.clear()
+	for foot_candidates in [["foot_l", "LeftFoot", "mixamorig:LeftFoot"], ["foot_r", "RightFoot", "mixamorig:RightFoot"]]:
+		var fidx: int = -1
+		for fc in foot_candidates:
+			fidx = skeleton.find_bone(String(fc))
+			if fidx >= 0:
+				break
+		if fidx < 0:
+			continue
+		var ba_f := BoneAttachment3D.new()
+		ba_f.bone_idx = fidx
+		skeleton.add_child(ba_f)
+		var plate := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.11, 0.025, 0.24)
+		plate.mesh = bm
+		plate.position = Vector3(0.0, -0.045, 0.06)
+		var pmat := StandardMaterial3D.new()
+		pmat.albedo_color = Color(0.58, 0.62, 0.68, 1.0)
+		pmat.metallic = 0.85
+		pmat.roughness = 0.28
+		plate.material_override = pmat
+		plate.visible = false
+		ba_f.add_child(plate)
+		_crampon_nodes.append(plate)
+
+
+func apply_clothing_visuals(equipped_gear: Dictionary, avg_wetness: float = 0.0) -> void:
+	var wet_norm: float = clampf(avg_wetness / 100.0, 0.0, 1.0)
+	var mesh_map: Dictionary = {
+		"outer": "Cloth_jacket",
+		"mid": "Cloth_shirt",
+		"pants": "Cloth_jeans",
+		"boots": "Cloth_boots",
+	}
+	for slot_name in mesh_map.keys():
+		var gid: String = String(equipped_gear.get(slot_name, ""))
+		var mname: String = String(mesh_map[slot_name])
+		if gid == "" or not _cloth_mats.has(mname):
+			continue
+		var gs: Dictionary = ItemRegistry.get_gear_spec(gid)
+		if gs.is_empty():
+			continue
+		var base_col: Color = gs.get("tint", Color(0.3, 0.3, 0.3, 1.0))
+		var base_rough: float = float(gs.get("roughness", 0.6))
+		var wet_col: Color = base_col.darkened(wet_norm * 0.26)
+		var wet_rough: float = clampf(base_rough - wet_norm * 0.22, 0.16, 0.95)
+		for m in (_cloth_mats[mname] as Array):
+			var smat := m as StandardMaterial3D
+			if smat != null:
+				smat.albedo_color = wet_col
+				smat.roughness = wet_rough
+
+	if _headgear_mesh != null and is_instance_valid(_headgear_mesh):
+		var hid: String = String(equipped_gear.get("head", ""))
+		var has_h: bool = hid != ""
+		_headgear_mesh.set_meta("has_hat", has_h)
+		_headgear_mesh.visible = has_h and (not _is_first_person)
+		if has_h:
+			var hgs: Dictionary = ItemRegistry.get_gear_spec(hid)
+			var hmat := _headgear_mesh.material_override as StandardMaterial3D
+			if hmat != null and not hgs.is_empty():
+				var hc: Color = hgs.get("tint", Color(0.24, 0.26, 0.22, 1.0))
+				hmat.albedo_color = hc.darkened(wet_norm * 0.22)
+				hmat.roughness = clampf(float(hgs.get("roughness", 0.8)) - wet_norm * 0.18, 0.2, 0.95)
+			if hid == "alpine_hood":
+				_headgear_mesh.scale = Vector3(1.12, 0.92, 1.18)
+			elif hid == "thermal_balaclava":
+				_headgear_mesh.scale = Vector3(1.06, 0.86, 1.10)
+			else:
+				_headgear_mesh.scale = Vector3(1.02, 0.78, 1.08)
+
+	var show_crampons: bool = String(equipped_gear.get("accessory", "")) == "steel_crampons"
+	for cn in _crampon_nodes:
+		if is_instance_valid(cn):
+			cn.visible = show_crampons
+

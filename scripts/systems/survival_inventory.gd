@@ -6,6 +6,7 @@ signal item_feedback(message: String)
 signal item_action_sfx(sfx_tag: String, success: bool)
 signal equipped_changed(item_id: String, slot_idx: int)
 signal hotbar_changed()
+signal clothing_changed()
 
 enum ToolSlot {
 	FLASHLIGHT,
@@ -31,6 +32,18 @@ var hours_awake: float = 2.0    # >= 20h triggers visual blur / tunnel hallucina
 # Clothing / wetness baseline (expanded in Phase 4)
 var clothing_condition: float = 100.0
 var wetness: float = 0.0
+var repair_kits: int = 1
+var equipped_gear: Dictionary = {
+	"head": "knit_beanie",
+	"outer": "coat",
+	"mid": "flannel_shirt",
+	"pants": "field_trousers",
+	"gloves": "work_gloves",
+	"boots": "hiking_boots",
+	"accessory": "",
+}
+# Maps owned gear item_id -> {"condition": 0..100, "wetness": 0..100}
+var owned_gear: Dictionary = {}
 
 # Starting kit & dual-bag loadout
 var has_rucksack: bool = true
@@ -71,6 +84,18 @@ var _rng := RandomNumberGenerator.new()
 
 func _init() -> void:
 	_rng.seed = 19981024
+	_init_starting_gear()
+
+
+func _init_starting_gear() -> void:
+	owned_gear.clear()
+	var starter_ids: Array[String] = [
+		"knit_beanie", "coat", "flannel_shirt", "field_trousers", "work_gloves", "hiking_boots",
+		"storm_shell",
+	]
+	for gid in starter_ids:
+		owned_gear[gid] = {"condition": 100.0, "wetness": 0.0}
+	_sync_legacy_clothing_stats()
 
 
 func apply_cold_open_escape_time(seconds: float) -> void:
@@ -90,8 +115,14 @@ func get_max_carry_weight_kg() -> float:
 
 
 func get_total_weight_kg() -> float:
+	var gear_kg: float = 0.0
+	for slot_name in ItemRegistry.GEAR_SLOTS_ORDER:
+		var gid: String = String(equipped_gear.get(slot_name, ""))
+		if gid != "":
+			gear_kg += ItemRegistry.get_unit_weight(gid) * 0.55
 	var kg: float = (
-		ItemRegistry.get_unit_weight("coat")
+		gear_kg
+		+ float(repair_kits) * ItemRegistry.get_unit_weight("repair_kit")
 		+ ItemRegistry.get_unit_weight("flashlight")
 		+ ItemRegistry.get_unit_weight("knife")
 		+ ItemRegistry.get_unit_weight("radio")
@@ -168,21 +199,81 @@ func get_flashlight_beam_params(time_elapsed: float) -> Dictionary:
 	return {"on": true, "energy": energy_val, "color": beam_col}
 
 
-func step_simulation(real_delta: float, clock_hours_delta: float, is_moving: bool, is_sprinting: bool, flashlight_on: bool, ambient_cold: float, near_lit_stove: bool) -> void:
+func step_simulation(
+	real_delta: float,
+	clock_hours_delta: float,
+	is_moving: bool,
+	is_sprinting: bool,
+	flashlight_on: bool,
+	ambient_cold: float,
+	near_lit_stove: bool,
+	is_raining: bool = false,
+	is_snowing: bool = false,
+	wind_speed: float = 4.0,
+	slope_deg: float = 0.0
+) -> void:
 	var move_mul: float = 2.1 if is_sprinting else (1.25 if is_moving else 1.0)
 	var load_mul: float = 1.25 if (has_rucksack and has_duffel) else (1.1 if (has_rucksack or has_duffel) else 0.88)
+	var gear_sum: Dictionary = get_clothing_summary()
+	var traction: float = float(gear_sum.get("slope_traction", 1.0))
+	var slope_fatigue: float = 1.0
+	if is_moving and slope_deg > 12.0:
+		slope_fatigue += clampf((slope_deg - 12.0) / 45.0, 0.0, 0.55) / maxf(1.0, traction)
 
-	hunger = maxf(0.0, hunger - clock_hours_delta * 6.8 * move_mul * load_mul)
-	thirst = maxf(0.0, thirst - clock_hours_delta * 10.5 * move_mul)
+	hunger = maxf(0.0, hunger - clock_hours_delta * 6.8 * move_mul * load_mul * slope_fatigue)
+	thirst = maxf(0.0, thirst - clock_hours_delta * 10.5 * move_mul * slope_fatigue)
 	hours_awake += clock_hours_delta
-	energy = maxf(0.0, energy - clock_hours_delta * (4.4 * move_mul * load_mul))
+	energy = maxf(0.0, energy - clock_hours_delta * (4.4 * move_mul * load_mul * slope_fatigue))
+
+	var has_gaiters: bool = String(equipped_gear.get("accessory", "")) == "snow_gaiters"
+	var precip_rate: float = 7.5 if is_raining else (4.2 if is_snowing else 0.0)
+	for slot_name in ItemRegistry.GEAR_SLOTS_ORDER:
+		var gid: String = String(equipped_gear.get(slot_name, ""))
+		if gid == "" or not owned_gear.has(gid):
+			continue
+		var st: Dictionary = owned_gear[gid]
+		var gs: Dictionary = ItemRegistry.get_gear_spec(gid)
+		var wp: float = float(gs.get("waterproof", 0.3))
+		var cond: float = float(st.get("condition", 100.0))
+		var wet: float = float(st.get("wetness", 0.0))
+		if near_lit_stove:
+			wet = maxf(0.0, wet - real_delta * 5.2)
+		elif precip_rate > 0.0:
+			var eff_wp: float = wp * lerpf(0.55, 1.0, cond / 100.0)
+			var gain: float = precip_rate * (1.0 - clampf(eff_wp, 0.0, 0.96)) * clock_hours_delta * 3.8
+			if has_gaiters and (slot_name == "boots" or slot_name == "pants"):
+				gain *= 0.55
+			wet = minf(100.0, wet + gain)
+		else:
+			var dry_rate: float = (1.6 + clampf(wind_speed * 0.12, 0.0, 1.4)) * clock_hours_delta * 4.5
+			wet = maxf(0.0, wet - dry_rate)
+		var wear_rate: float = 0.14 if is_sprinting else (0.06 if is_moving else 0.015)
+		if slot_name == "boots" or slot_name == "accessory":
+			wear_rate *= (1.35 + clampf(slope_deg / 40.0, 0.0, 0.8))
+		if wet > 60.0:
+			wear_rate *= 1.35
+		cond = maxf(5.0, cond - clock_hours_delta * wear_rate)
+		st["condition"] = cond
+		st["wetness"] = wet
+		owned_gear[gid] = st
+
+	_sync_legacy_clothing_stats()
+	gear_sum = get_clothing_summary()
 
 	if near_lit_stove:
 		warmth = minf(100.0, warmth + real_delta * 8.5)
-		wetness = maxf(0.0, wetness - real_delta * 4.0)
 	else:
-		var coat_insul: float = lerpf(0.68, 1.0, clampf(clothing_condition / 100.0, 0.0, 1.0)) * (1.0 - wetness * 0.003)
-		warmth = clampf(warmth - clock_hours_delta * (ambient_cold / maxf(0.45, coat_insul)) * (1.8 if not is_moving else 0.9), 0.0, 100.0)
+		var total_warmth_c: float = float(gear_sum.get("total_warmth_c", 14.0))
+		var wind_block: float = float(gear_sum.get("windproof_pct", 50.0)) / 100.0
+		var wind_chill: float = clampf(wind_speed / 12.0, 0.0, 1.4) * (1.0 - wind_block * 0.82)
+		var eff_cold: float = ambient_cold + wind_chill * 1.15
+		var protection_factor: float = clampf(total_warmth_c / 16.0, 0.38, 2.25)
+		var move_heat: float = 0.78 if is_sprinting else (0.92 if is_moving else 1.65)
+		var loss: float = clock_hours_delta * (eff_cold / protection_factor) * move_heat
+		if total_warmth_c >= 24.0 and ambient_cold <= 1.8 and wetness < 25.0 and is_moving:
+			warmth = minf(100.0, warmth + clock_hours_delta * 1.2)
+		else:
+			warmth = clampf(warmth - loss, 0.0, 100.0)
 
 	if flashlight_on and flashlight_battery > 0.0:
 		flashlight_battery = maxf(0.0, flashlight_battery - real_delta * 0.0062)
@@ -286,6 +377,188 @@ func rest_sleep(hours: float) -> void:
 	_emit_result(true, "Slept %.0f hours on cabin cot." % hours, "pickup")
 
 
+
+func _sync_legacy_clothing_stats() -> void:
+	var c_sum: float = 0.0
+	var w_sum: float = 0.0
+	var cnt: int = 0
+	for slot_name in ["head", "outer", "mid", "pants", "gloves", "boots"]:
+		var gid: String = String(equipped_gear.get(slot_name, ""))
+		if gid != "" and owned_gear.has(gid):
+			var st: Dictionary = owned_gear[gid]
+			c_sum += float(st.get("condition", 100.0))
+			w_sum += float(st.get("wetness", 0.0))
+			cnt += 1
+	if cnt > 0:
+		clothing_condition = c_sum / float(cnt)
+		wetness = w_sum / float(cnt)
+
+
+func get_clothing_summary() -> Dictionary:
+	var total_warmth: float = 0.0
+	var wind_sum: float = 0.0
+	var water_sum: float = 0.0
+	var slot_weight_sum: float = 0.0
+	var cond_sum: float = 0.0
+	var wet_sum: float = 0.0
+	var count_core: int = 0
+	var traction: float = 1.0
+	var max_climb: float = 46.0
+	var slot_weights: Dictionary = {
+		"head": 0.14, "outer": 0.30, "mid": 0.16,
+		"pants": 0.18, "gloves": 0.10, "boots": 0.12, "accessory": 0.05,
+	}
+	for slot_name in ItemRegistry.GEAR_SLOTS_ORDER:
+		var gid: String = String(equipped_gear.get(slot_name, ""))
+		if gid == "" or not owned_gear.has(gid):
+			continue
+		var gs: Dictionary = ItemRegistry.get_gear_spec(gid)
+		var st: Dictionary = owned_gear[gid]
+		var cond: float = clampf(float(st.get("condition", 100.0)), 0.0, 100.0)
+		var wet: float = clampf(float(st.get("wetness", 0.0)), 0.0, 100.0)
+		var cond_mul: float = lerpf(0.45, 1.0, cond / 100.0)
+		var wet_ret: float = float(gs.get("wet_warmth_retain", 0.55))
+		var wet_mul: float = lerpf(1.0, wet_ret, wet / 100.0)
+		total_warmth += float(gs.get("warmth_c", 0.0)) * cond_mul * wet_mul
+		var sw: float = float(slot_weights.get(slot_name, 0.1))
+		if slot_name != "accessory" or float(gs.get("waterproof", 0.0)) > 0.0:
+			wind_sum += float(gs.get("windproof", 0.0)) * cond_mul * sw
+			water_sum += float(gs.get("waterproof", 0.0)) * cond_mul * sw
+			slot_weight_sum += sw
+		if slot_name != "accessory":
+			cond_sum += cond
+			wet_sum += wet
+			count_core += 1
+		var tr: float = float(gs.get("slope_traction", 1.0))
+		if tr > traction:
+			traction = tr
+		var mc: float = float(gs.get("max_climb_deg", 46.0))
+		if mc > max_climb:
+			max_climb = mc
+	var avg_c: float = (cond_sum / float(count_core)) if count_core > 0 else 100.0
+	var avg_w: float = (wet_sum / float(count_core)) if count_core > 0 else 0.0
+	var wind_pct: float = (wind_sum / maxf(0.01, slot_weight_sum)) * 100.0
+	var water_pct: float = (water_sum / maxf(0.01, slot_weight_sum)) * 100.0
+	return {
+		"total_warmth_c": total_warmth,
+		"windproof_pct": clampf(wind_pct, 0.0, 100.0),
+		"waterproof_pct": clampf(water_pct, 0.0, 100.0),
+		"avg_condition": avg_c,
+		"avg_wetness": avg_w,
+		"slope_traction": traction,
+		"max_climb_angle_deg": max_climb,
+	}
+
+
+func get_owned_gear_for_slot(slot_name: String) -> Array[String]:
+	var out: Array[String] = []
+	for gid in ItemRegistry.get_gear_ids_for_slot(slot_name):
+		if owned_gear.has(gid):
+			out.append(gid)
+	return out
+
+
+func equip_gear_item(item_id: String) -> bool:
+	if item_id == "":
+		return false
+	if not ItemRegistry.is_clothing(item_id):
+		return _emit_result(false, "Not wearable equipment.", "compass_click")
+	if not owned_gear.has(item_id):
+		return _emit_result(false, "You do not own %s." % ItemRegistry.get_display_name(item_id), "compass_click")
+	var gs: Dictionary = ItemRegistry.get_gear_spec(item_id)
+	var slot_name: String = String(gs.get("slot", ""))
+	if slot_name == "":
+		return false
+	equipped_gear[slot_name] = item_id
+	_sync_legacy_clothing_stats()
+	clothing_changed.emit()
+	return _emit_result(true, "Equipped %s (%s)." % [ItemRegistry.get_display_name(item_id), String(gs.get("tier", ""))], "pickup")
+
+
+func cycle_gear_slot(slot_name: String) -> bool:
+	var owned: Array[String] = get_owned_gear_for_slot(slot_name)
+	if slot_name == "accessory":
+		if owned.is_empty():
+			return _emit_result(false, "No peak attachments scavenged yet (Gaiters / Crampons).", "compass_click")
+		var cur_a: String = String(equipped_gear.get("accessory", ""))
+		var opts: Array[String] = [""]
+		opts.append_array(owned)
+		var idx_a: int = opts.find(cur_a)
+		var next_a: String = opts[(idx_a + 1) % opts.size()]
+		equipped_gear["accessory"] = next_a
+		_sync_legacy_clothing_stats()
+		clothing_changed.emit()
+		if next_a == "":
+			return _emit_result(true, "Stowed peak attachment.", "pickup")
+		return _emit_result(true, "Attached %s." % ItemRegistry.get_display_name(next_a), "pickup")
+	if owned.size() <= 1:
+		return _emit_result(false, "No spare %s gear in pack." % String(ItemRegistry.GEAR_SLOT_LABELS.get(slot_name, slot_name)), "compass_click")
+	var cur: String = String(equipped_gear.get(slot_name, ""))
+	var idx: int = owned.find(cur)
+	var next_id: String = owned[(idx + 1) % owned.size()]
+	return equip_gear_item(next_id)
+
+
+func repair_gear_slot(slot_name: String) -> bool:
+	if repair_kits <= 0:
+		return _emit_result(false, "No Field Repair Kits remaining.", "compass_click")
+	var gid: String = String(equipped_gear.get(slot_name, ""))
+	if gid == "" or not owned_gear.has(gid):
+		return _emit_result(false, "Nothing equipped in that slot.", "compass_click")
+	var st: Dictionary = owned_gear[gid]
+	var cond: float = float(st.get("condition", 100.0))
+	if cond >= 98.0:
+		return _emit_result(false, "%s is already in prime condition." % ItemRegistry.get_display_name(gid), "compass_click")
+	repair_kits -= 1
+	st["condition"] = minf(100.0, cond + 35.0)
+	owned_gear[gid] = st
+	_sync_legacy_clothing_stats()
+	clothing_changed.emit()
+	return _emit_result(true, "Patched %s (+35%% condition)." % ItemRegistry.get_display_name(gid), "pickup")
+
+
+func repair_most_worn_gear() -> bool:
+	var worst_slot: String = ""
+	var worst_cond: float = 98.0
+	for slot_name in ItemRegistry.GEAR_SLOTS_ORDER:
+		var gid: String = String(equipped_gear.get(slot_name, ""))
+		if gid == "" or not owned_gear.has(gid):
+			continue
+		var c: float = float(owned_gear[gid].get("condition", 100.0))
+		if c < worst_cond:
+			worst_cond = c
+			worst_slot = slot_name
+	if worst_slot == "":
+		return _emit_result(false, "All equipped gear is already in good condition.", "compass_click")
+	return repair_gear_slot(worst_slot)
+
+
+func grant_gear(item_id: String, condition: float = 92.0) -> String:
+	if not ItemRegistry.is_clothing(item_id):
+		return ""
+	var gs: Dictionary = ItemRegistry.get_gear_spec(item_id)
+	var dname: String = ItemRegistry.get_display_name(item_id)
+	if owned_gear.has(item_id):
+		var cur_c: float = float(owned_gear[item_id].get("condition", 100.0))
+		if condition > cur_c:
+			owned_gear[item_id]["condition"] = condition
+			_sync_legacy_clothing_stats()
+			clothing_changed.emit()
+			return "Replaced %s with better condition (%.0f%%)" % [dname, condition]
+		return "Already own %s" % dname
+	owned_gear[item_id] = {"condition": clampf(condition, 30.0, 100.0), "wetness": 0.0}
+	var slot_name: String = String(gs.get("slot", ""))
+	var cur_eq: String = String(equipped_gear.get(slot_name, ""))
+	var cur_warmth: float = float(ItemRegistry.get_gear_spec(cur_eq).get("warmth_c", -1.0)) if cur_eq != "" else -1.0
+	var new_warmth: float = float(gs.get("warmth_c", 0.0))
+	if cur_eq == "" or new_warmth > cur_warmth:
+		equipped_gear[slot_name] = item_id
+		_sync_legacy_clothing_stats()
+		clothing_changed.emit()
+		return "Picked up & equipped %s (%s)" % [dname, String(gs.get("tier", ""))]
+	clothing_changed.emit()
+	return "Stowed %s in pack (swap in [Tab] Gear)" % dname
+
 func has_item_available(item_id: String) -> bool:
 	match item_id:
 		"flashlight": return true
@@ -299,6 +572,7 @@ func has_item_available(item_id: String) -> bool:
 		"knife": return has_utility_knife
 		"tools", "mechanic_tools": return has_mechanic_tools
 		"diesel": return diesel_liters > 0.1
+		"repair_kit": return repair_kits > 0
 		"usgs_map": return has_usgs_map
 		"logbook": return has_logbook
 	return false
@@ -358,6 +632,8 @@ func examine_item(item_id: String) -> String:
 
 
 func can_accept_pickup(loot_kind: String, qty_override: float = -1.0) -> Dictionary:
+	if ItemRegistry.is_clothing(loot_kind):
+		return {"ok": true, "reason": ""}
 	var norm_id: String = loot_kind
 	var add_qty: float = qty_override
 	match loot_kind:
@@ -391,6 +667,10 @@ func can_accept_pickup(loot_kind: String, qty_override: float = -1.0) -> Diction
 			add_qty = 2.0 if add_qty <= 0.0 else add_qty
 			if float(road_flares) + add_qty > ItemRegistry.get_max_qty("flare"):
 				return {"ok": false, "reason": "Flare sleeve full."}
+		"repair_kit":
+			add_qty = 1.0 if add_qty <= 0.0 else add_qty
+			if float(repair_kits) + add_qty > ItemRegistry.get_max_qty("repair_kit"):
+				return {"ok": false, "reason": "Repair kits full."}
 
 	var add_kg: float = ItemRegistry.get_unit_weight(norm_id) * maxf(1.0, add_qty)
 	if get_total_weight_kg() + add_kg > get_max_carry_weight_kg() + 2.5:
@@ -483,6 +763,14 @@ func pickup_bag(kind: String) -> bool:
 
 
 func grant_pickup(loot_kind: String, qty_override: float = -1.0) -> String:
+	if ItemRegistry.is_clothing(loot_kind):
+		var gmsg: String = grant_gear(loot_kind, 92.0)
+		_emit_result(true, gmsg, "pickup")
+		return gmsg
+	if loot_kind == "repair_kit":
+		repair_kits += 1
+		_emit_result(true, "+1 Field Repair Kit", "pickup")
+		return "+1 Field Repair Kit"
 	var chk: Dictionary = can_accept_pickup(loot_kind, qty_override)
 	if not bool(chk.get("ok", true)):
 		_emit_result(false, String(chk.get("reason", "Cannot carry more.")), ItemRegistry.get_sfx(loot_kind, "fail"))
