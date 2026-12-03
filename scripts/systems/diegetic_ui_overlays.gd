@@ -82,19 +82,19 @@ var _ecg_panel: Control
 var _ecg_status_lbl: Label
 var _ecg_vitals_lbl: Label
 var _quick_nodes: Dictionary = {} # slot_key ("up"|"left"|"right"|"down") -> Dictionary
+var _hotbar_assign_btns: Array[Button] = []
+var _hotbar_strip: PanelContainer
+var _hotbar_strip_slots: Array[Dictionary] = []
+var _hotbar_strip_timer: float = 0.0
 
 # Map / Files / Radio / Compass views
 var _map_panel: Control
-var _map_base_img: Image
-var _map_base_tex: ImageTexture
-var _map_draw_img: Image
-var _map_draw_tex: ImageTexture
-var _map_rect: TextureRect
-var _map_player_pin: Control
+var _usgs_map: UsgsMapController
 var _map_pencil_btns: Array[Button] = []
+var _map_tool_btns: Array[Button] = []
+var _map_stamp_btns: Array[Button] = []
 var _map_coord_lbl: Label
-var _is_drawing_map: bool = false
-var _last_draw_px := Vector2i(-1, -1)
+var _map_clear_confirm: bool = false
 
 var _files_panel: Control
 var _file_list_box: VBoxContainer
@@ -207,11 +207,13 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_clock: World
 	if _inventory != null:
 		_inventory.item_feedback.connect(_show_toast)
 		_inventory.vitals_changed.connect(_on_vitals_changed)
+		_inventory.equipped_changed.connect(_on_equipped_changed)
+		_inventory.hotbar_changed.connect(_on_hotbar_changed)
 
 	_init_3d_thumbnail_studio()
 	_build_all_overlays()
-	_build_usgs_topo_map()
-	_redraw_saved_strokes()
+	if _usgs_map != null:
+		_usgs_map.setup(_blueprint, _sampler, _delta_store, _player, _origin, _inventory)
 
 
 func show_interaction_prompt(visible_dot: bool, hint_text: String = "") -> void:
@@ -256,6 +258,9 @@ func open_sheet(sheet: int) -> void:
 		ActiveSheet.BAG_INSPECT:
 			_refresh_inventory_view()
 		ActiveSheet.USGS_MAP:
+			_play_ui_audio("paper_turn", -4.0)
+			if _usgs_map != null:
+				_usgs_map.on_map_opened()
 			_refresh_map_lighting()
 		ActiveSheet.LOGBOOK:
 			_refresh_files_view()
@@ -268,6 +273,7 @@ func toggle_compass() -> void:
 		_show_toast("No Lensatic Compass yet — search wrecks or trail camps.")
 		return
 	compass_open = not compass_open
+	_play_ui_audio("compass_click", -5.0)
 	_compass_panel.visible = compass_open
 
 
@@ -294,6 +300,13 @@ func _input(event: InputEvent) -> void:
 	elif ek.keycode == KEY_ENTER or ek.keycode == KEY_KP_ENTER:
 		if active_sheet == ActiveSheet.BAG_INSPECT:
 			_trigger_item_action(_selected_item_id)
+			get_viewport().set_input_as_handled()
+	elif ek.keycode == KEY_U:
+		if active_sheet == ActiveSheet.BAG_INSPECT and _player != null:
+			var wic := _player.get_parent().get_node_or_null("WorldInteractionController")
+			if wic != null and wic.has_method("drop_inventory_item"):
+				wic.drop_inventory_item(_selected_item_id)
+			_refresh_inventory_view()
 			get_viewport().set_input_as_handled()
 	elif active_sheet == ActiveSheet.BAG_INSPECT and ek.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_A, KEY_D, KEY_W, KEY_S]:
 		var step_dir: int = -1 if ek.keycode in [KEY_LEFT, KEY_A, KEY_UP, KEY_W] else 1
@@ -342,6 +355,12 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
 			_toast_pill.visible = false
+	if _hotbar_strip != null:
+		var show_hb: bool = (active_sheet == ActiveSheet.NONE) and (_player != null and not _player.controls_locked)
+		_hotbar_strip.visible = show_hb
+		if show_hb:
+			_hotbar_strip.modulate.a = 0.94
+			_refresh_hotbar_strip()
 
 	if _clock_meta_lbl != null and _clock != null and active_sheet != ActiveSheet.NONE:
 		_clock_meta_lbl.text = "%s  ·  %s  ·  %s" % [_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string()]
@@ -375,17 +394,39 @@ func _on_vitals_changed() -> void:
 		_refresh_inventory_view()
 
 
+func _on_equipped_changed(_item_id: String, _slot_idx: int) -> void:
+	_refresh_hotbar_strip()
+	if _hotbar_strip != null and active_sheet == ActiveSheet.NONE:
+		_hotbar_strip.visible = true
+		_hotbar_strip.modulate.a = 1.0
+		_hotbar_strip_timer = 2.8
+	if active_sheet == ActiveSheet.BAG_INSPECT:
+		_refresh_inventory_view()
+
+
+func _on_hotbar_changed() -> void:
+	_refresh_hotbar_strip()
+	if active_sheet == ActiveSheet.BAG_INSPECT:
+		_refresh_inventory_view()
+
+
+func _play_ui_audio(tag: String, vol_db: float = -4.0) -> void:
+	var parent_n: Node = get_parent()
+	if parent_n != null and parent_n.get("world_audio") != null:
+		var wa: WorldAudioController = parent_n.get("world_audio") as WorldAudioController
+		if wa != null:
+			wa.play_ui_sfx(tag, vol_db)
+
+
 func _refresh_map_lighting() -> void:
-	if _map_rect == null or _clock == null:
+	if _usgs_map == null or _clock == null:
 		return
 	var darkness: float = _clock.get_darkness_factor()
 	if _player != null and _player.flashlight_enabled and _inventory != null and _inventory.flashlight_battery > 1.0:
-		_map_rect.modulate = Color(0.95, 0.93, 0.89)
+		_usgs_map.modulate = Color(0.96, 0.94, 0.90)
 	else:
-		var f: float = lerpf(0.92, 0.32, darkness)
-		_map_rect.modulate = Color(f * 0.94, f * 0.96, f * 1.02)
-	if _map_player_pin != null:
-		_update_map_pins()
+		var f: float = lerpf(0.94, 0.34, darkness)
+		_usgs_map.modulate = Color(f * 0.94, f * 0.96, f * 1.02)
 
 
 func _sync_header_tabs() -> void:
@@ -530,6 +571,7 @@ func _build_all_overlays() -> void:
 	_build_files_panel()
 	_build_radio_panel()
 	_build_compass_widget(root)
+	_build_hotbar_strip(root)
 
 
 func _build_re3_inventory_view() -> void:
@@ -692,8 +734,13 @@ func _build_re3_inventory_view() -> void:
 		qbtn.add_theme_stylebox_override("normal", DetourUITheme.make_slot_style(false))
 		qbtn.add_theme_stylebox_override("hover", DetourUITheme.make_slot_style(true))
 		qbtn.add_theme_stylebox_override("pressed", DetourUITheme.make_slot_style(true))
+		var qkey: String = String(qd["key"])
 		var iid: String = String(qd["id"])
-		qbtn.pressed.connect(func(): _trigger_item_action(iid))
+		qbtn.pressed.connect(func():
+			var q_idx: int = ["up", "left", "right", "down"].find(qkey)
+			if _inventory != null and q_idx >= 0:
+				_inventory.assign_hotbar_slot(q_idx, _selected_item_id)
+		)
 		dpad_root.add_child(qbtn)
 
 		var qtr := TextureRect.new()
@@ -731,6 +778,44 @@ func _build_re3_inventory_view() -> void:
 	_desc_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	DetourUITheme.style_label(_desc_body_lbl, DetourUITheme.FONT_MONO, 13, DetourUITheme.C_SILVER)
 	desc_box.add_child(_desc_body_lbl)
+
+	var hb_row := HBoxContainer.new()
+	hb_row.add_theme_constant_override("separation", 6)
+	desc_box.add_child(hb_row)
+
+	var eq_btn := Button.new()
+	eq_btn.text = "HOLD"
+	DetourUITheme.style_clean_button(eq_btn, DetourUITheme.C_FINE_GREEN, 10)
+	eq_btn.pressed.connect(func():
+		if _inventory != null:
+			_inventory.equip_item(_selected_item_id, _inventory.quick_slots.find(_selected_item_id))
+	)
+	hb_row.add_child(eq_btn)
+
+	for hi in range(4):
+		var sb := Button.new()
+		sb.text = "SLOT %d" % (hi + 1)
+		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		DetourUITheme.style_clean_button(sb, DetourUITheme.C_SILVER, 10)
+		var s_idx: int = hi
+		sb.pressed.connect(func():
+			if _inventory != null:
+				_inventory.assign_hotbar_slot(s_idx, _selected_item_id)
+		)
+		hb_row.add_child(sb)
+		_hotbar_assign_btns.append(sb)
+
+	var dr_btn := Button.new()
+	dr_btn.text = "DROP [U]"
+	DetourUITheme.style_clean_button(dr_btn, DetourUITheme.C_CAUTION_AMBER, 10)
+	dr_btn.pressed.connect(func():
+		if _player != null:
+			var wic := _player.get_parent().get_node_or_null("WorldInteractionController")
+			if wic != null and wic.has_method("drop_inventory_item"):
+				wic.drop_inventory_item(_selected_item_id)
+			_refresh_inventory_view()
+	)
+	hb_row.add_child(dr_btn)
 
 	# 5. Bottom-Left Medical ECG Waveform + FINE/CAUTION/DANGER
 	var ecg_box := VBoxContainer.new()
@@ -774,8 +859,9 @@ func _refresh_inventory_view() -> void:
 			if bool(st.get("active", false)):
 				pwr_cnt += 1
 	_obj_sub_lbl.text = "RF Relays Online: %d / 3\nPowered Shelters: %d\nHead North past Quarantine." % [tow_cnt, pwr_cnt]
-	_load_lbl.text = "Carry Load: %.1f kg%s\n%s" % [
+	_load_lbl.text = "Carry Load: %.1f / %.0f kg%s · [1-4] Quick Use · [U] Drop\n%s" % [
 		_inventory.get_total_weight_kg(),
+		_inventory.get_max_carry_weight_kg(),
 		" (HEAVY)" if _inventory.is_overloaded() else "",
 		"One-Handed (Duffel)" if _inventory.is_one_handed_restricted() else "Hands Free (Map Ready)"
 	]
@@ -847,9 +933,22 @@ func _refresh_inventory_view() -> void:
 		qty_lbl.text = qty_txt
 		eq_lbl.visible = is_eq
 
-	for qk in _quick_nodes.keys():
+	var q_order: Array[String] = ["up", "left", "right", "down"]
+	for qi in range(q_order.size()):
+		var qk: String = q_order[qi]
+		if not _quick_nodes.has(qk):
+			continue
 		var qd: Dictionary = _quick_nodes[qk]
-		(qd["icon"] as TextureRect).texture = _get_item_icon(String(qd["id"]))
+		var mapped_id: String = _inventory.quick_slots[qi] if qi < _inventory.quick_slots.size() else ""
+		qd["id"] = mapped_id
+		(qd["icon"] as TextureRect).texture = _get_item_icon(mapped_id) if mapped_id != "" else null
+		var qbtn: Button = qd["btn"]
+		for ch in qbtn.get_children():
+			if ch is Label:
+				(ch as Label).text = "[%d] %s" % [qi + 1, mapped_id.to_upper() if mapped_id != "" else "EMPTY"]
+	for hi in range(_hotbar_assign_btns.size()):
+		var is_mapped: bool = hi < _inventory.quick_slots.size() and _inventory.quick_slots[hi] == _selected_item_id
+		DetourUITheme.style_clean_button(_hotbar_assign_btns[hi], DetourUITheme.C_FINE_GREEN if is_mapped else DetourUITheme.C_SILVER, 10)
 
 	_update_item_description(_selected_item_id)
 
@@ -1134,268 +1233,190 @@ func _center_and_frame_studio_node(n: Node3D, is_wide: bool) -> void:
 	n.rotation_degrees = Vector3(18.0, -34.0, 10.0)
 
 
-func _build_usgs_topo_map() -> void:
-	const M := 512
-	var paper_tex: Texture2D = DetourUITheme.tex(DetourUITheme.TEX_CRINKLED_MAP)
-	if paper_tex != null:
-		_map_base_img = paper_tex.get_image().duplicate()
-		if _map_base_img.is_compressed():
-			_map_base_img.decompress()
-		_map_base_img.resize(M, M, Image.INTERPOLATE_BILINEAR)
-		_map_base_img.convert(Image.FORMAT_RGBA8)
-	else:
-		_map_base_img = Image.create(M, M, false, Image.FORMAT_RGBA8)
-		_map_base_img.fill(Color(0.84, 0.80, 0.72))
-
-	for py in range(M):
-		for px in range(M):
-			var c: Color = _map_base_img.get_pixel(px, py)
-			var balanced: Color = c.lerp(Color(0.84, 0.80, 0.72, 1.0), 0.52)
-			_map_base_img.set_pixel(px, py, Color(balanced.r * 0.94 + 0.03, balanced.g * 0.91 + 0.02, balanced.b * 0.84 + 0.01, 1.0))
-
-	if _sampler != null and _blueprint != null:
-		var step_m: float = WorldBlueprint.WORLD_SIZE / float(M)
-		var hgrid := PackedFloat32Array()
-		hgrid.resize(M * M)
-		for gy in range(M):
-			var wz: float = -WorldBlueprint.HALF_WORLD + (float(gy) + 0.5) * step_m
-			for gx in range(M):
-				var wx: float = -WorldBlueprint.HALF_WORLD + (float(gx) + 0.5) * step_m
-				hgrid[gy * M + gx] = _sampler.get_height(wx, wz)
-
-		for gy in range(1, M - 1):
-			for gx in range(1, M - 1):
-				var h0: float = hgrid[gy * M + gx]
-				var band: int = int(floor(h0 / 16.0))
-				var bx: int = int(floor(hgrid[gy * M + gx + 1] / 16.0))
-				var by: int = int(floor(hgrid[(gy + 1) * M + gx] / 16.0))
-				if band != bx or band != by:
-					var base_c: Color = _map_base_img.get_pixel(gx, gy)
-					var col_tint: Color = base_c.lerp(Color(0.32, 0.25, 0.16), 0.58 if band % 3 == 0 else 0.30)
-					_map_base_img.set_pixel(gx, gy, col_tint)
-
-		for rp in _blueprint.river_paths:
-			_draw_map_polyline(_map_base_img, rp, step_m, Color(0.14, 0.36, 0.56, 0.88), 2)
-		for r in _blueprint.routes:
-			var rkind: int = int(r["kind"])
-			var col := Color(0.24, 0.20, 0.16) if rkind == WorldBlueprint.RouteKind.HIGHWAY_PAVED else (Color(0.36, 0.24, 0.14) if rkind == WorldBlueprint.RouteKind.RAIL_SPUR else Color(0.46, 0.40, 0.32))
-			_draw_map_polyline(_map_base_img, r["points"], step_m, col, 2 if rkind == WorldBlueprint.RouteKind.HIGHWAY_PAVED else 1)
-
-	_map_base_tex = ImageTexture.create_from_image(_map_base_img)
-	_map_draw_img = Image.create(M, M, false, Image.FORMAT_RGBA8)
-	_map_draw_img.fill(Color(0, 0, 0, 0))
-	_map_draw_tex = ImageTexture.create_from_image(_map_draw_img)
-	if _map_rect != null:
-		_map_rect.texture = _map_base_tex
-		(_map_rect.get_node_or_null("GreaseLayer") as TextureRect).texture = _map_draw_tex
-
-
-func _draw_map_polyline(img: Image, pts: Array, step_m: float, col: Color, radius: int) -> void:
-	for i in range(pts.size() - 1):
-		var a := Vector2((pts[i].x + WorldBlueprint.HALF_WORLD) / step_m, (pts[i].y + WorldBlueprint.HALF_WORLD) / step_m)
-		var b := Vector2((pts[i + 1].x + WorldBlueprint.HALF_WORLD) / step_m, (pts[i + 1].y + WorldBlueprint.HALF_WORLD) / step_m)
-		var steps: int = maxi(1, int(a.distance_to(b)))
-		for s in range(steps + 1):
-			var p: Vector2 = a.lerp(b, float(s) / float(steps))
-			for dy in range(-radius, radius + 1):
-				for dx in range(-radius, radius + 1):
-					var ix: int = clampi(int(p.x) + dx, 0, img.get_width() - 1)
-					var iy: int = clampi(int(p.y) + dy, 0, img.get_height() - 1)
-					img.set_pixel(ix, iy, col)
-
-
-func _on_map_gui_input(event: InputEvent) -> void:
-	if _map_draw_img == null:
-		return
-	if event is InputEventMouseButton:
-		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				_is_drawing_map = true
-				var p := _local_pos_to_map_px(mb.position)
-				_last_draw_px = p
-				if _delta_store != null and _inventory != null:
-					_delta_store.map_strokes.append({"color_idx": _inventory.active_pencil_color, "points": [p]})
-				_paint_pencil_dot(p)
-			else:
-				_is_drawing_map = false
-		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
-			var p2 := _local_pos_to_map_px(mb.position)
-			var col_x: Color = _pencil_color(_inventory.active_pencil_color if _inventory != null else 0)
-			if _delta_store != null and _inventory != null:
-				_delta_store.map_strokes.append({"color_idx": _inventory.active_pencil_color, "points": [p2], "stamp": "X"})
-			_stamp_x_mark(p2, col_x)
-	elif event is InputEventMouseMotion and _is_drawing_map:
-		var mm := event as InputEventMouseMotion
-		var p := _local_pos_to_map_px(mm.position)
-		if p != _last_draw_px:
-			var col_s: Color = _pencil_color(_inventory.active_pencil_color if _inventory != null else 0)
-			_paint_pencil_line(_last_draw_px, p, col_s)
-			if _delta_store != null and not _delta_store.map_strokes.is_empty():
-				_delta_store.map_strokes[-1]["points"].append(p)
-			_last_draw_px = p
-
-
-func _local_pos_to_map_px(pos: Vector2) -> Vector2i:
-	var sx: float = pos.x / maxf(1.0, _map_rect.size.x)
-	var sy: float = pos.y / maxf(1.0, _map_rect.size.y)
-	return Vector2i(clampi(int(sx * 512.0), 0, 511), clampi(int(sy * 512.0), 0, 511))
-
-
 func _pencil_color(idx: int) -> Color:
-	match idx:
-		0: return Color(0.86, 0.16, 0.14, 0.94)
-		1: return Color(0.14, 0.34, 0.84, 0.94)
-		_: return Color(0.92, 0.72, 0.14, 0.94)
-
-
-func _paint_pencil_dot(p: Vector2i, override_col: Color = Color(-1, 0, 0, 0)) -> void:
-	var col: Color = override_col if override_col.r >= 0.0 else _pencil_color(_inventory.active_pencil_color if _inventory != null else 0)
-	for dy in range(-1, 2):
-		for dx in range(-1, 2):
-			_map_draw_img.set_pixel(clampi(p.x + dx, 0, 511), clampi(p.y + dy, 0, 511), col)
-	_map_draw_tex.update(_map_draw_img)
-
-
-func _paint_pencil_line(a: Vector2i, b: Vector2i, col: Color) -> void:
-	var dist: int = maxi(1, int(Vector2(a).distance_to(Vector2(b))))
-	for s in range(dist + 1):
-		var p: Vector2 = Vector2(a).lerp(Vector2(b), float(s) / float(dist))
-		for dy in range(-1, 2):
-			for dx in range(-1, 2):
-				_map_draw_img.set_pixel(clampi(int(p.x) + dx, 0, 511), clampi(int(p.y) + dy, 0, 511), col)
-	_map_draw_tex.update(_map_draw_img)
-
-
-func _stamp_x_mark(p: Vector2i, col: Color) -> void:
-	_paint_pencil_line(p + Vector2i(-7, -7), p + Vector2i(7, 7), col)
-	_paint_pencil_line(p + Vector2i(-7, 7), p + Vector2i(7, -7), col)
-	_paint_pencil_line(p + Vector2i(-6, -7), p + Vector2i(8, 7), col)
-
-
-func _redraw_saved_strokes() -> void:
-	if _map_draw_img == null or _delta_store == null:
-		return
-	_map_draw_img.fill(Color(0, 0, 0, 0))
-	for st in _delta_store.map_strokes:
-		var col: Color = _pencil_color(int(st.get("color_idx", 0)))
-		var pts: Array = st.get("points", [])
-		if String(st.get("stamp", "")) == "X" and not pts.is_empty():
-			_stamp_x_mark(Vector2i(pts[0]), col)
-		elif pts.size() == 1:
-			_paint_pencil_dot(Vector2i(pts[0]), col)
-		else:
-			for i in range(pts.size() - 1):
-				_paint_pencil_line(Vector2i(pts[i]), Vector2i(pts[i + 1]), col)
-	_map_draw_tex.update(_map_draw_img)
-
-
-func _update_map_pins() -> void:
-	var pin := _map_player_pin as _MapPinControl
-	if pin == null or _blueprint == null:
-		return
-	var map_sz := _map_rect.size
-	var w_to_m := func(w: Vector3) -> Vector2:
-		return Vector2((w.x + WorldBlueprint.HALF_WORLD) / WorldBlueprint.WORLD_SIZE * map_sz.x, (w.z + WorldBlueprint.HALF_WORLD) / WorldBlueprint.WORLD_SIZE * map_sz.y)
-	pin.crash_px = w_to_m.call(_blueprint.crash_site_pos)
-	pin.marker_pos = Vector2.ZERO
-	if _blueprint != null and not _delta_store.discovered_clues.is_empty():
-		pin.marker_pos = w_to_m.call(_blueprint.finale_cache_pos)
-	pin.tower_pxs.clear()
-	if _delta_store != null:
-		for tid in _delta_store.activated_towers.keys():
-			pin.tower_pxs.append(w_to_m.call(_delta_store.activated_towers[tid]["pos"]))
-	pin.queue_redraw()
-	if _player != null and _origin != null and _map_coord_lbl != null:
-		var wp := _origin.local_to_world(_player.global_position)
-		_map_coord_lbl.text = "APPROX SECTOR %.1fN · %.1fE (No GPS)" % [(-wp.z + WorldBlueprint.HALF_WORLD) * 0.001, (wp.x + WorldBlueprint.HALF_WORLD) * 0.001]
+	return UsgsMapController.PENCIL_COLORS[clampi(idx, 0, UsgsMapController.PENCIL_COLORS.size() - 1)]
 
 
 func _build_usgs_map_panel() -> void:
 	_map_panel = PanelContainer.new()
-	_map_panel.anchor_left = 0.08; _map_panel.anchor_right = 0.92
-	_map_panel.anchor_top = 0.13; _map_panel.anchor_bottom = 0.92
+	_map_panel.anchor_left = 0.05; _map_panel.anchor_right = 0.95
+	_map_panel.anchor_top = 0.12; _map_panel.anchor_bottom = 0.93
 	_map_panel.visible = false
-	_map_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.03, 0.035, 0.042, 0.90), DetourUITheme.C_BORDER_SUBTLE, 20, 16))
+	_map_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.03, 0.035, 0.042, 0.92), DetourUITheme.C_BORDER_SUBTLE, 18, 14))
 	_overlay_backdrop.add_child(_map_panel)
 
 	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 20)
+	hb.add_theme_constant_override("separation", 16)
 	_map_panel.add_child(hb)
 
-	var left_map := AspectRatioContainer.new()
-	left_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_map.size_flags_stretch_ratio = 1.65
-	left_map.stretch_mode = AspectRatioContainer.STRETCH_FIT
-	hb.add_child(left_map)
-
-	_map_rect = TextureRect.new()
-	_map_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_map_rect.stretch_mode = TextureRect.STRETCH_SCALE
-	_map_rect.mouse_filter = Control.MOUSE_FILTER_STOP
-	_map_rect.mouse_default_cursor_shape = Control.CURSOR_CROSS
-	_map_rect.gui_input.connect(_on_map_gui_input)
-	left_map.add_child(_map_rect)
-
-	var g_layer := TextureRect.new()
-	g_layer.name = "GreaseLayer"
-	g_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	g_layer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	g_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_map_rect.add_child(g_layer)
-
-	_map_player_pin = _MapPinControl.new()
-	_map_player_pin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_map_player_pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_map_rect.add_child(_map_player_pin)
+	_usgs_map = UsgsMapController.new()
+	_usgs_map.name = "UsgsMapController"
+	_usgs_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_usgs_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_usgs_map.size_flags_stretch_ratio = 2.05
+	_usgs_map.status_text_changed.connect(func(txt: String):
+		if _map_coord_lbl != null:
+			_map_coord_lbl.text = txt
+	)
+	_usgs_map.toast_requested.connect(_show_toast)
+	hb.add_child(_usgs_map)
 
 	var side := VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.size_flags_stretch_ratio = 0.85
-	side.add_theme_constant_override("separation", 10)
+	side.add_theme_constant_override("separation", 8)
 	hb.add_child(side)
 
 	var t_lbl := Label.new()
-	t_lbl.text = "CASCADE QUADRANGLE · 1:50,000"
-	DetourUITheme.style_label(t_lbl, DetourUITheme.FONT_HEADER, 18, DetourUITheme.C_BONE)
+	t_lbl.text = "CASCADE QUADRANGLE · 64 KM"
+	DetourUITheme.style_label(t_lbl, DetourUITheme.FONT_HEADER, 17, DetourUITheme.C_BONE)
 	side.add_child(t_lbl)
-	_map_coord_lbl = Label.new()
-	DetourUITheme.style_label(_map_coord_lbl, DetourUITheme.FONT_TECH, 11, DetourUITheme.C_SILVER)
-	side.add_child(_map_coord_lbl)
-	side.add_child(DetourUITheme.make_hairline(240.0, Color(0.5, 0.55, 0.60, 0.35)))
 
+	_map_coord_lbl = Label.new()
+	_map_coord_lbl.text = "HOVER MAP FOR UTM GRID & ELEV (NO GPS)"
+	DetourUITheme.style_label(_map_coord_lbl, DetourUITheme.FONT_TECH, 10, DetourUITheme.C_SILVER)
+	side.add_child(_map_coord_lbl)
+	side.add_child(DetourUITheme.make_hairline(250.0, Color(0.5, 0.55, 0.60, 0.35)))
+
+	# Zoom & View Controls
+	var z_lbl := Label.new()
+	z_lbl.text = "VIEW & ZOOM (WHEEL / RIGHT-DRAG PAN)"
+	DetourUITheme.style_label(z_lbl, DetourUITheme.FONT_MONO_BOLD, 11, DetourUITheme.C_SILVER)
+	side.add_child(z_lbl)
+
+	var z_row := HBoxContainer.new()
+	z_row.add_theme_constant_override("separation", 5)
+	side.add_child(z_row)
+	var z_defs := [["ZOOM +", 0], ["ZOOM -", 1], ["FIT 64K", 2], ["CRASH", 3]]
+	for zd in z_defs:
+		var zb := Button.new(); zb.text = String(zd[0])
+		zb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		DetourUITheme.style_clean_button(zb, DetourUITheme.C_SILVER, 10)
+		var act: int = int(zd[1])
+		zb.pressed.connect(func():
+			match act:
+				0: _usgs_map.zoom_by(1.4)
+				1: _usgs_map.zoom_by(1.0 / 1.4)
+				2: _usgs_map.reset_view_full()
+				3: _usgs_map.center_on_crash_site()
+		)
+		z_row.add_child(zb)
+
+	# Tool Mode Buttons
+	var m_lbl := Label.new()
+	m_lbl.text = "TOOL MODE"
+	DetourUITheme.style_label(m_lbl, DetourUITheme.FONT_MONO_BOLD, 11, DetourUITheme.C_SILVER)
+	side.add_child(m_lbl)
+
+	var m_row := HBoxContainer.new()
+	m_row.add_theme_constant_override("separation", 5)
+	side.add_child(m_row)
+	var tool_names := ["PAN", "ROUTE", "MARK", "ERASE"]
+	for ti in range(4):
+		var tb := Button.new(); tb.text = tool_names[ti]
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		DetourUITheme.style_clean_button(tb, DetourUITheme.C_BONE if ti == 0 else DetourUITheme.C_SILVER, 10)
+		var t_idx: int = ti
+		tb.pressed.connect(func():
+			_usgs_map.set_tool_mode(t_idx)
+			for j in range(_map_tool_btns.size()):
+				DetourUITheme.style_clean_button(_map_tool_btns[j], DetourUITheme.C_FINE_GREEN if j == t_idx else DetourUITheme.C_SILVER, 10)
+		)
+		m_row.add_child(tb)
+		_map_tool_btns.append(tb)
+
+	# Marker Symbol Selector
+	var s_lbl := Label.new()
+	s_lbl.text = "MARKER SYMBOL"
+	DetourUITheme.style_label(s_lbl, DetourUITheme.FONT_MONO_BOLD, 11, DetourUITheme.C_SILVER)
+	side.add_child(s_lbl)
+
+	var s_row := HBoxContainer.new()
+	s_row.add_theme_constant_override("separation", 5)
+	side.add_child(s_row)
+	var stamp_defs := [["X HAZ", "X"], ["▲ CAMP", "SHELTER"], ["● ITEM", "SUPPLY"], ["★ OBJ", "STAR"]]
+	for si in range(stamp_defs.size()):
+		var sb := Button.new(); sb.text = String(stamp_defs[si][0])
+		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		DetourUITheme.style_clean_button(sb, DetourUITheme.C_SILVER, 10)
+		var s_code: String = String(stamp_defs[si][1])
+		var s_idx: int = si
+		sb.pressed.connect(func():
+			_usgs_map.set_stamp_type(s_code)
+			_usgs_map.set_tool_mode(UsgsMapController.ToolMode.PLACE_MARK)
+			for j in range(_map_tool_btns.size()):
+				DetourUITheme.style_clean_button(_map_tool_btns[j], DetourUITheme.C_FINE_GREEN if j == UsgsMapController.ToolMode.PLACE_MARK else DetourUITheme.C_SILVER, 10)
+			for j in range(_map_stamp_btns.size()):
+				DetourUITheme.style_clean_button(_map_stamp_btns[j], DetourUITheme.C_FINE_GREEN if j == s_idx else DetourUITheme.C_SILVER, 10)
+		)
+		s_row.add_child(sb)
+		_map_stamp_btns.append(sb)
+
+	# Grease Pencil Colors
 	var p_lbl := Label.new()
-	p_lbl.text = "GREASE PENCIL MARKERS"
-	DetourUITheme.style_label(p_lbl, DetourUITheme.FONT_MONO_BOLD, 12, DetourUITheme.C_SILVER)
+	p_lbl.text = "GREASE PENCIL COLOR"
+	DetourUITheme.style_label(p_lbl, DetourUITheme.FONT_MONO_BOLD, 11, DetourUITheme.C_SILVER)
 	side.add_child(p_lbl)
+
 	var phb := HBoxContainer.new()
 	phb.add_theme_constant_override("separation", 6)
 	side.add_child(phb)
-	var pnames := ["RED [X]", "BLUE ROUTE", "YELLOW"]
+	var pnames := ["RED", "BLUE", "YELLOW"]
 	for pi in range(3):
 		var b := Button.new(); b.text = pnames[pi]
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		DetourUITheme.style_clean_button(b, _pencil_color(pi), 11)
+		DetourUITheme.style_clean_button(b, _pencil_color(pi), 10)
 		var ci: int = pi
-		b.pressed.connect(func():
-			if _inventory != null:
-				_inventory.active_pencil_color = ci
-		)
+		b.pressed.connect(func(): _usgs_map.set_color_idx(ci))
 		phb.add_child(b)
 		_map_pencil_btns.append(b)
 
-	var clr_btn := Button.new(); clr_btn.text = "ERASE RECENT MARK"
-	DetourUITheme.style_clean_button(clr_btn, DetourUITheme.C_CAUTION_AMBER, 11)
-	clr_btn.pressed.connect(func():
-		if _delta_store != null and not _delta_store.map_strokes.is_empty():
-			_delta_store.map_strokes.pop_back()
-			_redraw_saved_strokes()
+	side.add_child(DetourUITheme.make_hairline(250.0, Color(0.5, 0.55, 0.60, 0.25)))
+
+	# Dead-Reckoning & Cleanup Buttons
+	var pos_btn := Button.new()
+	pos_btn.text = "MARK CURRENT POS (DR FIX)"
+	DetourUITheme.style_clean_button(pos_btn, DetourUITheme.C_FINE_GREEN, 11)
+	pos_btn.pressed.connect(func():
+		_usgs_map.mark_current_position()
+		_play_ui_audio("paper_turn", -7.0)
 	)
-	side.add_child(clr_btn)
+	side.add_child(pos_btn)
+
+	var act_row := HBoxContainer.new()
+	act_row.add_theme_constant_override("separation", 6)
+	side.add_child(act_row)
+
+	var undo_btn := Button.new(); undo_btn.text = "UNDO LAST"
+	undo_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	DetourUITheme.style_clean_button(undo_btn, DetourUITheme.C_CAUTION_AMBER, 10)
+	undo_btn.pressed.connect(func():
+		_map_clear_confirm = false
+		_usgs_map.undo_last_mark()
+	)
+	act_row.add_child(undo_btn)
+
+	var clr_btn := Button.new(); clr_btn.text = "CLEAR ALL"
+	clr_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	DetourUITheme.style_clean_button(clr_btn, Color(0.85, 0.28, 0.24), 10)
+	clr_btn.pressed.connect(func():
+		if not _map_clear_confirm:
+			_map_clear_confirm = true
+			clr_btn.text = "CONFIRM CLEAR?"
+		else:
+			_map_clear_confirm = false
+			clr_btn.text = "CLEAR ALL"
+			_usgs_map.clear_all_marks()
+	)
+	act_row.add_child(clr_btn)
+
+	var leg := Label.new()
+	leg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	leg.text = "PRE-PRINTED: Contours, Rivers, Roads, Power Lines, Relay Towers.\nUNDISCOVERED: Safe Houses, Outposts, Caches (mark manually)."
+	DetourUITheme.style_label(leg, DetourUITheme.FONT_MONO, 10, Color(0.68, 0.72, 0.76, 0.85))
+	side.add_child(leg)
 
 	side.add_spacer(false)
-	side.add_child(DetourUITheme.make_key_prompt("mouse_left_outline", "Draw Pencil Route", 20.0))
-	side.add_child(DetourUITheme.make_key_prompt("mouse_right_outline", "Stamp 'X' Hazard", 20.0))
 	side.add_child(DetourUITheme.make_key_prompt("keyboard_m_outline", "Fold Paper Map", 20.0))
 
 
@@ -1599,6 +1620,95 @@ func _build_compass_widget(root: Control) -> void:
 	_compass_dial = _RECompassDial.new()
 	_compass_dial.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_compass_panel.add_child(_compass_dial)
+
+
+func _build_hotbar_strip(root: Control) -> void:
+	_hotbar_strip = PanelContainer.new()
+	_hotbar_strip.anchor_left = 0.5; _hotbar_strip.anchor_right = 0.5
+	_hotbar_strip.anchor_top = 0.91; _hotbar_strip.anchor_bottom = 0.91
+	_hotbar_strip.offset_left = -245; _hotbar_strip.offset_right = 245
+	_hotbar_strip.offset_top = -38; _hotbar_strip.offset_bottom = 38
+	_hotbar_strip.visible = false
+	_hotbar_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hotbar_strip.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.02, 0.025, 0.032, 0.84), DetourUITheme.C_BORDER_SUBTLE, 10, 6))
+	root.add_child(_hotbar_strip)
+
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 8)
+	_hotbar_strip.add_child(hb)
+
+	for i in range(4):
+		var sp := PanelContainer.new()
+		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sp.custom_minimum_size = Vector2(110, 60)
+		sp.add_theme_stylebox_override("panel", DetourUITheme.make_slot_style(false))
+		hb.add_child(sp)
+
+		var cell := Control.new()
+		cell.set_anchors_preset(Control.PRESET_FULL_RECT)
+		sp.add_child(cell)
+
+		var icon_tr := TextureRect.new()
+		icon_tr.anchor_left = 0.12; icon_tr.anchor_right = 0.88
+		icon_tr.anchor_top = 0.14; icon_tr.anchor_bottom = 0.74
+		icon_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(icon_tr)
+
+		var kl := Label.new()
+		kl.text = "[%d]" % (i + 1)
+		kl.anchor_left = 0.04; kl.anchor_right = 0.35
+		kl.anchor_top = 0.02; kl.anchor_bottom = 0.30
+		DetourUITheme.style_label(kl, DetourUITheme.FONT_TECH, 10, DetourUITheme.C_SILVER)
+		cell.add_child(kl)
+
+		var ql := Label.new()
+		ql.text = ""
+		ql.anchor_left = 0.55; ql.anchor_right = 0.96
+		ql.anchor_top = 0.02; ql.anchor_bottom = 0.30
+		ql.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		DetourUITheme.style_label(ql, DetourUITheme.FONT_TECH, 10, DetourUITheme.C_BONE)
+		cell.add_child(ql)
+
+		var nl := Label.new()
+		nl.text = "EMPTY"
+		nl.anchor_left = 0.04; nl.anchor_right = 0.96
+		nl.anchor_top = 0.72; nl.anchor_bottom = 0.98
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		DetourUITheme.style_label(nl, DetourUITheme.FONT_MONO_BOLD, 10, DetourUITheme.C_BONE)
+		cell.add_child(nl)
+
+		_hotbar_strip_slots.append({"panel": sp, "icon": icon_tr, "key": kl, "qty": ql, "name": nl})
+
+
+func _item_qty_short(iid: String) -> String:
+	if _inventory == null:
+		return ""
+	match iid:
+		"flashlight": return "%.0f%%" % _inventory.flashlight_battery
+		"ration": return str(_inventory.rations)
+		"water", "canteen": return "%.1fL" % (_inventory.clean_water_liters + _inventory.raw_water_liters)
+		"medkit": return str(_inventory.medkits)
+		"flare": return str(_inventory.road_flares)
+		"battery": return str(_inventory.batteries)
+		"diesel": return "%.0fL" % _inventory.diesel_liters
+		"radio": return "%.1f" % _inventory.radio_freq_mhz
+	return ""
+
+
+func _refresh_hotbar_strip() -> void:
+	if _inventory == null:
+		return
+	for i in range(mini(4, _hotbar_strip_slots.size())):
+		var sl: Dictionary = _hotbar_strip_slots[i]
+		var iid: String = _inventory.quick_slots[i] if i < _inventory.quick_slots.size() else ""
+		var is_active: bool = (i == _inventory.active_hotbar_slot and _inventory.equipped_item_id == iid and iid != "")
+		(sl["panel"] as PanelContainer).add_theme_stylebox_override("panel", DetourUITheme.make_slot_style(is_active))
+		(sl["icon"] as TextureRect).texture = _get_item_icon(iid) if iid != "" else null
+		(sl["qty"] as Label).text = _item_qty_short(iid)
+		(sl["name"] as Label).text = iid.to_upper() if iid != "" else "EMPTY"
+		(sl["key"] as Label).add_theme_color_override("font_color", DetourUITheme.C_FINE_GREEN if is_active else DetourUITheme.C_SILVER)
 
 
 func _show_toast(msg: String) -> void:

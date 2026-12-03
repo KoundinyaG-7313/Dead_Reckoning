@@ -1,7 +1,14 @@
 class_name WorldInteractionController
 extends Node
 
-const INTERACT_RANGE: float = 2.8
+## Phase 3 Core Interaction & Item Loop Controller.
+## - Standardized look/proximity prompts with object name, distance (m), action, and missing requirements
+## - Quick-access item hotkeys [1..4] (Ration, Water, Medkit, Battery)
+## - Individual dropped-item spawning & recovery (alongside Rucksack [G] and Duffel [H])
+## - Wired to WorldAudioController for pickup, use, failure, generator, breaker, flare & blaze SFX
+
+const INTERACT_RANGE: float = 3.6
+const RAY_RANGE: float = 5.8
 
 var _player: ThirdPersonPlayer
 var _inventory: SurvivalInventory
@@ -12,6 +19,7 @@ var _sampler: TerrainSampler
 var _origin: FloatingOrigin
 var _streamer: ChunkStreamer
 var _world_root: Node3D
+var _audio: WorldAudioController
 var _moon: DirectionalLight3D
 var _rim: DirectionalLight3D
 var _env: WorldEnvironment
@@ -19,10 +27,12 @@ var _rain_fx: GPUParticles3D
 var _snow_fx: GPUParticles3D
 
 var _dropped_bag_nodes: Dictionary = {} # kind -> Node3D
+var _dropped_items_root: Node3D
 var _spawned_blaze_keys: Dictionary = {}
 var _active_blazes_root: Node3D
 var _flares_root: Node3D
 var _hovered_target: Node = null
+var _hovered_dist_m: float = 0.0
 
 
 func setup(p_world: CascadeWorldBuilder, p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_store: ChunkDeltaStore, p_clock: WorldClockWeather, p_ui: DiegeticUIOverlays, rain: GPUParticles3D, snow: GPUParticles3D) -> void:
@@ -35,6 +45,7 @@ func setup(p_world: CascadeWorldBuilder, p_player: ThirdPersonPlayer, p_inv: Sur
 	_sampler = p_world.sampler
 	_origin = p_world.floating_origin
 	_streamer = p_world.chunk_streamer
+	_audio = p_world.get_node_or_null("WorldAudioController") as WorldAudioController
 	_rain_fx = rain
 	_snow_fx = snow
 	_moon = p_world.get_node_or_null("MoonlightKey") as DirectionalLight3D
@@ -49,6 +60,17 @@ func setup(p_world: CascadeWorldBuilder, p_player: ThirdPersonPlayer, p_inv: Sur
 	_flares_root.name = "ActiveRoadFlares"
 	_world_root.add_child(_flares_root)
 
+	_dropped_items_root = Node3D.new()
+	_dropped_items_root.name = "DroppedWorldItems"
+	_world_root.add_child(_dropped_items_root)
+
+	if _inventory != null and not _inventory.item_action_sfx.is_connected(_on_item_action_sfx):
+		_inventory.item_action_sfx.connect(_on_item_action_sfx)
+	if _inventory != null and not _inventory.equipped_changed.is_connected(_on_equipped_changed):
+		_inventory.equipped_changed.connect(_on_equipped_changed)
+	if _player != null and _inventory != null:
+		_player.set_held_item_visual(_inventory.equipped_item_id)
+
 	if _streamer != null:
 		if not _streamer.chunk_loaded.is_connected(_on_chunk_loaded):
 			_streamer.chunk_loaded.connect(_on_chunk_loaded)
@@ -59,16 +81,89 @@ func setup(p_world: CascadeWorldBuilder, p_player: ThirdPersonPlayer, p_inv: Sur
 	_restore_dropped_bags()
 
 
+func _on_item_action_sfx(sfx_tag: String, success: bool) -> void:
+	if _audio == null:
+		_audio = _world_root.get_node_or_null("WorldAudioController") as WorldAudioController
+	if _audio == null or sfx_tag == "":
+		return
+	if success:
+		_audio.play_gear_sfx(sfx_tag, -1.5)
+	else:
+		_audio.play_ui_sfx(sfx_tag, -4.0)
+
+
 func _process(_delta: float) -> void:
 	if _player == null or _player.controls_locked:
 		if _ui != null:
 			_ui.show_interaction_prompt(false)
 		return
+	if _audio == null and _world_root != null:
+		_audio = _world_root.get_node_or_null("WorldAudioController") as WorldAudioController
 	_update_focus_raycast()
+
+
+func _on_equipped_changed(item_id: String, _slot_idx: int) -> void:
+	if _player != null:
+		_player.set_held_item_visual(item_id)
+
+
+func use_equipped_item() -> void:
+	if _inventory == null or _player == null:
+		return
+	var iid: String = _inventory.equipped_item_id
+	if iid == "":
+		return
+	_player.pulse_held_item_use()
+	match iid:
+		"flashlight":
+			if _inventory.flashlight_battery <= 0.1 and _inventory.batteries > 0:
+				_inventory.swap_battery()
+			else:
+				_player.flashlight_enabled = not _player.flashlight_enabled
+				if _player.flashlight != null:
+					_player.flashlight.visible = _player.flashlight_enabled
+		"ration":
+			_inventory.eat_ration()
+			if _inventory.rations <= 0:
+				_inventory.equip_item("", -1)
+		"water", "canteen":
+			_inventory.drink_water()
+		"medkit":
+			_inventory.use_medkit()
+			if _inventory.medkits <= 0:
+				_inventory.equip_item("", -1)
+		"battery":
+			_inventory.swap_battery()
+			if _inventory.batteries <= 0:
+				_inventory.equip_item("", -1)
+		"flare":
+			throw_road_flare()
+			if _inventory.road_flares <= 0:
+				_inventory.equip_item("", -1)
+		"knife":
+			carve_tree_blaze()
+		"compass":
+			if _ui != null:
+				_ui.toggle_compass()
+		"radio":
+			if _ui != null:
+				_ui.open_sheet(DiegeticUIOverlays.ActiveSheet.RADIO_FACE)
+		"usgs_map":
+			if _ui != null:
+				_ui.open_sheet(DiegeticUIOverlays.ActiveSheet.USGS_MAP)
+		"tools", "mechanic_tools", "diesel":
+			_try_interact_hovered()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _player == null or _player.controls_locked:
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			if _ui == null or _ui.active_sheet == DiegeticUIOverlays.ActiveSheet.NONE:
+				use_equipped_item()
+				get_viewport().set_input_as_handled()
 		return
 	if not (event is InputEventKey):
 		return
@@ -92,6 +187,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_B:
 			_ui.toggle_compass()
 			get_viewport().set_input_as_handled()
+		KEY_1:
+			if _ui == null or _ui.active_sheet == DiegeticUIOverlays.ActiveSheet.NONE:
+				_inventory.use_quick_slot(0)
+				get_viewport().set_input_as_handled()
+		KEY_2:
+			if _ui == null or _ui.active_sheet == DiegeticUIOverlays.ActiveSheet.NONE:
+				_inventory.use_quick_slot(1)
+				get_viewport().set_input_as_handled()
+		KEY_3:
+			if _ui == null or _ui.active_sheet == DiegeticUIOverlays.ActiveSheet.NONE:
+				_inventory.use_quick_slot(2)
+				get_viewport().set_input_as_handled()
+		KEY_4:
+			if _ui == null or _ui.active_sheet == DiegeticUIOverlays.ActiveSheet.NONE:
+				_inventory.use_quick_slot(3)
+				get_viewport().set_input_as_handled()
 		KEY_E:
 			if _ui != null and _ui.active_sheet != DiegeticUIOverlays.ActiveSheet.NONE:
 				return
@@ -117,6 +228,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _update_focus_raycast() -> void:
 	_hovered_target = null
+	_hovered_dist_m = 0.0
 	if _player.camera == null:
 		return
 	var cam := _player.camera
@@ -124,12 +236,11 @@ func _update_focus_raycast() -> void:
 	if space == null:
 		return
 	var from := cam.global_position
-	var to := from + (-cam.global_transform.basis.z * 5.6)
+	var to := from + (-cam.global_transform.basis.z * RAY_RANGE)
 	var query := PhysicsRayQueryParameters3D.create(from, to)
 	query.exclude = [_player.get_rid()]
 	var hit := space.intersect_ray(query)
 	if hit.is_empty():
-		# Check proximity fallback to nearby interactables / water edge
 		var water_hint := _check_creek_water_proximity()
 		_ui.show_interaction_prompt(water_hint != "", water_hint)
 		return
@@ -139,9 +250,11 @@ func _update_focus_raycast() -> void:
 		var n: Node = col as Node
 		while n != null:
 			if n.has_meta("interact_type"):
-				if _player.global_position.distance_to(hit["position"]) <= 3.6:
+				var dist: float = _player.global_position.distance_to(hit["position"])
+				if dist <= INTERACT_RANGE:
 					_hovered_target = n
-					_ui.show_interaction_prompt(true, "[E] " + String(n.get_meta("interact_label", "Interact")))
+					_hovered_dist_m = dist
+					_ui.show_interaction_prompt(true, _format_interact_prompt(n, dist))
 					return
 				break
 			n = n.get_parent()
@@ -150,13 +263,59 @@ func _update_focus_raycast() -> void:
 	_ui.show_interaction_prompt(w_hint != "", w_hint)
 
 
+func _format_interact_prompt(target: Node, dist_m: float) -> String:
+	var kind: String = String(target.get_meta("interact_type", ""))
+	var base_lbl: String = String(target.get_meta("interact_label", "Interact"))
+	var dist_str: String = "%.1fm" % dist_m
+
+	match kind:
+		"pickup":
+			var lkind: String = String(target.get_meta("loot_kind", "ration"))
+			var dname: String = ItemRegistry.get_display_name(lkind)
+			var chk: Dictionary = _inventory.can_accept_pickup(lkind) if _inventory != null else {"ok": true}
+			if not bool(chk.get("ok", true)):
+				return "%s (%s) · %s" % [dname, dist_str, String(chk.get("reason", "Full"))]
+			return "[E] Pick up %s (%s)" % [dname, dist_str]
+		"dropped_item":
+			var ikind: String = String(target.get_meta("loot_kind", "ration"))
+			var iqty: float = float(target.get_meta("loot_qty", 1.0))
+			return "[E] Recover %s (%.0f) (%s)" % [ItemRegistry.get_display_name(ikind), iqty, dist_str]
+		"generator":
+			var sid: int = int(target.get_meta("site_id", -1))
+			if _delta_store != null:
+				var st: Dictionary = _delta_store.get_site_power_state(sid)
+				if bool(st.get("active", false)):
+					return "[E] %s (%s · Running)" % [base_lbl, dist_str]
+				var reqs: Array[String] = []
+				if float(st.get("diesel", 0.0)) < 1.0:
+					reqs.append("Needs 2L Diesel" if _inventory.diesel_liters < 1.0 else "Fuel Ready")
+				if not bool(st.get("spark_plug", false)):
+					reqs.append("Needs Spark Plug" if _inventory.spark_plugs < 1 else "Plug Ready")
+				return "[E] %s (%s · %s)" % [base_lbl, dist_str, ", ".join(reqs)]
+		"relay_breaker":
+			var rsid: int = int(target.get_meta("site_id", -1))
+			if _delta_store != null and _delta_store.is_tower_activated(rsid):
+				return "Relay Active (%s · Transmitting)" % dist_str
+			if _delta_store != null and not _delta_store.is_site_powered(rsid):
+				return "[E] %s (%s · No Power: Fuel Generator First)" % [base_lbl, dist_str]
+			return "[E] %s (%s · Power Ready)" % [base_lbl, dist_str]
+		"stove":
+			if _inventory != null and _inventory.raw_water_liters > 0.05:
+				return "[E] Warm Up & Boil %.1fL Creek Water (%s)" % [_inventory.raw_water_liters, dist_str]
+			return "[E] %s (%s)" % [base_lbl, dist_str]
+		_:
+			return "[E] %s (%s)" % [base_lbl, dist_str]
+
+	return "[E] %s (%s)" % [base_lbl, dist_str]
+
+
 func _check_creek_water_proximity() -> String:
 	if _sampler == null or _origin == null or _player == null:
 		return ""
 	var wp := _origin.local_to_world(_player.global_position)
 	var sp := _sampler.sample_point(wp.x, wp.z)
 	if float(sp["river_dist"]) < float(sp["river_half_width"]) + 1.8:
-		return "[E] Fill Canteen (Untreated River Water)"
+		return "[E] Fill Canteen (Untreated Creek Water)"
 	return ""
 
 
@@ -166,18 +325,27 @@ func _try_interact_hovered() -> void:
 			_inventory.refill_raw_creek_water()
 		return
 	var kind: String = String(_hovered_target.get_meta("interact_type"))
+	var target_pos: Vector3 = (_hovered_target as Node3D).global_position if _hovered_target is Node3D else _player.global_position
+
 	match kind:
 		"pickup":
 			var pid: String = String(_hovered_target.get_meta("pickup_id", ""))
 			var lkind: String = String(_hovered_target.get_meta("loot_kind", "ration"))
 			if not _delta_store.is_pickup_collected(pid):
-				_delta_store.mark_pickup_collected(pid)
 				var msg: String = _inventory.grant_pickup(lkind)
 				if msg != "":
+					_delta_store.mark_pickup_collected(pid)
 					_ui._show_toast(msg)
-				_hovered_target.visible = false
-				if _hovered_target.has_node("CollisionShape3D"):
-					(_hovered_target.get_node("CollisionShape3D") as CollisionShape3D).disabled = true
+					_hovered_target.visible = false
+					if _hovered_target.has_node("CollisionShape3D"):
+						(_hovered_target.get_node("CollisionShape3D") as CollisionShape3D).disabled = true
+		"dropped_item":
+			var ikind: String = String(_hovered_target.get_meta("loot_kind", "ration"))
+			var iqty: float = float(_hovered_target.get_meta("loot_qty", 1.0))
+			var msg: String = _inventory.grant_pickup(ikind, iqty)
+			if msg != "":
+				_ui._show_toast(msg)
+				_hovered_target.queue_free()
 		"generator":
 			var sid: int = int(_hovered_target.get_meta("site_id", -1))
 			var st: Dictionary = _delta_store.get_site_power_state(sid)
@@ -192,23 +360,32 @@ func _try_interact_hovered() -> void:
 			if not bool(st["spark_plug"]) and _inventory.spark_plugs >= 1:
 				_inventory.spark_plugs -= 1
 				used_p = true
+			_inventory.vitals_changed.emit()
 			var updated: Dictionary = _delta_store.service_site_generator(sid, used_d, used_p)
 			if bool(updated["active"]):
+				if _audio != null:
+					_audio.play_world_sfx_3d("generator_start", target_pos, 3.0)
 				_ui._show_toast("Generator roared to life! Sanctuary power & lights restored.")
 				_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), "POWER RESTORED", "Repaired diesel generator at Site #%d." % sid)
 				_apply_site_power_visuals(sid)
 			else:
+				if _audio != null:
+					_audio.play_world_sfx_3d("breaker_throw" if (used_d > 0.0 or used_p) else "compass_click", target_pos, -1.0)
 				var need_d: String = "Needs Diesel Can" if float(updated["diesel"]) < 1.0 else ""
 				var need_p: String = "Needs Spark Plug" if not bool(updated["spark_plug"]) else ""
-				_ui._show_toast("Generator incomplete (%s %s). Use Mechanic's Tools once stocked." % [need_d, need_p])
+				_ui._show_toast("Generator incomplete (%s %s)." % [need_d, need_p])
 		"relay_breaker":
 			var sid: int = int(_hovered_target.get_meta("site_id", -1))
 			if not _delta_store.is_site_powered(sid):
+				if _audio != null:
+					_audio.play_ui_sfx("compass_click", -3.0)
 				_ui._show_toast("No grid voltage — repair and fuel site Generator first.")
 				return
-			var wp := _origin.local_to_world((_hovered_target as Node3D).global_position)
+			var wp := _origin.local_to_world(target_pos)
 			var tname := String(_hovered_target.get_meta("site_name", "Relay Tower"))
 			if _delta_store.activate_relay_tower(sid, wp, tname):
+				if _audio != null:
+					_audio.play_world_sfx_3d("breaker_throw", target_pos, 3.0)
 				var freq: float = _delta_store.activated_towers[sid]["freq_mhz"]
 				_ui._show_toast("BREAKER LOCKED! %s transmitting at %.2f MHz — valley hum echoing!" % [tname, freq])
 				_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), "RELAY BREAKER THROWN", "%s active on %.2f MHz. Triangulate on USGS Map!" % [tname, freq])
@@ -221,7 +398,10 @@ func _try_interact_hovered() -> void:
 		"stove":
 			var _stove_site: int = int(_hovered_target.get_meta("site_id", -1))
 			_inventory.warmth = 100.0
+			_inventory.vitals_changed.emit()
 			if not _inventory.boil_raw_water():
+				if _audio != null:
+					_audio.play_gear_sfx("pickup", -6.0)
 				_ui._show_toast("Warmed beside lit cabin woodstove (Site #%d)." % _stove_site)
 		"dropped_bag":
 			var bkind: String = String(_hovered_target.get_meta("bag_kind", "rucksack"))
@@ -231,9 +411,51 @@ func _try_interact_hovered() -> void:
 				_dropped_bag_nodes.erase(bkind)
 
 
+func drop_inventory_item(item_id: String) -> bool:
+	if _inventory == null or _player == null:
+		return false
+	var dropped: Dictionary = _inventory.drop_item(item_id)
+	if dropped.is_empty():
+		return false
+	var drop_pos: Vector3 = _ground_offset_pos(-Basis(Vector3.UP, _player.rotation.y).z * 0.95 + Vector3(randf_range(-0.2, 0.2), 0.0, randf_range(-0.2, 0.2)))
+	_spawn_dropped_item_node(String(dropped["item_id"]), float(dropped["qty"]), drop_pos)
+	return true
+
+
+func _spawn_dropped_item_node(item_id: String, qty: float, local_pos: Vector3) -> void:
+	if _dropped_items_root == null:
+		return
+	var holder := StaticBody3D.new()
+	holder.name = "DroppedItem_" + item_id
+	holder.position = local_pos
+	holder.set_meta("interact_type", "dropped_item")
+	holder.set_meta("loot_kind", item_id)
+	holder.set_meta("loot_qty", qty)
+	holder.set_meta("interact_label", "Recover " + ItemRegistry.get_display_name(item_id))
+
+	var col := CollisionShape3D.new()
+	var bs := BoxShape3D.new(); bs.size = Vector3(0.32, 0.24, 0.32)
+	col.shape = bs; col.position = Vector3(0.0, 0.12, 0.0)
+	holder.add_child(col)
+
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new(); bm.size = Vector3(0.24, 0.16, 0.24)
+	mi.mesh = bm; mi.position = Vector3(0.0, 0.08, 0.0)
+	var mat := StandardMaterial3D.new()
+	match item_id:
+		"medkit": mat.albedo_color = Color(0.80, 0.18, 0.18)
+		"diesel": mat.albedo_color = Color(0.75, 0.16, 0.12)
+		"battery": mat.albedo_color = Color(0.88, 0.72, 0.16)
+		"flare": mat.albedo_color = Color(0.90, 0.22, 0.14)
+		_: mat.albedo_color = Color(0.36, 0.42, 0.32)
+	mat.roughness = 0.65
+	mi.material_override = mat
+	holder.add_child(mi)
+	_dropped_items_root.add_child(holder)
+
+
 func throw_road_flare() -> bool:
 	if _inventory == null or not _inventory.consume_road_flare():
-		_ui._show_toast("No Emergency Road Flares remaining!")
 		return false
 	var flare := Node3D.new()
 	flare.name = "LitRoadFlare"
@@ -259,6 +481,8 @@ func throw_road_flare() -> bool:
 	lt.omni_range = 24.0
 	lt.shadow_enabled = false
 	flare.add_child(lt)
+	if _audio != null:
+		_audio.play_world_sfx_3d("breaker_throw", drop_local, 1.5)
 	_ui._show_toast("Struck emergency magnesium road flare! (%d left)" % _inventory.road_flares)
 	return true
 
@@ -269,6 +493,8 @@ func carve_tree_blaze() -> bool:
 	var wp: Vector3 = _origin.local_to_world(_player.global_position + Vector3(0, 1.15, 0) - Basis(Vector3.UP, _player.rotation.y).z * 0.85)
 	var blaze := _delta_store.add_carved_blaze(wp, Basis(Vector3.UP, _player.rotation.y).z)
 	_spawn_blaze_node(blaze)
+	if _audio != null:
+		_audio.play_gear_sfx("pickup", -2.0, 1.18)
 	_ui._show_toast("Carved utility-knife trail blaze.")
 	return true
 
@@ -377,6 +603,9 @@ func _on_origin_shifted(shift_delta: Vector3, _new_chunk: Vector2i) -> void:
 	for ch in _flares_root.get_children():
 		if ch is Node3D:
 			(ch as Node3D).position -= shift_delta
+	for ch in _dropped_items_root.get_children():
+		if ch is Node3D:
+			(ch as Node3D).position -= shift_delta
 
 
 func _sync_all_active_landmarks() -> void:
@@ -391,7 +620,6 @@ func _sync_all_active_landmarks() -> void:
 			_apply_site_power_visuals(sid)
 		if _delta_store.is_tower_activated(sid):
 			_apply_tower_visuals(sid)
-		# Disable already-collected pickups
 		for child in _collect_all_nodes(lnode):
 			if child.has_meta("pickup_id") and _delta_store.is_pickup_collected(String(child.get_meta("pickup_id"))):
 				if child is Node3D:
@@ -420,7 +648,7 @@ func _apply_tower_visuals(sid: int) -> void:
 				b["base"] = 18.0
 				var l: OmniLight3D = b["light"]
 				if is_instance_valid(l):
-					l.light_color = Color(0.25, 1.0, 0.55) # Shifts crimson standby to active lock beacon!
+					l.light_color = Color(0.25, 1.0, 0.55)
 
 
 func _collect_all_nodes(root: Node) -> Array[Node]:
