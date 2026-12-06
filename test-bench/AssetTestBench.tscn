@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://asset_test_bench"]
+
+[ext_resource type="Script" path="res://test-bench/asset_test_bench.gd" id="1_tb"]
+
+[node name="AssetTestBench" type="Node3D"]
+script = ExtResource("1_tb")
