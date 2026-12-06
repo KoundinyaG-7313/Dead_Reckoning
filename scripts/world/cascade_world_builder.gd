@@ -147,6 +147,8 @@ func _physics_process(_delta: float) -> void:
 		var is_snow: bool = (clock_weather.weather == WorldClockWeather.WeatherState.WINTER_BLIZZARD or clock_weather.weather == WorldClockWeather.WeatherState.SLEET)
 		inventory.step_simulation(_delta, sim_hrs, player.is_moving_now, player.is_sprinting_now, player.flashlight_enabled, clock_weather.ambient_cold_rate, near_stove, is_rain, is_snow, clock_weather._wind_speed_cur, player.current_slope_deg)
 		player.external_speed_mult = inventory.get_move_speed_multiplier()
+		player.sprint_locked_by_injury = not inventory.can_sprint()
+		player.limp_intensity = inventory.get_limp_intensity()
 		var csum: Dictionary = inventory.get_clothing_summary()
 		player.gear_traction_mult = float(csum.get("slope_traction", 1.0))
 		player.max_climb_angle_deg = float(csum.get("max_climb_angle_deg", 46.0))

@@ -88,6 +88,8 @@ var _gear_slot_btns: Dictionary = {}
 var _gear_repair_btn: Button = null
 var _camp_water_lbl: Label = null
 var _camp_btns: Dictionary = {}
+var _med_status_lbl: Label = null
+var _med_btns: Dictionary = {}
 var _hotbar_strip: PanelContainer
 var _hotbar_strip_slots: Array[Dictionary] = []
 var _hotbar_strip_timer: float = 0.0
@@ -832,7 +834,7 @@ func _build_re3_inventory_view() -> void:
 	# 3b. Right Lower Provisions, Water Safety & Field Campcraft Panel (Phase 4B)
 	var camp_panel := PanelContainer.new()
 	camp_panel.anchor_left = 0.71; camp_panel.anchor_right = 0.97
-	camp_panel.anchor_top = 0.62; camp_panel.anchor_bottom = 0.91
+	camp_panel.anchor_top = 0.58; camp_panel.anchor_bottom = 0.92
 	var cp_sb := StyleBoxFlat.new()
 	cp_sb.bg_color = Color(0.05, 0.07, 0.09, 0.72)
 	cp_sb.border_color = Color(0.45, 0.52, 0.58, 0.35)
@@ -871,6 +873,8 @@ func _build_re3_inventory_view() -> void:
 		{"k": "tabs", "txt": "PURIFY TABS"},
 		{"k": "filter", "txt": "PUMP FILTER"},
 		{"k": "stove", "txt": "CAMP STOVE"},
+		{"k": "bivvy2", "txt": "REST 2H"},
+		{"k": "bivvy6", "txt": "REST 6H"},
 	]
 	for cd in camp_defs:
 		var ck: String = String(cd["k"])
@@ -893,6 +897,16 @@ func _build_re3_inventory_view() -> void:
 				"stove":
 					var has_snow: bool = (_clock != null and _clock.snow_cover >= 0.25)
 					_inventory.use_camp_stove(has_snow)
+				"bivvy2":
+					var cr2: float = _clock.ambient_cold_rate if _clock != null else 1.6
+					var pr2: bool = _clock != null and _clock.weather in [WorldClockWeather.WeatherState.DRIZZLE, WorldClockWeather.WeatherState.HEAVY_RAIN, WorldClockWeather.WeatherState.SLEET, WorldClockWeather.WeatherState.WINTER_BLIZZARD]
+					if _inventory.rest_outdoor_camp(2.0, cr2, pr2) and _clock != null:
+						_clock.time_of_day_sec = fmod(_clock.time_of_day_sec + 2.0 * 3600.0, 86400.0)
+				"bivvy6":
+					var cr6: float = _clock.ambient_cold_rate if _clock != null else 1.6
+					var pr6: bool = _clock != null and _clock.weather in [WorldClockWeather.WeatherState.DRIZZLE, WorldClockWeather.WeatherState.HEAVY_RAIN, WorldClockWeather.WeatherState.SLEET, WorldClockWeather.WeatherState.WINTER_BLIZZARD]
+					if _inventory.rest_outdoor_camp(6.0, cr6, pr6) and _clock != null:
+						_clock.time_of_day_sec = fmod(_clock.time_of_day_sec + 6.0 * 3600.0, 86400.0)
 			_refresh_inventory_view()
 		)
 		camp_grid.add_child(cbtn)
@@ -955,6 +969,42 @@ func _build_re3_inventory_view() -> void:
 	)
 	hb_row.add_child(dr_btn)
 
+
+	_med_status_lbl = Label.new()
+	_med_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	DetourUITheme.style_label(_med_status_lbl, DetourUITheme.FONT_TECH, 10, DetourUITheme.C_FINE_GREEN)
+	desc_box.add_child(_med_status_lbl)
+
+	var med_row := HBoxContainer.new()
+	med_row.add_theme_constant_override("separation", 4)
+	desc_box.add_child(med_row)
+	_med_btns.clear()
+	var med_defs: Array[Dictionary] = [
+		{"k": "bandage", "txt": "BANDAGE"},
+		{"k": "splint", "txt": "SPLINT"},
+		{"k": "antibiotics", "txt": "ANTIBIOTICS"},
+		{"k": "electrolytes", "txt": "PAIN/ELEC"},
+		{"k": "hand_warmer", "txt": "WARMER"},
+	]
+	for md in med_defs:
+		var mk: String = String(md["k"])
+		var mbtn := Button.new()
+		mbtn.text = String(md["txt"])
+		mbtn.custom_minimum_size = Vector2(0, 24)
+		DetourUITheme.style_clean_button(mbtn, DetourUITheme.C_BONE, 9)
+		mbtn.pressed.connect(func():
+			if _inventory == null:
+				return
+			match mk:
+				"bandage": _inventory.use_bandage()
+				"splint": _inventory.use_splint()
+				"antibiotics": _inventory.use_antibiotics()
+				"electrolytes": _inventory.use_electrolytes()
+				"hand_warmer": _inventory.use_hand_warmer()
+			_refresh_inventory_view()
+		)
+		med_row.add_child(mbtn)
+		_med_btns[mk] = mbtn
 	# 5. Bottom-Left Medical ECG Waveform + FINE/CAUTION/DANGER
 	var ecg_box := VBoxContainer.new()
 	ecg_box.anchor_left = 0.04; ecg_box.anchor_right = 0.24
@@ -1150,6 +1200,14 @@ func _refresh_inventory_view() -> void:
 	if _camp_btns.has("stove"):
 		(_camp_btns["stove"] as Button).text = "STOVE (%d)" % _inventory.stove_fuel_burns if _inventory.has_camp_stove else "NO STOVE"
 		(_camp_btns["stove"] as Button).disabled = (not _inventory.has_camp_stove or _inventory.stove_fuel_burns <= 0)
+	var has_camp_sleep: bool = _inventory.has_sleeping_bag or _inventory.has_bivvy_sack
+	var sleep_lbl: String = "BAG" if _inventory.has_sleeping_bag else ("BIVVY" if _inventory.has_bivvy_sack else "NO BAG")
+	if _camp_btns.has("bivvy2"):
+		(_camp_btns["bivvy2"] as Button).text = "%s 2H" % sleep_lbl
+		(_camp_btns["bivvy2"] as Button).disabled = not has_camp_sleep
+	if _camp_btns.has("bivvy6"):
+		(_camp_btns["bivvy6"] as Button).text = "%s 6H" % sleep_lbl
+		(_camp_btns["bivvy6"] as Button).disabled = not has_camp_sleep
 
 	_update_item_description(_selected_item_id)
 
@@ -1173,6 +1231,29 @@ func _refresh_inventory_view() -> void:
 		ec.ecg_color = cond_col
 		ec.pulse_speed = ecg_speed
 	_ecg_vitals_lbl.text = "HUNGER %.0f%% · THIRST %.0f%%\nWARMTH %.0f%% · AWAKE %.0fh" % [_inventory.hunger, _inventory.thirst, _inventory.warmth, _inventory.hours_awake]
+	if _med_status_lbl != null:
+		var aff: Array[String] = _inventory.get_active_afflictions()
+		if aff.is_empty():
+			_med_status_lbl.text = "BODY STATUS: NO ACTIVE INJURIES OR AILMENTS"
+			_med_status_lbl.add_theme_color_override("font_color", DetourUITheme.C_FINE_GREEN)
+		else:
+			_med_status_lbl.text = "AFFLICTIONS: " + " · ".join(aff)
+			_med_status_lbl.add_theme_color_override("font_color", DetourUITheme.C_DANGER_RED)
+	if _med_btns.has("bandage"):
+		(_med_btns["bandage"] as Button).text = "BANDAGE (%d)" % _inventory.bandages
+		(_med_btns["bandage"] as Button).disabled = (_inventory.bandages <= 0)
+	if _med_btns.has("splint"):
+		(_med_btns["splint"] as Button).text = "SPLINT (%d)" % _inventory.splints
+		(_med_btns["splint"] as Button).disabled = (_inventory.splints <= 0)
+	if _med_btns.has("antibiotics"):
+		(_med_btns["antibiotics"] as Button).text = "ANTIBIO (%d)" % _inventory.antibiotics
+		(_med_btns["antibiotics"] as Button).disabled = (_inventory.antibiotics <= 0)
+	if _med_btns.has("electrolytes"):
+		(_med_btns["electrolytes"] as Button).text = "PAIN/EL (%d)" % _inventory.electrolytes
+		(_med_btns["electrolytes"] as Button).disabled = (_inventory.electrolytes <= 0)
+	if _med_btns.has("hand_warmer"):
+		(_med_btns["hand_warmer"] as Button).text = "WARMER (%d)" % _inventory.hand_warmers
+		(_med_btns["hand_warmer"] as Button).disabled = (_inventory.hand_warmers <= 0)
 
 
 func _update_item_description(iid: String) -> void:

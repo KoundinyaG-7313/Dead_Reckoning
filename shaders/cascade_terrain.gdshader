@@ -22,6 +22,8 @@ uniform sampler2D asphalt_normal : hint_normal, filter_linear_mipmap_anisotropic
 uniform sampler2D asphalt_arm : filter_linear_mipmap_anisotropic, repeat_enable;
 
 uniform float snow_cover : hint_range(0.0, 1.0) = 0.0;
+uniform float rain_wetness : hint_range(0.0, 1.0) = 0.65;
+uniform float rain_ripple_strength : hint_range(0.0, 1.0) = 0.55;
 
 varying vec4 terrain_extra;
 varying float v_world_ny;
@@ -48,8 +50,28 @@ float value_noise(vec2 p) {
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+// Procedural concentric raindrop ripple normal perturbation for puddles
+vec2 compute_rain_ripples(vec2 uv, float t) {
+	vec2 total = vec2(0.0);
+	for (int layer = 0; layer < 2; layer++) {
+		vec2 p = uv * (layer == 0 ? 1.0 : 1.73) + vec2(float(layer) * 3.17, float(layer) * 7.41);
+		vec2 cell = floor(p);
+		vec2 f = fract(p) - 0.5;
+		float rnd = hash21(cell);
+		float phase = fract(t * (0.85 + rnd * 0.45) + rnd * 6.2831);
+		vec2 center = (vec2(hash21(cell + 19.1), hash21(cell + 47.7)) - 0.5) * 0.45;
+		vec2 dvec = f - center;
+		float dist = length(dvec);
+		float radius = phase * 0.46;
+		float ring = exp(-pow((dist - radius) * 26.0, 2.0)) * sin((dist - radius) * 48.0);
+		float fade = (1.0 - phase) * smoothstep(0.0, 0.08, phase);
+		total += normalize(dvec + vec2(0.0001)) * ring * fade * 0.14;
+	}
+	return total;
+}
+
 void fragment() {
-	// Dual-octave anti-tiling stochastic blend (8m period -> zero seams & zero macro grid repetition)
+	// Dual-octave anti-tiling stochastic blend
 	vec2 uv_fine = UV * 2.0;
 	vec2 uv_rot = vec2(UV.x * 0.866 - UV.y * 0.5, UV.x * 0.5 + UV.y * 0.866) * 1.42 + vec2(0.37, 0.61);
 	vec2 uv_macro = UV * 0.45;
@@ -59,29 +81,29 @@ void fragment() {
 	float w_mud = clamp(COLOR.r + (break_n - 0.5) * 0.24 * step(0.04, COLOR.r), 0.0, 1.0);
 	float w_leaf = clamp(COLOR.g + (break_n - 0.5) * 0.34 * step(0.05, COLOR.g), 0.0, 1.0);
 	float w_rock = clamp(COLOR.b + (break_n - 0.5) * 0.28 * step(0.05, COLOR.b), 0.0, 1.0);
-	float w_wet = clamp(COLOR.a, 0.0, 1.0);
+	float w_wet = clamp(max(COLOR.a, rain_wetness * 0.72), 0.0, 1.0);
 	float w_ash = clamp(UV2.x, 0.0, 1.0);
 	float w_myco = clamp(UV2.y, 0.0, 1.0);
 	float w_asphalt = clamp(terrain_extra.x, 0.0, 1.0);
 	float w_gravel = clamp(terrain_extra.y, 0.0, 1.0);
 
-	vec3 a_floor = mix(texture(floor_albedo, uv_fine).rgb, texture(floor_albedo, uv_rot).rgb, tile_mix * 0.45) * 0.78;
+	vec3 a_floor = mix(texture(floor_albedo, uv_fine).rgb, texture(floor_albedo, uv_rot).rgb, tile_mix * 0.45) * 0.82;
 	vec3 n_floor = mix(texture(floor_normal, uv_fine).rgb, texture(floor_normal, uv_rot).rgb, tile_mix * 0.45);
 	vec3 arm_floor = texture(floor_arm, uv_fine).rgb;
 
-	vec3 a_leaf = mix(texture(leaf_albedo, uv_fine * 1.12).rgb, texture(leaf_albedo, uv_rot * 1.08).rgb, tile_mix * 0.42) * 0.76;
+	vec3 a_leaf = mix(texture(leaf_albedo, uv_fine * 1.12).rgb, texture(leaf_albedo, uv_rot * 1.08).rgb, tile_mix * 0.42) * 0.80;
 	vec3 n_leaf = texture(leaf_normal, uv_fine * 1.12).rgb;
 	vec3 arm_leaf = texture(leaf_arm, uv_fine * 1.12).rgb;
 
-	vec3 a_mud = mix(texture(mud_albedo, uv_fine * 1.25).rgb, texture(mud_albedo, uv_rot * 1.18).rgb, tile_mix * 0.45) * 0.74;
+	vec3 a_mud = mix(texture(mud_albedo, uv_fine * 1.25).rgb, texture(mud_albedo, uv_rot * 1.18).rgb, tile_mix * 0.45) * 0.78;
 	vec3 n_mud = texture(mud_normal, uv_fine * 1.25).rgb;
 	vec3 arm_mud = texture(mud_arm, uv_fine * 1.25).rgb;
 
-	vec3 a_rock = texture(rock_albedo, uv_fine * 0.72).rgb * 0.85;
+	vec3 a_rock = mix(texture(rock_albedo, uv_fine * 0.72).rgb, texture(rock_albedo, uv_rot * 0.58).rgb, tile_mix * 0.35) * 0.88;
 	vec3 n_rock = texture(rock_normal, uv_fine * 0.72).rgb;
 	vec3 arm_rock = texture(rock_arm, uv_fine * 0.72).rgb;
 
-	vec3 a_asph = texture(asphalt_albedo, uv_fine * 1.35).rgb * 0.58;
+	vec3 a_asph = texture(asphalt_albedo, uv_fine * 1.35).rgb * 0.62;
 	vec3 n_asph = texture(asphalt_normal, uv_fine * 1.35).rgb;
 	vec3 arm_asph = texture(asphalt_arm, uv_fine * 1.35).rgb;
 
@@ -100,7 +122,7 @@ void fragment() {
 	arm_mix = mix(arm_mix, arm_mud, w_mud * (1.0 - rock_blend * 0.55));
 	arm_mix = mix(arm_mix, arm_rock, rock_blend);
 
-	// Blend cracked wet 2K asphalt cleanly onto paved highways and site pads
+	// Cracked 2K highway asphalt
 	float asph_m = clamp(w_asphalt * (1.0 - w_mud * 0.30), 0.0, 1.0);
 	albedo_mix = mix(albedo_mix, a_asph, asph_m);
 	normal_mix = mix(normal_mix, n_asph, asph_m);
@@ -120,48 +142,58 @@ void fragment() {
 		tire_rut = clamp((track_l + track_r) * asph_m, 0.0, 1.0);
 	}
 
-	// Burn Scar & Pale Bonewood ash desaturation + charcoal variation (exclude fresh paved asphalt)
+	// Burn Scar & Pale Bonewood ash desaturation
 	float ash_eff = w_ash * (1.0 - asph_m * 0.72);
 	float luma = dot(albedo_mix, vec3(0.299, 0.587, 0.114));
 	vec3 ash_tone = mix(vec3(luma * 0.42), vec3(luma * 0.92, luma * 0.88, luma * 0.80), smoothstep(0.35, 0.78, break_n));
 	albedo_mix = mix(albedo_mix, ash_tone, ash_eff * 0.85);
 
-	// Mycorrhizal rot / sulfur taint shift + eerie fungal subsurface glow in deep sinkholes
+	// Mycorrhizal rot shift
 	vec3 myco_tone = vec3(luma * 0.78 + 0.04, luma * 0.48 + 0.01, luma * 0.58 + 0.03);
 	albedo_mix = mix(albedo_mix, myco_tone, w_myco * (1.0 - asph_m * 0.65) * 0.72);
 
-	// Standing rain-puddle mask + highway tire tracks -> mirror SSR reflections!
+	// Weather-driven standing rain-puddles + animated concentric raindrop ripples -> mirror SSR reflections!
 	float puddle_n = value_noise(UV * 1.9) * 0.58 + value_noise(UV * 5.1) * 0.42;
 	float flat_mask = smoothstep(0.84, 0.97, v_world_ny);
-	float damp_driver = max(w_wet, asph_m * 0.92);
-	float puddle = clamp(smoothstep(0.53, 0.72, puddle_n) * smoothstep(0.42, 0.80, damp_driver) * flat_mask + tire_rut * 0.78, 0.0, 1.0);
+	float damp_driver = max(w_wet, asph_m * (0.25 + rain_wetness * 0.75));
+	float puddle = clamp((smoothstep(0.52, 0.72, puddle_n) * smoothstep(0.35, 0.78, damp_driver) * flat_mask + tire_rut * (0.20 + rain_wetness * 0.68)) * (1.0 - snow_cover * 0.85), 0.0, 1.0);
 
-	// Rain-slick darkening and micro-macro tone breakup
-	albedo_mix *= mix(1.0, 0.64, max(w_wet, puddle));
-	albedo_mix *= mix(1.0, 0.76, puddle);
-	float macro_var = mix(0.82, 1.15, value_noise(UV * 1.15));
+	// Physically accurate wet darkening (porous stone/asphalt darkens when wet)
+	albedo_mix *= mix(1.0, 0.62, max(w_wet * 0.85, puddle));
+	albedo_mix *= mix(1.0, 0.78, puddle);
+	float macro_var = mix(0.84, 1.14, value_noise(UV * 1.15));
 
-	// Flatten normal map in standing rain puddles so Forward+ SSR produces clean beam/beacon reflections
-	normal_mix = mix(normal_mix, vec3(0.5, 0.5, 1.0), puddle * 0.92);
+	// Flatten normal in puddles + layer live raindrop ripple rings
+	vec3 puddle_nrm = vec3(0.5, 0.5, 1.0);
+	if (puddle > 0.08 && rain_ripple_strength > 0.02) {
+		vec2 rip = compute_rain_ripples(UV * 12.0, TIME) * rain_ripple_strength;
+		puddle_nrm = normalize(vec3(rip.x, rip.y, 1.0)) * 0.5 + 0.5;
+	}
+	normal_mix = mix(normal_mix, puddle_nrm, puddle * 0.92);
 
-	// Seasonal December snowpack settling cleanly on slopes with icy subsurface shade & snow sparkles
-	float frost_w = snow_cover * smoothstep(0.64, 0.92, v_world_ny) * (0.58 + break_n * 0.42);
-	frost_w = clamp(frost_w * (1.0 - max(asph_m * 0.42, tire_rut * 0.65)) * (1.0 - puddle * 0.75), 0.0, 0.90);
-	vec3 snow_col = mix(vec3(0.66, 0.74, 0.84), vec3(0.84, 0.88, 0.93), v_world_ny * break_n);
+	// Seasonal snowpack with crisp slope accumulation and subtle view-dependent glint
+	float frost_w = snow_cover * smoothstep(0.60, 0.92, v_world_ny) * (0.58 + break_n * 0.42);
+	frost_w = clamp(frost_w * (1.0 - max(asph_m * 0.42, tire_rut * 0.65)) * (1.0 - puddle * 0.75), 0.0, 0.92);
+	vec3 snow_col = mix(vec3(0.72, 0.78, 0.86), vec3(0.90, 0.92, 0.96), v_world_ny * break_n);
 	albedo_mix = mix(albedo_mix, snow_col, frost_w);
 
-	float snow_sparkle = step(0.996, hash21(floor(UV * 420.0))) * frost_w * 0.18;
+	// View-dependent snow ice-crystal micro-glint (only glints at grazing/lit angles)
+	float view_glint = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
+	float snow_sparkle = step(0.995, hash21(floor(UV * 460.0 + floor(VIEW.xz * 6.0)))) * frost_w * (0.08 + view_glint * 0.22);
+
 	ALBEDO = albedo_mix * macro_var;
 	NORMAL_MAP = normal_mix;
-	NORMAL_MAP_DEPTH = mix(mix(1.18, 1.48, max(rock_blend, w_ash)), 0.42, max(puddle * 0.85, frost_w * 0.55));
-	AO = arm_mix.r;
-	AO_LIGHT_AFFECT = 0.72;
-	float base_rough = mix(arm_mix.g, 0.96, ash_eff * 0.45);
-	base_rough = mix(base_rough, 0.22, w_wet * 0.75);
-	base_rough = mix(base_rough, 0.76, frost_w);
-	ROUGHNESS = clamp(mix(base_rough, 0.04, puddle), 0.035, 0.98);
-	METALLIC = mix(0.0, 0.08, puddle);
-	SPECULAR = mix(mix(0.40, 0.65, max(w_wet, asph_m)), 0.96, puddle);
+	NORMAL_MAP_DEPTH = mix(mix(1.22, 1.55, max(rock_blend, w_ash)), 0.45, max(puddle * 0.85, frost_w * 0.50));
+	AO = clamp(arm_mix.r * mix(0.88, 1.0, v_world_ny), 0.15, 1.0);
+	AO_LIGHT_AFFECT = 0.78;
+	float base_rough = mix(arm_mix.g, 0.95, ash_eff * 0.45);
+	base_rough = mix(base_rough, 0.24, w_wet * 0.75);
+	base_rough = mix(base_rough, 0.68, frost_w);
+	ROUGHNESS = clamp(mix(base_rough, 0.03, puddle), 0.025, 0.98);
+	METALLIC = mix(0.0, 0.06, puddle);
+	SPECULAR = mix(mix(0.42, 0.68, max(w_wet, asph_m)), 0.95, puddle);
+	CLEARCOAT = clamp(puddle * 0.90 + w_wet * 0.22 * (1.0 - frost_w), 0.0, 1.0);
+	CLEARCOAT_ROUGHNESS = mix(0.28, 0.04, puddle);
 	float myco_glow = smoothstep(0.60, 0.94, w_myco) * smoothstep(0.62, 0.88, break_n) * (1.0 - frost_w);
-	EMISSION = vec3(0.06, 0.24, 0.20) * myco_glow * 0.45 + vec3(0.75, 0.85, 1.0) * snow_sparkle;
+	EMISSION = vec3(0.06, 0.24, 0.20) * myco_glow * 0.42 + vec3(0.82, 0.88, 1.0) * snow_sparkle;
 }

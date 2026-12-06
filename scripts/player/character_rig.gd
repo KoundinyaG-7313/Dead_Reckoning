@@ -577,8 +577,8 @@ func _attach_gear_visual_sockets() -> void:
 		sm.radial_segments = 14
 		sm.rings = 8
 		cap.mesh = sm
-		cap.position = Vector3(0.0, 0.115, -0.01)
-		cap.scale = Vector3(1.02, 0.78, 1.08)
+		cap.position = Vector3(0.0, 0.068, -0.008)
+		cap.scale = Vector3(0.95, 0.58, 1.00)
 		var cmat := StandardMaterial3D.new()
 		cmat.albedo_color = Color(0.24, 0.26, 0.22, 1.0)
 		cmat.roughness = 0.85
@@ -654,11 +654,11 @@ func apply_clothing_visuals(equipped_gear: Dictionary, avg_wetness: float = 0.0)
 				hmat.albedo_color = hc.darkened(wet_norm * 0.22)
 				hmat.roughness = clampf(float(hgs.get("roughness", 0.8)) - wet_norm * 0.18, 0.2, 0.95)
 			if hid == "alpine_hood":
-				_headgear_mesh.scale = Vector3(1.12, 0.92, 1.18)
+				_headgear_mesh.scale = Vector3(1.04, 0.74, 1.08)
 			elif hid == "thermal_balaclava":
-				_headgear_mesh.scale = Vector3(1.06, 0.86, 1.10)
+				_headgear_mesh.scale = Vector3(0.99, 0.66, 1.03)
 			else:
-				_headgear_mesh.scale = Vector3(1.02, 0.78, 1.08)
+				_headgear_mesh.scale = Vector3(0.95, 0.58, 1.00)
 
 	var show_crampons: bool = String(equipped_gear.get("accessory", "")) == "steel_crampons"
 	for cn in _crampon_nodes:

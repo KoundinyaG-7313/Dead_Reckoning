@@ -664,3 +664,23 @@ func _collect_all_nodes(root: Node) -> Array[Node]:
 		for ch in c.get_children():
 			stack.append(ch)
 	return out
+
+func rest_at_outdoor_camp(hours: float) -> bool:
+	if _inventory == null:
+		return false
+	var cold_rate: float = _clock.ambient_cold_rate if _clock != null else 1.6
+	var is_precip: bool = false
+	if _clock != null:
+		is_precip = _clock.weather in [
+			WorldClockWeather.WeatherState.DRIZZLE,
+			WorldClockWeather.WeatherState.HEAVY_RAIN,
+			WorldClockWeather.WeatherState.SLEET,
+			WorldClockWeather.WeatherState.WINTER_BLIZZARD,
+		]
+	if _inventory.rest_outdoor_camp(hours, cold_rate, is_precip):
+		if _clock != null:
+			_clock.skip_hours(hours, _moon, _rim, _env, _rain_fx, _snow_fx)
+		if _delta_store != null and _clock != null:
+			_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), "FIELD BIVVY REST", "Rested %.0fh outdoors." % hours)
+		return true
+	return false

@@ -14,8 +14,12 @@ const CAMP_GEAR_POOL: Array[String] = [
 	"wool_scarf", "snow_gaiters", "microspikes",
 ]
 
+const MEDICAL_LOOT_POOL: Array[String] = [
+	"bandage", "splint", "antibiotics", "electrolytes", "hand_warmer",
+]
+
 const CAMPCRAFT_LOOT_POOL: Array[String] = [
-	"canned_stew", "trail_mix", "alpine_meal", "purification_tabs", "water_filter", "stove_fuel", "camp_stove",
+	"canned_stew", "trail_mix", "alpine_meal", "purification_tabs", "water_filter", "stove_fuel", "camp_stove", "bivvy_sack", "sleeping_bag",
 ]
 
 const ALPINE_GEAR_POOL: Array[String] = [
@@ -274,6 +278,8 @@ static func _build_crash_site(root: Node3D, assets: CascadeAssetBank, flickers: 
 	_spawn_clothing_cache(root, Vector3(3.1, 0.0, -1.2), "crash_gear_3", "microspikes", assets, 1.1)
 	_spawn_clothing_cache(root, Vector3(-1.4, 0.0, 4.1), "crash_filter", "water_filter", assets, 0.3)
 	_spawn_clothing_cache(root, Vector3(1.6, 0.0, -2.8), "crash_alpine_meal", "alpine_meal", assets, -0.5)
+	_spawn_clothing_cache(root, Vector3(-2.1, 0.0, 2.9), "crash_med_splint", "splint", assets, 0.7)
+	_spawn_clothing_cache(root, Vector3(0.8, 0.0, -3.4), "crash_bivvy", "bivvy_sack", assets, -0.4)
 
 
 static func _setup_hinged_passenger_door(van_root: Node3D, van_inst: Node3D) -> void:
@@ -566,6 +572,7 @@ static func _build_safehouse_cabin(root: Node3D, site_id: int, assets: CascadeAs
 	_spawn_clothing_cache(root, Vector3(-2.8, 0.0, -1.9), "sh_gear_b_%d" % site_id, shg2, assets, -0.6)
 	_spawn_clothing_cache(root, Vector3(2.1, 0.0, -2.2), "sh_rep_%d" % site_id, "repair_kit", assets, 0.9)
 	_spawn_clothing_cache(root, Vector3(-1.8, 0.0, 2.4), "sh_food_%d" % site_id, _pick_gear(CAMPCRAFT_LOOT_POOL, site_id * 7 + 1), assets, 0.6)
+	_spawn_clothing_cache(root, Vector3(0.4, 0.0, 2.6), "sh_med_pack_%d" % site_id, _pick_gear(MEDICAL_LOOT_POOL, site_id * 9 + 2), assets, -0.3)
 	_place_gltf(PROPS_BASE + "WoodenChair_01/WoodenChair_01.gltf", deck, "CabinChair", Vector3(0.45, 0.10, -0.88), Vector3(0.0, 0.5, 0.0), Vector3.ONE * 0.36)
 	_place_gltf(PROPS_BASE + "caged_hanging_light/caged_hanging_light.gltf", deck, "CabinCeilingLamp", Vector3(0.0, 2.87, 0.0), Vector3.ZERO, Vector3.ONE * 0.72)
 	_place_gltf(PROPS_HD_BASE + "portable_generator/portable_generator.gltf", root, "CabinGen", Vector3(-3.3, 0.0, 0.8), Vector3(0.0, 0.9, 0.0), Vector3.ONE * 1.15)
@@ -745,6 +752,7 @@ static func _build_quarantine_gate(root: Node3D, site_id: int, assets: CascadeAs
 	var qgg2: String = _pick_gear(CAMP_GEAR_POOL, site_id * 9 + 4)
 	_spawn_clothing_cache(root, Vector3(5.6, 0.0, 1.8), "qg_gear_a_%d" % site_id, qgg1, assets, 0.4)
 	_spawn_clothing_cache(root, Vector3(-5.8, 0.0, -2.5), "qg_gear_b_%d" % site_id, qgg2, assets, -0.9)
+	_spawn_clothing_cache(root, Vector3(4.2, 0.0, 2.6), "qg_med_pack_%d" % site_id, _pick_gear(MEDICAL_LOOT_POOL, site_id * 5 + 1), assets, 0.4)
 
 
 static func _build_tunnel_portal(root: Node3D, site_id: int, assets: CascadeAssetBank, flickers: Array) -> void:
