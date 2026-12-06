@@ -45,6 +45,8 @@ var ambient_cold_rate: float = 1.6
 
 var _weather_timer: float = 420.0
 var _terrain_shader_mat: ShaderMaterial = null
+var _water_shader_mat: ShaderMaterial = null
+var _rain_wetness_cur: float = 0.65
 var _sky3d: Node = null
 var _sky3d_tod: Node = null
 var _sky3d_dome: Node = null
@@ -55,10 +57,22 @@ var _wind_speed_cur: float = 6.5
 var _last_synced_day_index: int = -1
 
 
+func bind_water_material(smat: ShaderMaterial) -> void:
+	_water_shader_mat = smat
+
+
 func bind_terrain_material(smat: ShaderMaterial) -> void:
 	_terrain_shader_mat = smat
 	if _terrain_shader_mat != null:
 		_terrain_shader_mat.set_shader_parameter("snow_cover", snow_cover)
+	var target_wet: float = 0.95 if weather == WeatherState.HEAVY_RAIN else (0.72 if (weather == WeatherState.DRIZZLE or weather == WeatherState.SLEET) else (0.35 if weather == WeatherState.DENSE_FOG else 0.12))
+	var target_rip: float = 1.0 if weather == WeatherState.HEAVY_RAIN else (0.55 if (weather == WeatherState.DRIZZLE or weather == WeatherState.SLEET) else 0.0)
+	_rain_wetness_cur = lerpf(_rain_wetness_cur, target_wet, clampf(real_delta * 0.25 + 0.02, 0.01, 1.0))
+	if _terrain_shader_mat != null:
+		_terrain_shader_mat.set_shader_parameter("rain_wetness", _rain_wetness_cur)
+		_terrain_shader_mat.set_shader_parameter("rain_ripple_strength", target_rip)
+	if _water_shader_mat != null:
+		_water_shader_mat.set_shader_parameter("rain_ripple_strength", target_rip)
 
 
 func bind_sky3d(sky3d_node: Node) -> void:
@@ -380,10 +394,10 @@ func _update_season_and_atmosphere(sim_hours: float, real_delta: float, moon_lig
 		Color(0.84, 0.92, 1.00) * season_w.w
 	)
 	var horizon_tint := (
-		Color(0.95, 0.56, 0.36) * season_w.x +
-		Color(0.88, 0.56, 0.62) * season_w.y +
-		Color(0.96, 0.66, 0.50) * season_w.z +
-		Color(1.00, 0.64, 0.34) * season_w.w
+		Color(0.76, 0.66, 0.58) * season_w.x +
+		Color(0.68, 0.74, 0.84) * season_w.y +
+		Color(0.78, 0.74, 0.68) * season_w.z +
+		Color(0.86, 0.74, 0.56) * season_w.w
 	)
 	var night_tint := Color(0.14, 0.18, 0.26).lerp(Color(0.20, 0.25, 0.36), moon_illum * 0.55)
 	var ground_col := Color(0.08, 0.10, 0.12).lerp(Color(0.42, 0.46, 0.52), snow_cover * 0.85)
@@ -422,18 +436,86 @@ func _update_season_and_atmosphere(sim_hours: float, real_delta: float, moon_lig
 		moon_light.light_color = night_col.lerp(day_col, day_factor)
 		moon_light.light_energy = lerpf(0.95, 1.55 * storm_sun_dim, day_factor)
 
+	if _sky3d != null and is_instance_valid(_sky3d):
+		for ch in _sky3d.get_children():
+			if ch is DirectionalLight3D:
+				var dl := ch as DirectionalLight3D
+				dl.shadow_blur = 1.75
+				dl.directional_shadow_blend_splits = true
+				dl.directional_shadow_max_distance = 175.0
+	if moon_light != null:
+		moon_light.shadow_blur = 1.75
+		moon_light.directional_shadow_blend_splits = true
 	if rim_light != null:
 		rim_light.light_color = Color(0.24, 0.34, 0.50).lerp(day_tint, day_factor * 0.7)
 		rim_light.light_energy = lerpf(0.22 + 0.14 * moon_illum, 0.45 * storm_sun_dim, day_factor)
 
+	var storm_fog: float = float(wp["fog_mult"])
+	if _sky3d != null and is_instance_valid(_sky3d) and (_sky3d is WorldEnvironment):
+		var sky_env: Environment = (_sky3d as WorldEnvironment).environment
+		if sky_env != null:
+			_apply_cinematic_forward_plus_lighting(sky_env, day_factor, 0.010 * storm_fog)
+			sky_env.fog_density = 0.0034 * storm_fog
+			sky_env.volumetric_fog_density = clampf(0.014 * storm_fog, 0.005, 0.032)
+			sky_env.fog_light_color = Color(0.10, 0.15, 0.22).lerp(day_tint * 0.48, day_factor * 0.82)
 	if world_env != null and world_env.environment != null:
 		var env: Environment = world_env.environment
-		var storm_fog: float = float(wp["fog_mult"])
-		env.fog_density = 0.0038 * storm_fog
-		env.volumetric_fog_density = 0.016 * storm_fog
+		_apply_cinematic_forward_plus_lighting(env, day_factor, 0.010 * storm_fog)
+		env.fog_density = 0.0034 * storm_fog
+		env.volumetric_fog_density = clampf(0.014 * storm_fog, 0.005, 0.032)
 		env.fog_light_color = Color(0.10, 0.15, 0.22).lerp(day_tint * 0.48, day_factor * 0.82)
 
 	if rain_particles != null:
 		rain_particles.emitting = weather in [WeatherState.DRIZZLE, WeatherState.HEAVY_RAIN, WeatherState.SLEET]
 	if snow_particles != null:
 		snow_particles.emitting = weather in [WeatherState.WINTER_BLIZZARD, WeatherState.SLEET]
+
+
+func _apply_cinematic_forward_plus_lighting(env: Environment, day_factor: float, fog_density_target: float) -> void:
+	if env == null:
+		return
+	# Cinema-grade AgX tonemapping (eliminates harsh blown-out white/orange clipping)
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = lerpf(0.98, 1.06, day_factor)
+	env.tonemap_white = 6.0
+
+	# Subtle filmic softlight glow on flares, headlights, and cabin windows
+	env.glow_enabled = true
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	env.glow_intensity = 0.42
+	env.glow_strength = 0.72
+	env.glow_bloom = 0.14
+	env.glow_hdr_threshold = 1.12
+
+	# Grounded contact shadows (SSAO) & soft indirect bounce light (SSIL)
+	env.ssao_enabled = true
+	env.ssao_radius = 1.55
+	env.ssao_intensity = 1.85
+	env.ssao_power = 1.55
+	env.ssao_detail = 0.45
+	env.ssil_enabled = true
+	env.ssil_radius = 4.2
+	env.ssil_intensity = 0.65
+
+	# Screen-Space Reflections (SSR) for lifelike wet asphalt puddles, flooded ruts & mountain rivers
+	env.ssr_enabled = true
+	env.ssr_max_steps = 48
+	env.ssr_fade_in = 0.15
+	env.ssr_fade_out = 1.65
+	env.ssr_depth_tolerance = 0.25
+
+	# Forward+ Volumetric Fog for real 3D light shafts through rain, mist & snow
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = clampf(fog_density_target * 2.2, 0.0045, 0.036)
+	env.volumetric_fog_albedo = Color(0.56, 0.62, 0.68).lerp(Color(0.74, 0.79, 0.85), day_factor)
+	env.volumetric_fog_anisotropy = 0.62
+	env.volumetric_fog_length = 110.0
+	env.volumetric_fog_gi_inject = 0.85
+	env.volumetric_fog_temporal_reprojection_enabled = true
+
+	# Subtle Pacific Northwest film contrast
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.0
+	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 0.94
+

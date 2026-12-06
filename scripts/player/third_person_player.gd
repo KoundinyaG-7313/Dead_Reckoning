@@ -59,6 +59,8 @@ var mouse_look_locked: bool = false
 var external_speed_mult: float = 1.0
 var gear_traction_mult: float = 1.0
 var max_climb_angle_deg: float = 46.0
+var sprint_locked_by_injury: bool = false
+var limp_intensity: float = 0.0
 
 var rig: CharacterRig
 var col_shape: CollisionShape3D

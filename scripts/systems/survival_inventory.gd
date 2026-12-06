@@ -59,11 +59,24 @@ var has_water_filter: bool = false
 var water_filter_uses: int = 0
 var has_camp_stove: bool = true
 var stove_fuel_burns: int = 4
+var has_bivvy_sack: bool = false
+var has_sleeping_bag: bool = false
+var comfort_bonus_hours: float = 0.0   # Earned by warm cabin rest; reduces energy/fatigue drain
 var waterborne_illness_hours: float = 0.0
 var near_heat_source_now: bool = false
 var clean_water_liters: float = 3.5
 var raw_water_liters: float = 0.0
-var medkits: int = 3
+var medkits: int = 2
+var bandages: int = 3
+var splints: int = 1
+var antibiotics: int = 2
+var electrolytes: int = 2
+var hand_warmers: int = 2
+var bleeding_severity: float = 0.0   # 0..100, drains HP until bandaged
+var sprain_hours: float = 0.0        # >0 blocks sprint & slows movement
+var hypothermia_stage: int = 0       # 0=None, 1=Chilled, 2=Hypothermia, 3=Severe
+var painkiller_hours: float = 0.0    # Masks sprain penalty
+var warmer_hours: float = 0.0        # Slows cold loss
 var batteries: int = 2
 var flashlight_battery: float = 100.0 # Judged by beam warmth & flicker
 var road_flares: int = 3
@@ -151,9 +164,16 @@ func get_total_weight_kg() -> float:
 			+ float(purification_tabs) * ItemRegistry.get_unit_weight("purification_tabs")
 			+ (ItemRegistry.get_unit_weight("water_filter") if has_water_filter else 0.0)
 			+ (ItemRegistry.get_unit_weight("camp_stove") if has_camp_stove else 0.0)
+			+ (ItemRegistry.get_unit_weight("bivvy_sack") if has_bivvy_sack else 0.0)
+			+ (ItemRegistry.get_unit_weight("sleeping_bag") if has_sleeping_bag else 0.0)
 			+ ceil(float(stove_fuel_burns) / 4.0) * ItemRegistry.get_unit_weight("stove_fuel")
 			+ (clean_water_liters + raw_water_liters) * ItemRegistry.get_unit_weight("canteen")
 			+ float(medkits) * ItemRegistry.get_unit_weight("medkit")
+			+ float(bandages) * ItemRegistry.get_unit_weight("bandage")
+			+ float(splints) * ItemRegistry.get_unit_weight("splint")
+			+ float(antibiotics) * ItemRegistry.get_unit_weight("antibiotics")
+			+ float(electrolytes) * ItemRegistry.get_unit_weight("electrolytes")
+			+ float(hand_warmers) * ItemRegistry.get_unit_weight("hand_warmer")
 			+ float(batteries) * ItemRegistry.get_unit_weight("battery")
 			+ diesel_liters * ItemRegistry.get_unit_weight("diesel")
 		)
@@ -192,7 +212,11 @@ func get_move_speed_multiplier() -> float:
 		mult -= 0.14
 	if energy < 22.0 or hours_awake >= 20.0:
 		mult -= 0.12
-	return clampf(mult, 0.58, 1.08)
+	if sprain_hours > 0.05 and painkiller_hours <= 0.05:
+		mult -= 0.22
+	if hypothermia_stage >= 2:
+		mult -= 0.14
+	return clampf(mult, 0.45, 1.08)
 
 
 func get_exhaustion_level() -> float:
@@ -240,7 +264,10 @@ func step_simulation(
 	hunger = maxf(0.0, hunger - clock_hours_delta * 6.8 * move_mul * load_mul * slope_fatigue)
 	thirst = maxf(0.0, thirst - clock_hours_delta * 10.5 * move_mul * slope_fatigue)
 	hours_awake += clock_hours_delta
-	energy = maxf(0.0, energy - clock_hours_delta * (4.4 * move_mul * load_mul * slope_fatigue))
+	var comfort_mul: float = 0.72 if comfort_bonus_hours > 0.05 else 1.0
+	if comfort_bonus_hours > 0.0:
+		comfort_bonus_hours = maxf(0.0, comfort_bonus_hours - clock_hours_delta)
+	energy = maxf(0.0, energy - clock_hours_delta * (3.8 * move_mul * load_mul * slope_fatigue * comfort_mul))
 
 	var has_gaiters: bool = String(equipped_gear.get("accessory", "")) == "snow_gaiters"
 	var precip_rate: float = 7.5 if is_raining else (4.2 if is_snowing else 0.0)
@@ -278,6 +305,27 @@ func step_simulation(
 	gear_sum = get_clothing_summary()
 
 	near_heat_source_now = near_lit_stove
+	if bleeding_severity > 0.0:
+		health = maxf(0.0, health - real_delta * (0.28 + bleeding_severity * 0.008))
+	if sprain_hours > 0.0:
+		sprain_hours = maxf(0.0, sprain_hours - clock_hours_delta * (1.8 if not is_moving else 0.45))
+	if painkiller_hours > 0.0:
+		painkiller_hours = maxf(0.0, painkiller_hours - clock_hours_delta)
+	if warmer_hours > 0.0:
+		warmer_hours = maxf(0.0, warmer_hours - clock_hours_delta)
+		warmth = minf(100.0, warmth + real_delta * 0.45)
+	if warmth < 10.0:
+		hypothermia_stage = 3
+	elif warmth < 24.0:
+		hypothermia_stage = 2
+	elif warmth < 38.0:
+		hypothermia_stage = 1
+	else:
+		hypothermia_stage = 0
+	if hypothermia_stage >= 2:
+		energy = maxf(0.0, energy - clock_hours_delta * 6.5)
+		if hypothermia_stage >= 3:
+			health = maxf(0.0, health - clock_hours_delta * 5.2)
 	if waterborne_illness_hours > 0.0:
 		waterborne_illness_hours = maxf(0.0, waterborne_illness_hours - clock_hours_delta)
 		thirst = maxf(0.0, thirst - clock_hours_delta * 7.5)
@@ -307,12 +355,19 @@ func step_simulation(
 
 
 func apply_fall_damage(impact_speed: float) -> float:
-	if impact_speed < 9.5:
+	if impact_speed < 9.0:
 		return 0.0
-	var dmg: float = clampf((impact_speed - 9.2) * 5.8, 3.0, 52.0)
+	var dmg: float = clampf((impact_speed - 8.8) * 5.6, 3.0, 52.0)
 	health = maxf(0.0, health - dmg)
+	var notes: Array[String] = ["-%.0f HP" % dmg]
+	if impact_speed >= 9.6 and (is_overloaded() or _rng.randf() < 0.55):
+		sprain_hours = maxf(sprain_hours, 4.5)
+		notes.append("SPRAINED ANKLE")
+	if impact_speed >= 11.2:
+		bleeding_severity = minf(100.0, bleeding_severity + clampf((impact_speed - 10.5) * 14.0, 20.0, 75.0))
+		notes.append("BLEEDING")
 	vitals_changed.emit()
-	item_feedback.emit("Hard landing! (-%.0f HP)" % dmg)
+	item_feedback.emit("Hard landing! (%s)" % ", ".join(notes))
 	return dmg
 
 
@@ -477,14 +532,104 @@ func boil_raw_water() -> bool:
 	return _emit_result(true, "Boiled %.1fL creek water clean over stove." % boiled, ItemRegistry.get_sfx("canteen", "use"))
 
 
+func can_sprint() -> bool:
+	if sprain_hours > 0.05 and painkiller_hours <= 0.05:
+		return false
+	if energy < 6.0 or hypothermia_stage >= 3:
+		return false
+	return true
+
+
+func get_limp_intensity() -> float:
+	if sprain_hours > 0.05 and painkiller_hours <= 0.05:
+		return 1.0
+	if health < 35.0:
+		return 0.55
+	return 0.0
+
+
+func get_active_afflictions() -> Array[String]:
+	var out: Array[String] = []
+	if bleeding_severity > 0.5:
+		out.append("BLEEDING (%.0f%%)" % bleeding_severity)
+	if sprain_hours > 0.05:
+		out.append("SPRAINED ANKLE (%.1fh)" % sprain_hours)
+	if hypothermia_stage >= 2:
+		out.append("SEVERE HYPOTHERMIA" if hypothermia_stage >= 3 else "HYPOTHERMIA")
+	elif hypothermia_stage == 1:
+		out.append("CHILLED")
+	if waterborne_illness_hours > 0.05:
+		out.append("WATERBORNE ILLNESS (%.1fh)" % waterborne_illness_hours)
+	if painkiller_hours > 0.05:
+		out.append("PAINKILLERS (%.1fh)" % painkiller_hours)
+	if warmer_hours > 0.05:
+		out.append("HAND WARMERS (%.1fh)" % warmer_hours)
+	if comfort_bonus_hours > 0.05:
+		out.append("WELL-RESTED (%.1fh)" % comfort_bonus_hours)
+	return out
+
+
+func use_bandage() -> bool:
+	if bandages <= 0:
+		return _emit_result(false, "No Hemostatic Field Bandages remaining.", ItemRegistry.get_sfx("bandage", "fail"))
+	if bleeding_severity <= 0.5 and health >= 98.0:
+		return _emit_result(false, "No active bleeding or wounds to bandage.", ItemRegistry.get_sfx("bandage", "fail"))
+	bandages -= 1
+	var stopped: bool = bleeding_severity > 0.5
+	bleeding_severity = 0.0
+	health = minf(100.0, health + 12.0)
+	return _emit_result(true, "Applied Bandage - %s (+12%% HP, %d left)." % ["bleeding stopped" if stopped else "dressed wound", bandages], ItemRegistry.get_sfx("bandage", "use"))
+
+
+func use_splint() -> bool:
+	if splints <= 0:
+		return _emit_result(false, "No SAM Ankle Splints remaining.", ItemRegistry.get_sfx("splint", "fail"))
+	if sprain_hours <= 0.05:
+		return _emit_result(false, "No sprained ankle to stabilize.", ItemRegistry.get_sfx("splint", "fail"))
+	splints -= 1
+	sprain_hours = 0.0
+	return _emit_result(true, "Applied Ankle Splint - sprint & stability restored (%d left)." % splints, ItemRegistry.get_sfx("splint", "use"))
+
+
+func use_antibiotics() -> bool:
+	if antibiotics <= 0:
+		return _emit_result(false, "No Antibiotics & Charcoal Tabs remaining.", ItemRegistry.get_sfx("antibiotics", "fail"))
+	if waterborne_illness_hours <= 0.05:
+		return _emit_result(false, "No active waterborne illness to treat.", ItemRegistry.get_sfx("antibiotics", "fail"))
+	antibiotics -= 1
+	waterborne_illness_hours = 0.0
+	return _emit_result(true, "Took Antibiotics & Charcoal - Waterborne Illness cured (%d left)." % antibiotics, ItemRegistry.get_sfx("antibiotics", "use"))
+
+
+func use_electrolytes() -> bool:
+	if electrolytes <= 0:
+		return _emit_result(false, "No Electrolytes & Painkillers remaining.", ItemRegistry.get_sfx("electrolytes", "fail"))
+	electrolytes -= 1
+	thirst = minf(100.0, thirst + 28.0)
+	energy = minf(100.0, energy + 14.0)
+	painkiller_hours = maxf(painkiller_hours, 2.0)
+	return _emit_result(true, "Took Electrolytes & Painkillers (+28%% thirst, +14%% energy, 2h pain relief).", ItemRegistry.get_sfx("electrolytes", "use"))
+
+
+func use_hand_warmer() -> bool:
+	if hand_warmers <= 0:
+		return _emit_result(false, "No Chemical Hand Warmers remaining.", ItemRegistry.get_sfx("hand_warmer", "fail"))
+	hand_warmers -= 1
+	warmth = minf(100.0, warmth + 28.0)
+	warmer_hours = maxf(warmer_hours, 1.5)
+	return _emit_result(true, "Cracked Chemical Hand Warmers (+28%% warmth, 1.5h thermal buffer).", ItemRegistry.get_sfx("hand_warmer", "use"))
+
+
 func use_medkit() -> bool:
 	if medkits <= 0:
-		return _emit_result(false, "No trauma medkits left.", ItemRegistry.get_sfx("medkit", "fail"))
-	if health >= 99.0:
-		return _emit_result(false, "Health is already full.", ItemRegistry.get_sfx("medkit", "fail"))
+		return _emit_result(false, "No Emergency Trauma Medkits remaining.", ItemRegistry.get_sfx("medkit", "fail"))
+	if health >= 98.0 and bleeding_severity <= 0.5 and sprain_hours <= 0.05:
+		return _emit_result(false, "No trauma requiring a full Medkit.", ItemRegistry.get_sfx("medkit", "fail"))
 	medkits -= 1
-	health = minf(100.0, health + 42.0)
-	return _emit_result(true, "Applied trauma bandage & antiseptic (%d left)." % medkits, ItemRegistry.get_sfx("medkit", "use"))
+	bleeding_severity = 0.0
+	sprain_hours = 0.0
+	health = minf(100.0, health + 45.0)
+	return _emit_result(true, "Used Trauma Medkit - bleeding/sprain stabilized (+45%% HP, %d left)." % medkits, ItemRegistry.get_sfx("medkit", "use"))
 
 
 func swap_battery() -> bool:
@@ -505,11 +650,46 @@ func consume_road_flare() -> bool:
 
 
 func rest_sleep(hours: float) -> void:
-	hours_awake = 0.0
-	energy = minf(100.0, energy + hours * 13.5)
-	warmth = minf(100.0, warmth + 25.0)
-	_emit_result(true, "Slept %.0f hours on cabin cot." % hours, "pickup")
+	# Safe-shack cabin cot rest: high comfort, dries gear, heals wounds & grants Well-Rested buffer
+	hours_awake = maxf(0.0, hours_awake - hours * 2.5)
+	energy = minf(100.0, energy + hours * 18.5)
+	health = minf(100.0, health + hours * 5.0)
+	warmth = minf(100.0, warmth + hours * 16.0)
+	hunger = maxf(0.0, hunger - hours * 3.2)
+	thirst = maxf(0.0, thirst - hours * 4.5)
+	sprain_hours = maxf(0.0, sprain_hours - hours * 1.4)
+	comfort_bonus_hours = maxf(comfort_bonus_hours, minf(4.0, hours * 0.65))
+	for slot_name in ItemRegistry.GEAR_SLOTS_ORDER:
+		var gid: String = String(equipped_gear.get(slot_name, ""))
+		if gid != "" and owned_gear.has(gid):
+			owned_gear[gid]["wetness"] = maxf(0.0, float(owned_gear[gid].get("wetness", 0.0)) - hours * 18.0)
+	_sync_legacy_clothing_stats()
+	clothing_changed.emit()
+	_emit_result(true, "Slept %.0fh on cabin cot - warm, dry & Well-Rested (%.1fh buffer)." % [hours, comfort_bonus_hours], "pickup")
 
+
+func rest_outdoor_camp(hours: float, ambient_cold: float = 1.6, is_precip: bool = false) -> bool:
+	if not has_sleeping_bag and not has_bivvy_sack:
+		return _emit_result(false, "Need an Emergency Bivvy Sack or 4-Season Sleeping Bag to rest outdoors.", "compass_click")
+	if bleeding_severity > 0.5:
+		return _emit_result(false, "Stop active bleeding with a Bandage before attempting to sleep!", "compass_click")
+	var using_bag: bool = has_sleeping_bag
+	var gear_sum: Dictionary = get_clothing_summary()
+	var total_warmth_c: float = float(gear_sum.get("total_warmth_c", 14.0))
+	var bag_bonus: float = 16.0 if using_bag else 7.0
+	var net_cold: float = maxf(0.0, (ambient_cold * (1.35 if is_precip else 1.0)) - ((total_warmth_c + bag_bonus) / 14.0))
+	hours_awake = maxf(0.0, hours_awake - hours * (2.1 if using_bag else 1.55))
+	energy = minf(100.0, energy + hours * (15.0 if using_bag else 10.5))
+	health = minf(100.0, health + hours * (3.2 if using_bag else 1.2))
+	hunger = maxf(0.0, hunger - hours * 3.8)
+	thirst = maxf(0.0, thirst - hours * 5.0)
+	sprain_hours = maxf(0.0, sprain_hours - hours * 0.9)
+	if using_bag:
+		warmth = clampf(warmth + hours * 4.0 - net_cold * hours * 5.0, 12.0, 96.0)
+	else:
+		warmth = clampf(warmth - net_cold * hours * 9.5, 8.0, 88.0)
+	var gear_name: String = "4-Season Sleeping Bag" if using_bag else "Emergency Bivvy Sack"
+	return _emit_result(true, "Rested %.0fh in %s (Energy %.0f%%, Warmth %.0f%%)." % [hours, gear_name, energy, warmth], "pickup")
 
 
 func _sync_legacy_clothing_stats() -> void:
@@ -714,6 +894,13 @@ func has_item_available(item_id: String) -> bool:
 		"water_filter": return has_water_filter and water_filter_uses > 0
 		"camp_stove": return has_camp_stove and stove_fuel_burns > 0
 		"stove_fuel": return stove_fuel_burns > 0
+		"bandage": return bandages > 0
+		"splint": return splints > 0
+		"antibiotics": return antibiotics > 0
+		"electrolytes": return electrolytes > 0
+		"hand_warmer": return hand_warmers > 0
+		"bivvy_sack": return has_bivvy_sack
+		"sleeping_bag": return has_sleeping_bag
 		"usgs_map": return has_usgs_map
 		"logbook": return has_logbook
 	return false
@@ -836,6 +1023,30 @@ func can_accept_pickup(loot_kind: String, qty_override: float = -1.0) -> Diction
 			add_qty = 1.0 if add_qty <= 0.0 else add_qty
 			if ceil(float(stove_fuel_burns) / 4.0) + add_qty > ItemRegistry.get_max_qty("stove_fuel"):
 				return {"ok": false, "reason": "Fuel canister pouch full."}
+		"bandage":
+			add_qty = 2.0 if add_qty <= 0.0 else add_qty
+			if float(bandages) + add_qty > ItemRegistry.get_max_qty("bandage"):
+				return {"ok": false, "reason": "Bandage pouch full."}
+		"splint":
+			add_qty = 1.0 if add_qty <= 0.0 else add_qty
+			if float(splints) + add_qty > ItemRegistry.get_max_qty("splint"):
+				return {"ok": false, "reason": "Splint compartment full."}
+		"antibiotics":
+			add_qty = 2.0 if add_qty <= 0.0 else add_qty
+			if float(antibiotics) + add_qty > ItemRegistry.get_max_qty("antibiotics"):
+				return {"ok": false, "reason": "Antibiotics bottle full."}
+		"electrolytes":
+			add_qty = 2.0 if add_qty <= 0.0 else add_qty
+			if float(electrolytes) + add_qty > ItemRegistry.get_max_qty("electrolytes"):
+				return {"ok": false, "reason": "Electrolyte packets full."}
+		"hand_warmer":
+			add_qty = 2.0 if add_qty <= 0.0 else add_qty
+			if float(hand_warmers) + add_qty > ItemRegistry.get_max_qty("hand_warmer"):
+				return {"ok": false, "reason": "Hand warmer pocket full."}
+		"bivvy_sack":
+			return {"ok": true, "reason": ""}
+		"sleeping_bag":
+			return {"ok": true, "reason": ""}
 
 	var add_kg: float = ItemRegistry.get_unit_weight(norm_id) * maxf(1.0, add_qty)
 	if get_total_weight_kg() + add_kg > get_max_carry_weight_kg() + 2.5:
@@ -966,6 +1177,34 @@ func grant_pickup(loot_kind: String, qty_override: float = -1.0) -> String:
 		stove_fuel_burns = mini(32, stove_fuel_burns + 4)
 		_emit_result(true, "+1 Isobutane Fuel Canister (+4 burns)", "pickup")
 		return "+1 Isobutane Fuel Canister"
+	if loot_kind == "bandage":
+		bandages = mini(12, bandages + 2)
+		_emit_result(true, "+2 Hemostatic Field Bandages", "pickup")
+		return "+2 Hemostatic Field Bandages"
+	if loot_kind == "splint":
+		splints = mini(4, splints + 1)
+		_emit_result(true, "+1 SAM Malleable Ankle Splint", "pickup")
+		return "+1 SAM Ankle Splint"
+	if loot_kind == "antibiotics":
+		antibiotics = mini(8, antibiotics + 2)
+		_emit_result(true, "+2 Antibiotics & Charcoal Tabs", "pickup")
+		return "+2 Antibiotics & Charcoal Tabs"
+	if loot_kind == "electrolytes":
+		electrolytes = mini(10, electrolytes + 2)
+		_emit_result(true, "+2 Electrolytes & Painkillers", "pickup")
+		return "+2 Electrolytes & Painkillers"
+	if loot_kind == "hand_warmer":
+		hand_warmers = mini(10, hand_warmers + 2)
+		_emit_result(true, "+2 Chemical Hand Warmers", "pickup")
+		return "+2 Chemical Hand Warmers"
+	if loot_kind == "bivvy_sack":
+		has_bivvy_sack = true
+		_emit_result(true, "Packed Emergency Thermal Bivvy Sack (rest outdoors in [Tab])", "pickup")
+		return "Emergency Thermal Bivvy Sack"
+	if loot_kind == "sleeping_bag":
+		has_sleeping_bag = true
+		_emit_result(true, "Strapped 4-Season -20C Alpine Sleeping Bag to pack", "pickup")
+		return "4-Season Alpine Sleeping Bag"
 	var chk: Dictionary = can_accept_pickup(loot_kind, qty_override)
 	if not bool(chk.get("ok", true)):
 		_emit_result(false, String(chk.get("reason", "Cannot carry more.")), ItemRegistry.get_sfx(loot_kind, "fail"))
