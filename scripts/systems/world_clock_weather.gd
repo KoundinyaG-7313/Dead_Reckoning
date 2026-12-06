@@ -65,14 +65,7 @@ func bind_terrain_material(smat: ShaderMaterial) -> void:
 	_terrain_shader_mat = smat
 	if _terrain_shader_mat != null:
 		_terrain_shader_mat.set_shader_parameter("snow_cover", snow_cover)
-	var target_wet: float = 0.95 if weather == WeatherState.HEAVY_RAIN else (0.72 if (weather == WeatherState.DRIZZLE or weather == WeatherState.SLEET) else (0.35 if weather == WeatherState.DENSE_FOG else 0.12))
-	var target_rip: float = 1.0 if weather == WeatherState.HEAVY_RAIN else (0.55 if (weather == WeatherState.DRIZZLE or weather == WeatherState.SLEET) else 0.0)
-	_rain_wetness_cur = lerpf(_rain_wetness_cur, target_wet, clampf(real_delta * 0.25 + 0.02, 0.01, 1.0))
-	if _terrain_shader_mat != null:
 		_terrain_shader_mat.set_shader_parameter("rain_wetness", _rain_wetness_cur)
-		_terrain_shader_mat.set_shader_parameter("rain_ripple_strength", target_rip)
-	if _water_shader_mat != null:
-		_water_shader_mat.set_shader_parameter("rain_ripple_strength", target_rip)
 
 
 func bind_sky3d(sky3d_node: Node) -> void:
@@ -373,6 +366,14 @@ func _update_season_and_atmosphere(sim_hours: float, real_delta: float, moon_lig
 	snow_cover = lerpf(snow_cover, target_snow, clampf(sim_hours * 0.35 + 0.04, 0.02, 1.0))
 	if _terrain_shader_mat != null:
 		_terrain_shader_mat.set_shader_parameter("snow_cover", snow_cover)
+	var target_wet: float = 0.95 if weather == WeatherState.HEAVY_RAIN else (0.72 if (weather == WeatherState.DRIZZLE or weather == WeatherState.SLEET) else (0.35 if weather == WeatherState.DENSE_FOG else 0.12))
+	var target_rip: float = 1.0 if weather == WeatherState.HEAVY_RAIN else (0.55 if (weather == WeatherState.DRIZZLE or weather == WeatherState.SLEET) else 0.0)
+	_rain_wetness_cur = lerpf(_rain_wetness_cur, target_wet, clampf(real_delta * 0.25 + 0.02, 0.01, 1.0))
+	if _terrain_shader_mat != null:
+		_terrain_shader_mat.set_shader_parameter("rain_wetness", _rain_wetness_cur)
+		_terrain_shader_mat.set_shader_parameter("rain_ripple_strength", target_rip)
+	if _water_shader_mat != null:
+		_water_shader_mat.set_shader_parameter("rain_ripple_strength", target_rip)
 
 	var wp := _get_weather_sky_params()
 	var blend_t: float = clampf(real_delta * 0.45, 0.03, 1.0)
@@ -476,46 +477,58 @@ func _apply_cinematic_forward_plus_lighting(env: Environment, day_factor: float,
 		return
 	# Cinema-grade AgX tonemapping (eliminates harsh blown-out white/orange clipping)
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = lerpf(0.98, 1.06, day_factor)
+	env.tonemap_exposure = lerpf(1.00, 1.08, day_factor)
 	env.tonemap_white = 6.0
 
-	# Subtle filmic softlight glow on flares, headlights, and cabin windows
+	# Subtle filmic softlight HDR glow on flares, headlights, firelight & sunlit mist
 	env.glow_enabled = true
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
-	env.glow_intensity = 0.42
-	env.glow_strength = 0.72
-	env.glow_bloom = 0.14
-	env.glow_hdr_threshold = 1.12
+	env.glow_intensity = 0.45
+	env.glow_strength = 0.78
+	env.glow_bloom = 0.16
+	env.glow_hdr_threshold = 1.08
 
-	# Grounded contact shadows (SSAO) & soft indirect bounce light (SSIL)
+	# REAL-TIME MULTI-BOUNCE RAY-MARCHED GI (SDFGI — 6 Cascades across the 64km world)
+	# Gives true dynamic bounce light from red flares, headlights, cabin stoves, and sky!
+	env.sdfgi_enabled = true
+	env.sdfgi_use_occlusion = true
+	env.sdfgi_read_sky_light = true
+	env.sdfgi_bounce_feedback = 0.65
+	env.sdfgi_cascades = 6
+	env.sdfgi_min_cell_size = 0.25
+	env.sdfgi_energy = 1.15
+	env.sdfgi_normal_bias = 1.10
+	env.sdfgi_probe_bias = 1.10
+
+	# Ultra Contact Shadows (SSAO) & Screen-Space Indirect Bounce (SSIL)
 	env.ssao_enabled = true
-	env.ssao_radius = 1.55
-	env.ssao_intensity = 1.85
-	env.ssao_power = 1.55
-	env.ssao_detail = 0.45
+	env.ssao_radius = 1.85
+	env.ssao_intensity = 2.15
+	env.ssao_power = 1.65
+	env.ssao_detail = 0.70
 	env.ssil_enabled = true
-	env.ssil_radius = 4.2
-	env.ssil_intensity = 0.65
+	env.ssil_radius = 5.5
+	env.ssil_intensity = 0.92
 
-	# Screen-Space Reflections (SSR) for lifelike wet asphalt puddles, flooded ruts & mountain rivers
+	# Max-Quality Screen-Space Reflections (SSR) for mirror-sharp wet roads, metal & rivers
 	env.ssr_enabled = true
-	env.ssr_max_steps = 48
-	env.ssr_fade_in = 0.15
-	env.ssr_fade_out = 1.65
-	env.ssr_depth_tolerance = 0.25
+	env.ssr_max_steps = 96
+	env.ssr_fade_in = 0.08
+	env.ssr_fade_out = 2.0
+	env.ssr_depth_tolerance = 0.16
 
-	# Forward+ Volumetric Fog for real 3D light shafts through rain, mist & snow
+	# Ultra Forward+ Volumetric Fog with GI injection for true 3D light shafts
 	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = clampf(fog_density_target * 2.2, 0.0045, 0.036)
-	env.volumetric_fog_albedo = Color(0.56, 0.62, 0.68).lerp(Color(0.74, 0.79, 0.85), day_factor)
-	env.volumetric_fog_anisotropy = 0.62
-	env.volumetric_fog_length = 110.0
-	env.volumetric_fog_gi_inject = 0.85
+	env.volumetric_fog_density = clampf(fog_density_target * 2.0, 0.0045, 0.036)
+	env.volumetric_fog_albedo = Color(0.56, 0.62, 0.68).lerp(Color(0.76, 0.81, 0.87), day_factor)
+	env.volumetric_fog_anisotropy = 0.68
+	env.volumetric_fog_length = 140.0
+	env.volumetric_fog_gi_inject = 1.15
+	env.volumetric_fog_sky_affect = 0.85
 	env.volumetric_fog_temporal_reprojection_enabled = true
 
-	# Subtle Pacific Northwest film contrast
+	# Subtle Pacific Northwest cinema contrast
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 1.0
-	env.adjustment_contrast = 1.06
-	env.adjustment_saturation = 0.94
-
+	env.adjustment_contrast = 1.07
+	env.adjustment_saturation = 0.95
