@@ -2,6 +2,7 @@ class_name CascadeAssetBank
 extends RefCounted
 
 const TREE_BASE: String = "res://assets/models/trees/"
+const TREE_HD_BASE: String = "res://assets/models/trees_hd/baked/"
 const FOREST_BASE: String = "res://assets/models/forest/"
 const PROPS_HD_BASE: String = "res://assets/models/props_hd/"
 const PROPS_BASE: String = "res://assets/models/props/"
@@ -79,11 +80,17 @@ func _init_shared_materials() -> void:
 
 
 func _load_tree_buckets() -> void:
+	var pnw_xf := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.50), Vector3.ZERO)
 	var pines: Array[Mesh] = []
-	for i in range(1, 6):
-		var m: Mesh = _extract_tree_mesh(TREE_BASE + "PineTree_%d.fbx" % i, "pine", null)
-		if m != null:
-			pines.append(m)
+	for i in range(1, 4):
+		var raw_m: Mesh = load(TREE_HD_BASE + "pnw_fir_%02d.res" % i) as Mesh
+		if raw_m != null:
+			pines.append(ForestMaterials.normalize_mesh_pivot(raw_m, false, true, 0.04, pnw_xf))
+	if pines.is_empty():
+		for i in range(1, 6):
+			var m: Mesh = _extract_tree_mesh(TREE_BASE + "PineTree_%d.fbx" % i, "pine", null)
+			if m != null:
+				pines.append(m)
 	buckets["pine"] = pines
 
 	var normals: Array[Mesh] = []
@@ -103,17 +110,30 @@ func _load_tree_buckets() -> void:
 	var deads: Array[Mesh] = []
 	var dead_chars: Array[Mesh] = []
 	var dead_pales: Array[Mesh] = []
-	for i in range(1, 7):
-		var path: String = TREE_BASE + "DeadTree_%d.fbx" % i
-		var m_def: Mesh = _extract_tree_mesh(path, "dead", null)
-		if m_def != null:
-			deads.append(m_def)
-		var m_ch: Mesh = _extract_tree_mesh(path, "dead", mat_dead_char)
-		if m_ch != null:
-			dead_chars.append(m_ch)
-		var m_pa: Mesh = _extract_tree_mesh(path, "dead", mat_dead_pale)
-		if m_pa != null:
-			dead_pales.append(m_pa)
+	for i in range(1, 4):
+		var dm: Mesh = load(TREE_HD_BASE + "pnw_dead_%02d.res" % i) as Mesh
+		if dm != null:
+			var d_norm: Mesh = ForestMaterials.normalize_mesh_pivot(dm, false, true, 0.04, pnw_xf)
+			deads.append(d_norm)
+			var d_ch := d_norm.duplicate() as Mesh
+			var d_pa := d_norm.duplicate() as Mesh
+			for s in range(d_norm.get_surface_count()):
+				d_ch.surface_set_material(s, mat_dead_char)
+				d_pa.surface_set_material(s, mat_dead_pale)
+			dead_chars.append(d_ch)
+			dead_pales.append(d_pa)
+	if deads.is_empty():
+		for i in range(1, 7):
+			var path: String = TREE_BASE + "DeadTree_%d.fbx" % i
+			var m_def: Mesh = _extract_tree_mesh(path, "dead", null)
+			if m_def != null:
+				deads.append(m_def)
+			var m_ch: Mesh = _extract_tree_mesh(path, "dead", mat_dead_char)
+			if m_ch != null:
+				dead_chars.append(m_ch)
+			var m_pa: Mesh = _extract_tree_mesh(path, "dead", mat_dead_pale)
+			if m_pa != null:
+				dead_pales.append(m_pa)
 	buckets["dead"] = deads
 	buckets["dead_char"] = dead_chars
 	buckets["dead_pale"] = dead_pales
@@ -155,7 +175,10 @@ func _load_forest_gltf_buckets() -> void:
 	quivers.append_array(_extract_gltf_meshes(FOREST_BASE + "quiver_tree_02/quiver_tree_02.gltf", 0.82, false, [], true, true, 0.0, false))
 	buckets["quiver"] = quivers
 
-	buckets["branch"] = _extract_gltf_meshes(FOREST_BASE + "dry_branches_medium_01/dry_branches_medium_01.gltf", 0.86, false, [], true, true, 0.0, false)
+	var branches: Array[Mesh] = []
+	branches.append_array(_extract_gltf_meshes(FOREST_BASE + "dry_branches_medium_01/dry_branches_medium_01.gltf", 0.86, false, [], true, true, 0.0, false))
+	branches.append_array(_extract_gltf_meshes(FOREST_BASE + "bark_debris_01/bark_debris_01.gltf", 0.88, false, [], true, true, 0.0, false))
+	buckets["branch"] = branches
 	buckets["boulder"] = _extract_gltf_meshes(FOREST_BASE + "boulder_01/boulder_01.gltf", 0.90, false, [], true, true, 0.0, false)
 
 	var rocks: Array[Mesh] = []
