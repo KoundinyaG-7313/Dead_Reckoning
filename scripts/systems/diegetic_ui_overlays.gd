@@ -372,6 +372,10 @@ func _process(delta: float) -> void:
 		if show_hb:
 			_hotbar_strip.modulate.a = 0.94
 			_refresh_hotbar_strip()
+		if _toast_pill != null:
+			var toast_y: float = 0.805 if show_hb else 0.88
+			_toast_pill.anchor_top = toast_y
+			_toast_pill.anchor_bottom = toast_y
 
 	if _clock_meta_lbl != null and _clock != null and active_sheet != ActiveSheet.NONE:
 		_clock_meta_lbl.text = "%s  ·  %s  ·  %s" % [_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string()]

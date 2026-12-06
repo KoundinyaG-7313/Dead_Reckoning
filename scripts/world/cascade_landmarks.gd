@@ -273,13 +273,13 @@ static func _build_crash_site(root: Node3D, assets: CascadeAssetBank, flickers: 
 	_tag_interactable(root, Vector3(1.2, 0.25, 3.3), Vector3(0.5, 0.5, 0.5), "pickup", "Take 5L Diesel Jerrycan", {"pickup_id": "crash_diesel", "loot_kind": "diesel"})
 	_place_gltf(PROPS_HD_BASE + "seadogs_compass/seadogs_compass.gltf", root, "CrashCompassPickup", Vector3(-3.2, 0.08, 1.4), Vector3(0.0, 0.7, 0.0), Vector3.ONE * 1.3)
 	_tag_interactable(root, Vector3(-3.2, 0.18, 1.4), Vector3(0.55, 0.4, 0.55), "pickup", "Pick Up Dropped Lensatic Compass", {"pickup_id": "crash_compass", "loot_kind": "compass"})
-	_spawn_clothing_cache(root, Vector3(2.4, 0.0, 2.1), "crash_gear_1", "trapper_hat", assets, 0.4)
+	_spawn_clothing_cache(root, Vector3(1.1, 0.0, 1.8), "crash_gear_1", "trapper_hat", assets, 0.4)
 	_spawn_clothing_cache(root, Vector3(-2.6, 0.0, -1.8), "crash_gear_2", "grid_fleece", assets, -0.7)
-	_spawn_clothing_cache(root, Vector3(3.1, 0.0, -1.2), "crash_gear_3", "microspikes", assets, 1.1)
+	_spawn_clothing_cache(root, Vector3(-0.9, 0.0, -0.6), "crash_gear_3", "microspikes", assets, 1.1)
 	_spawn_clothing_cache(root, Vector3(-1.4, 0.0, 4.1), "crash_filter", "water_filter", assets, 0.3)
-	_spawn_clothing_cache(root, Vector3(1.6, 0.0, -2.8), "crash_alpine_meal", "alpine_meal", assets, -0.5)
-	_spawn_clothing_cache(root, Vector3(-2.1, 0.0, 2.9), "crash_med_splint", "splint", assets, 0.7)
-	_spawn_clothing_cache(root, Vector3(0.8, 0.0, -3.4), "crash_bivvy", "bivvy_sack", assets, -0.4)
+	_spawn_clothing_cache(root, Vector3(-1.3, 0.0, -3.1), "crash_alpine_meal", "alpine_meal", assets, -0.5)
+	_spawn_clothing_cache(root, Vector3(-2.5, 0.0, 0.2), "crash_med_splint", "splint", assets, 0.7)
+	_spawn_clothing_cache(root, Vector3(-0.6, 0.0, -4.4), "crash_bivvy", "bivvy_sack", assets, -0.4)
 
 
 static func _setup_hinged_passenger_door(van_root: Node3D, van_inst: Node3D) -> void:
@@ -404,7 +404,7 @@ static func _build_river_bridge(root: Node3D, site: Dictionary, sampler: Terrain
 	for end_s in [-1.0, 1.0]:
 		var ab_pos := Vector3(0.0, -1.15, float(end_s) * (br_l * 0.5 + 0.5))
 		_add_box_col(root, ab_pos, Vector3(br_w + 1.4, 2.2, 1.6), assets.mat_concrete)
-		_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "RiverRock_%d" % int(end_s), Vector3(br_w * 0.8 * float(end_s), -2.35, float(end_s) * (br_l * 0.45)), Vector3(0.05, float(end_s) * 1.1, 0.0), Vector3.ONE * 2.25)
+		_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "RiverRock_%d" % int(end_s), Vector3(br_w * 0.68 * float(end_s), -2.85, float(end_s) * (br_l * 0.56)), Vector3(0.05, float(end_s) * 1.1, 0.0), Vector3.ONE * 2.25)
 
 	return Vector3(px, deck_y, pz)
 
@@ -535,8 +535,8 @@ static func _build_safehouse_cabin(root: Node3D, site_id: int, assets: CascadeAs
 		_add_box_col(deck, Vector3(0.0, -0.85, 0.0), Vector3(5.0, 1.7, 4.2), assets.mat_concrete)
 
 	_build_simple_shack_shell(deck, 4.8, 4.0, 2.85, assets, true)
-	var pipe := _make_cyl(0.11, 2.4, assets.mat_rusted_iron)
-	pipe.position = Vector3(-1.55, 2.55, -1.15)
+	var pipe := _make_cyl(0.11, 2.95, assets.mat_rusted_iron)
+	pipe.position = Vector3(-1.55, 2.25, -1.15)
 	deck.add_child(pipe)
 
 	# Interior Poly Haven barrel_stove woodstove & vintage_day_bed cot (ZERO primitive box props)
@@ -571,8 +571,8 @@ static func _build_safehouse_cabin(root: Node3D, site_id: int, assets: CascadeAs
 	_spawn_clothing_cache(root, Vector3(2.8, 0.0, 1.6), "sh_gear_a_%d" % site_id, shg1, assets, 0.3)
 	_spawn_clothing_cache(root, Vector3(-2.8, 0.0, -1.9), "sh_gear_b_%d" % site_id, shg2, assets, -0.6)
 	_spawn_clothing_cache(root, Vector3(2.1, 0.0, -2.2), "sh_rep_%d" % site_id, "repair_kit", assets, 0.9)
-	_spawn_clothing_cache(root, Vector3(-1.8, 0.0, 2.4), "sh_food_%d" % site_id, _pick_gear(CAMPCRAFT_LOOT_POOL, site_id * 7 + 1), assets, 0.6)
-	_spawn_clothing_cache(root, Vector3(0.4, 0.0, 2.6), "sh_med_pack_%d" % site_id, _pick_gear(MEDICAL_LOOT_POOL, site_id * 9 + 2), assets, -0.3)
+	_spawn_clothing_cache(deck, Vector3(-1.85, 0.10, 2.55), "sh_food_%d" % site_id, _pick_gear(CAMPCRAFT_LOOT_POOL, site_id * 7 + 1), assets, 0.6)
+	_spawn_clothing_cache(deck, Vector3(1.85, 0.10, 2.55), "sh_med_pack_%d" % site_id, _pick_gear(MEDICAL_LOOT_POOL, site_id * 9 + 2), assets, -0.3)
 	_place_gltf(PROPS_BASE + "WoodenChair_01/WoodenChair_01.gltf", deck, "CabinChair", Vector3(0.45, 0.10, -0.88), Vector3(0.0, 0.5, 0.0), Vector3.ONE * 0.36)
 	_place_gltf(PROPS_BASE + "caged_hanging_light/caged_hanging_light.gltf", deck, "CabinCeilingLamp", Vector3(0.0, 2.87, 0.0), Vector3.ZERO, Vector3.ONE * 0.72)
 	_place_gltf(PROPS_HD_BASE + "portable_generator/portable_generator.gltf", root, "CabinGen", Vector3(-3.3, 0.0, 0.8), Vector3(0.0, 0.9, 0.0), Vector3.ONE * 1.15)
@@ -810,7 +810,7 @@ static func _build_campsite(root: Node3D, site_id: int, assets: CascadeAssetBank
 	_spawn_clothing_cache(root, Vector3(-2.2, 0.0, -1.5), "camp_gear_b_%d" % site_id, cg2, assets, -0.8)
 	_spawn_clothing_cache(root, Vector3(0.4, 0.0, 2.7), "camp_gear_c_%d" % site_id, cg3, assets, 1.4)
 	_spawn_clothing_cache(root, Vector3(-0.9, 0.0, -2.1), "camp_rep_%d" % site_id, "repair_kit", assets, 0.2)
-	_spawn_clothing_cache(root, Vector3(1.7, 0.0, -1.7), "camp_food_%d" % site_id, _pick_gear(CAMPCRAFT_LOOT_POOL, site_id * 5 + 2), assets, -0.3)
+	_spawn_clothing_cache(root, Vector3(-1.8, 0.0, 0.5), "camp_food_%d" % site_id, _pick_gear(CAMPCRAFT_LOOT_POOL, site_id * 5 + 2), assets, -0.3)
 	_place_gltf(PROPS_HD_BASE + "vintage_oil_lamp/vintage_oil_lamp.gltf", root, "CampLamp", Vector3(1.1, 0.02, 0.4), Vector3.ZERO, Vector3.ONE * 0.72)
 	_place_gltf(PROPS_BASE + "barrel_03/barrel_03.gltf", root, "CampDrum", Vector3(-2.6, 0.0, -1.2), Vector3.ZERO, Vector3.ONE * 1.1)
 
@@ -1103,8 +1103,22 @@ static func _build_simple_shack_shell(parent: Node3D, w: float, d: float, h: flo
 	_add_box_col(parent, Vector3(0.0, -0.08, 0.35), Vector3(w + 0.6, 0.36, d + 1.5), assets.mat_concrete)
 	var wh: float = h + 0.22
 	_add_box_col(parent, Vector3(0.0, wh * 0.5, -d * 0.5), Vector3(w, wh, 0.16), assets.mat_plank)
-	_add_box_col(parent, Vector3(-w * 0.5, wh * 0.5, 0.0), Vector3(0.16, wh, d), assets.mat_plank)
-	_add_box_col(parent, Vector3(w * 0.5, wh * 0.5, 0.0), Vector3(0.16, wh, d), assets.mat_plank)
+	# Side walls with REAL architectural window cutouts (1.16m x 0.88m open apertures!)
+	var win_y0: float = 1.04
+	var win_y1: float = 1.92
+	var win_z0: float = -0.53
+	var win_z1: float = 0.63
+	for sx in [-w * 0.5, w * 0.5]:
+		# Lower wall below window sill
+		_add_box_col(parent, Vector3(sx, win_y0 * 0.5, 0.0), Vector3(0.16, win_y0, d), assets.mat_plank)
+		# Upper wall above window lintel
+		var top_h: float = maxf(0.25, wh - win_y1)
+		_add_box_col(parent, Vector3(sx, win_y1 + top_h * 0.5, 0.0), Vector3(0.16, top_h, d), assets.mat_plank)
+		# Rear & front piers flanking the window opening
+		var rear_d: float = maxf(0.15, (win_z0 - (-d * 0.5)))
+		_add_box_col(parent, Vector3(sx, (win_y0 + win_y1) * 0.5, -d * 0.5 + rear_d * 0.5), Vector3(0.16, win_y1 - win_y0, rear_d), assets.mat_plank)
+		var front_d: float = maxf(0.15, (d * 0.5 - win_z1))
+		_add_box_col(parent, Vector3(sx, (win_y0 + win_y1) * 0.5, win_z1 + front_d * 0.5), Vector3(0.16, win_y1 - win_y0, front_d), assets.mat_plank)
 
 	# Corner heavy creosote structural timber posts & top fascia girts
 	for cx in [-w * 0.5, w * 0.5]:
@@ -1130,20 +1144,44 @@ static func _build_simple_shack_shell(parent: Node3D, w: float, d: float, h: flo
 	else:
 		_add_box_col(parent, Vector3(0.0, wh * 0.5, d * 0.5), Vector3(w, wh, 0.16), assets.mat_plank)
 
-	# Framed Multi-Pane Glowing Frosted Windows on Side Walls + Spill Light when Shelters exist
-	var mat_win_glass: StandardMaterial3D = ForestMaterials.build_emissive_material(Color(1.0, 0.72, 0.34), 2.2) if open_doorway else ForestMaterials.build_dark_metal_material(Color(0.08, 0.12, 0.14), 0.12, 0.25)
+	# TRUE Transparent Physical Refractive Glass Windows + Hollow Timber Frames + Interior ReflectionProbe & Real Mirror
+	var mat_win_glass := StandardMaterial3D.new()
+	mat_win_glass.albedo_color = Color(0.76, 0.85, 0.92, 0.18)
+	mat_win_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_win_glass.roughness = 0.035
+	mat_win_glass.metallic = 0.14
+	mat_win_glass.metallic_specular = 0.96
+	mat_win_glass.clearcoat_enabled = true
+	mat_win_glass.clearcoat = 1.0
+	mat_win_glass.clearcoat_roughness = 0.02
+	mat_win_glass.refraction_enabled = true
+	mat_win_glass.refraction_scale = 0.025
+	mat_win_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+
 	for sx in [-w * 0.5, w * 0.5]:
 		var side_sign: float = signf(sx)
-		var win_frame := _make_box(Vector3(0.24, 0.96, 1.24), assets.mat_creosote)
-		win_frame.position = Vector3(sx, 1.48, 0.05)
-		parent.add_child(win_frame)
-		var win_pane := _make_box(Vector3(0.26, 0.80, 1.08), mat_win_glass)
+		# Hollow 4-piece wooden window casing (top, bottom sill, left jamb, right jamb)
+		var sill := _make_box(Vector3(0.26, 0.07, 1.24), assets.mat_creosote)
+		sill.position = Vector3(sx, 1.04, 0.05)
+		parent.add_child(sill)
+		var head_bar := _make_box(Vector3(0.24, 0.07, 1.24), assets.mat_creosote)
+		head_bar.position = Vector3(sx, 1.92, 0.05)
+		parent.add_child(head_bar)
+		var jamb_a := _make_box(Vector3(0.24, 0.92, 0.07), assets.mat_creosote)
+		jamb_a.position = Vector3(sx, 1.48, -0.53)
+		parent.add_child(jamb_a)
+		var jamb_b := _make_box(Vector3(0.24, 0.92, 0.07), assets.mat_creosote)
+		jamb_b.position = Vector3(sx, 1.48, 0.63)
+		parent.add_child(jamb_b)
+		# Real see-through thin glass sheet (lets sun/moonlight & outside rain show right through!)
+		var win_pane := _make_box(Vector3(0.025, 0.84, 1.12), mat_win_glass)
 		win_pane.position = Vector3(sx, 1.48, 0.05)
+		win_pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(win_pane)
-		var mullion_v := _make_box(Vector3(0.28, 0.82, 0.06), assets.mat_creosote)
+		var mullion_v := _make_box(Vector3(0.08, 0.86, 0.05), assets.mat_creosote)
 		mullion_v.position = Vector3(sx, 1.48, 0.05)
 		parent.add_child(mullion_v)
-		var mullion_h := _make_box(Vector3(0.28, 0.06, 1.10), assets.mat_creosote)
+		var mullion_h := _make_box(Vector3(0.08, 0.05, 1.14), assets.mat_creosote)
 		mullion_h.position = Vector3(sx, 1.48, 0.05)
 		parent.add_child(mullion_h)
 		if open_doorway:
@@ -1158,6 +1196,20 @@ static func _build_simple_shack_shell(parent: Node3D, w: float, d: float, h: flo
 
 	# Front overhanging porch deck + porch awning posts & rails for full cabins (w >= 4.0m)
 	if w >= 4.0 and open_doorway:
+		# True 1:1 Real-Time Cabin Wall Mirror on rear wall (reflects player, flashlight & room!)
+		var cabin_mirror := PlanarMirror.new()
+		cabin_mirror.name = "CabinWallMirror"
+		cabin_mirror.position = Vector3(0.0, 1.54, -d * 0.5 + 0.12)
+		parent.add_child(cabin_mirror)
+		# Interior Box-Projected ReflectionProbe for realistic glass, woodstove & metal reflections
+		var rprobe := ReflectionProbe.new()
+		rprobe.position = Vector3(0.0, wh * 0.5, 0.0)
+		rprobe.size = Vector3(w + 1.2, wh + 0.8, d + 1.2)
+		rprobe.box_projection = true
+		rprobe.interior = true
+		rprobe.enable_shadows = true
+		rprobe.intensity = 1.05
+		parent.add_child(rprobe)
 		var porch_z: float = d * 0.5 + 0.95
 		for px_p in [-w * 0.44, w * 0.44]:
 			var ppost := _make_cyl(0.085, h + 0.05, assets.mat_creosote)
@@ -1169,7 +1221,7 @@ static func _build_simple_shack_shell(parent: Node3D, w: float, d: float, h: flo
 		var porch_rail_r := _make_box(Vector3(w * 0.34, 0.08, 0.08), assets.mat_creosote)
 		porch_rail_r.position = Vector3(w * 0.28, 0.88, porch_z)
 		parent.add_child(porch_rail_r)
-		_place_gltf(PROPS_HD_BASE + "wooden_ladder/wooden_ladder.gltf", parent, "CabinWallLadder", Vector3(w * 0.5 + 0.18, 0.0, -0.45), Vector3(0.0, PI * 0.5, -0.18), Vector3(0.88, 2.20, 0.88))
+		_place_gltf(PROPS_HD_BASE + "wooden_ladder/wooden_ladder.gltf", parent, "CabinWallLadder", Vector3(w * 0.5 + 0.18, 0.0, -1.32), Vector3(0.0, PI * 0.5, -0.18), Vector3(0.88, 2.20, 0.88))
 
 	# Roof rafters, fascia trim & corrugated metal roof sheets
 	var roof := _make_box(Vector3(w + 0.95, 0.10, d + 2.15), assets.mat_corrugated)
@@ -1463,4 +1515,8 @@ static func _spawn_clothing_cache(parent: Node3D, pos: Vector3, pickup_id: Strin
 		var gs: Dictionary = ItemRegistry.get_gear_spec(gear_id)
 		prompt_txt = "Take %s [%s]" % [label_name, String(gs.get("tier", "GEAR"))]
 	_tag_interactable(parent, pos + Vector3(0.0, 0.24, 0.0), Vector3(0.75, 0.55, 0.75), "pickup", prompt_txt, {"pickup_id": pickup_id, "loot_kind": gear_id})
+
+
+
+
 
