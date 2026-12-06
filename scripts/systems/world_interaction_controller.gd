@@ -301,7 +301,9 @@ func _format_interact_prompt(target: Node, dist_m: float) -> String:
 			return "[E] %s (%s · Power Ready)" % [base_lbl, dist_str]
 		"stove":
 			if _inventory != null and _inventory.raw_water_liters > 0.05:
-				return "[E] Warm Up & Boil %.1fL Creek Water (%s)" % [_inventory.raw_water_liters, dist_str]
+				return "[E] Warm Up & Boil %.1fL Untreated Water (%s)" % [_inventory.raw_water_liters, dist_str]
+			if _inventory != null and _inventory.alpine_meals > 0 and _inventory.clean_water_liters >= 0.35:
+				return "[E] Warm Up & Cook Freeze-Dried Alpine Meal (%s)" % dist_str
 			return "[E] %s (%s)" % [base_lbl, dist_str]
 		_:
 			return "[E] %s (%s)" % [base_lbl, dist_str]
@@ -316,6 +318,8 @@ func _check_creek_water_proximity() -> String:
 	var sp := _sampler.sample_point(wp.x, wp.z)
 	if float(sp["river_dist"]) < float(sp["river_half_width"]) + 1.8:
 		return "[E] Fill Canteen (Untreated Creek Water)"
+	if _clock != null and _clock.snow_cover >= 0.25 and _inventory != null and (_inventory.clean_water_liters + _inventory.raw_water_liters) < 4.8:
+		return "[E] Pack Snow into Canteen (Needs Boiling / Purifying)"
 	return ""
 
 

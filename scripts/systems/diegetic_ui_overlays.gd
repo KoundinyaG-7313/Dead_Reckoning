@@ -86,6 +86,8 @@ var _hotbar_assign_btns: Array[Button] = []
 var _gear_summary_lbl: Label = null
 var _gear_slot_btns: Dictionary = {}
 var _gear_repair_btn: Button = null
+var _camp_water_lbl: Label = null
+var _camp_btns: Dictionary = {}
 var _hotbar_strip: PanelContainer
 var _hotbar_strip_slots: Array[Dictionary] = []
 var _hotbar_strip_timer: float = 0.0
@@ -827,6 +829,75 @@ func _build_re3_inventory_view() -> void:
 		qbtn.add_child(ql)
 		_quick_nodes[qd["key"]] = {"id": iid, "btn": qbtn, "icon": qtr}
 
+	# 3b. Right Lower Provisions, Water Safety & Field Campcraft Panel (Phase 4B)
+	var camp_panel := PanelContainer.new()
+	camp_panel.anchor_left = 0.71; camp_panel.anchor_right = 0.97
+	camp_panel.anchor_top = 0.62; camp_panel.anchor_bottom = 0.91
+	var cp_sb := StyleBoxFlat.new()
+	cp_sb.bg_color = Color(0.05, 0.07, 0.09, 0.72)
+	cp_sb.border_color = Color(0.45, 0.52, 0.58, 0.35)
+	cp_sb.set_border_width_all(1)
+	cp_sb.set_content_margin_all(9)
+	camp_panel.add_theme_stylebox_override("panel", cp_sb)
+	_inv_root.add_child(camp_panel)
+
+	var camp_vb := VBoxContainer.new()
+	camp_vb.add_theme_constant_override("separation", 4)
+	camp_panel.add_child(camp_vb)
+
+	var camp_hdr := Label.new()
+	camp_hdr.text = "PROVISIONS & FIELD CAMPCRAFT"
+	DetourUITheme.style_label(camp_hdr, DetourUITheme.FONT_MONO_BOLD, 11, DetourUITheme.C_BONE)
+	camp_vb.add_child(camp_hdr)
+
+	_camp_water_lbl = Label.new()
+	_camp_water_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	DetourUITheme.style_label(_camp_water_lbl, DetourUITheme.FONT_TECH, 10, DetourUITheme.C_SILVER)
+	camp_vb.add_child(_camp_water_lbl)
+
+	var camp_grid := GridContainer.new()
+	camp_grid.columns = 2
+	camp_grid.add_theme_constant_override("h_separation", 5)
+	camp_grid.add_theme_constant_override("v_separation", 4)
+	camp_vb.add_child(camp_grid)
+
+	_camp_btns.clear()
+	var camp_defs: Array[Dictionary] = [
+		{"k": "mre", "txt": "MRE"},
+		{"k": "stew", "txt": "STEW"},
+		{"k": "mix", "txt": "TRAIL MIX"},
+		{"k": "alpine", "txt": "COOK ALPINE"},
+		{"k": "raw", "txt": "DRINK RAW"},
+		{"k": "tabs", "txt": "PURIFY TABS"},
+		{"k": "filter", "txt": "PUMP FILTER"},
+		{"k": "stove", "txt": "CAMP STOVE"},
+	]
+	for cd in camp_defs:
+		var ck: String = String(cd["k"])
+		var cbtn := Button.new()
+		cbtn.text = String(cd["txt"])
+		cbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cbtn.custom_minimum_size = Vector2(0, 26)
+		DetourUITheme.style_clean_button(cbtn, DetourUITheme.C_BONE, 10)
+		cbtn.pressed.connect(func():
+			if _inventory == null:
+				return
+			match ck:
+				"mre": _inventory.eat_ration()
+				"stew": _inventory.eat_canned_stew()
+				"mix": _inventory.eat_trail_mix()
+				"alpine": _inventory.cook_alpine_meal(false)
+				"raw": _inventory.drink_raw_water()
+				"tabs": _inventory.purify_with_tabs()
+				"filter": _inventory.purify_with_filter()
+				"stove":
+					var has_snow: bool = (_clock != null and _clock.snow_cover >= 0.25)
+					_inventory.use_camp_stove(has_snow)
+			_refresh_inventory_view()
+		)
+		camp_grid.add_child(cbtn)
+		_camp_btns[ck] = cbtn
+
 	# 4. Bottom Center Item Title + Hairline Divider + Description
 	var desc_box := VBoxContainer.new()
 	desc_box.anchor_left = 0.30; desc_box.anchor_right = 0.70
@@ -1049,6 +1120,36 @@ func _refresh_inventory_view() -> void:
 	if _gear_repair_btn != null:
 		_gear_repair_btn.text = "PATCH MOST WORN GEAR  (KITS: %d)" % _inventory.repair_kits
 		_gear_repair_btn.disabled = (_inventory.repair_kits <= 0)
+	if _camp_water_lbl != null:
+		var ill_txt: String = " · ILLNESS (%.1fh)" % _inventory.waterborne_illness_hours if _inventory.waterborne_illness_hours > 0.05 else ""
+		_camp_water_lbl.text = "CLEAN %.1fL · RAW %.1fL / 5.0L · FUEL %d%s" % [
+			_inventory.clean_water_liters, _inventory.raw_water_liters, _inventory.stove_fuel_burns, ill_txt
+		]
+		_camp_water_lbl.add_theme_color_override("font_color", DetourUITheme.C_DANGER_RED if ill_txt != "" else DetourUITheme.C_SILVER)
+	if _camp_btns.has("mre"):
+		(_camp_btns["mre"] as Button).text = "MRE (%d)" % _inventory.rations
+		(_camp_btns["mre"] as Button).disabled = (_inventory.rations <= 0)
+	if _camp_btns.has("stew"):
+		(_camp_btns["stew"] as Button).text = "STEW (%d)" % _inventory.canned_stew
+		(_camp_btns["stew"] as Button).disabled = (_inventory.canned_stew <= 0)
+	if _camp_btns.has("mix"):
+		(_camp_btns["mix"] as Button).text = "TRAIL MIX (%d)" % _inventory.trail_mix
+		(_camp_btns["mix"] as Button).disabled = (_inventory.trail_mix <= 0)
+	if _camp_btns.has("alpine"):
+		(_camp_btns["alpine"] as Button).text = "ALPINE (%d)" % _inventory.alpine_meals
+		(_camp_btns["alpine"] as Button).disabled = (_inventory.alpine_meals <= 0)
+	if _camp_btns.has("raw"):
+		(_camp_btns["raw"] as Button).text = "DRINK RAW (%.1fL)" % _inventory.raw_water_liters
+		(_camp_btns["raw"] as Button).disabled = (_inventory.raw_water_liters < 0.25)
+	if _camp_btns.has("tabs"):
+		(_camp_btns["tabs"] as Button).text = "TABS (%d)" % _inventory.purification_tabs
+		(_camp_btns["tabs"] as Button).disabled = (_inventory.purification_tabs <= 0 or _inventory.raw_water_liters <= 0.05)
+	if _camp_btns.has("filter"):
+		(_camp_btns["filter"] as Button).text = "FILTER (%dL)" % _inventory.water_filter_uses if _inventory.has_water_filter else "NO FILTER"
+		(_camp_btns["filter"] as Button).disabled = (not _inventory.has_water_filter or _inventory.water_filter_uses <= 0 or _inventory.raw_water_liters <= 0.05)
+	if _camp_btns.has("stove"):
+		(_camp_btns["stove"] as Button).text = "STOVE (%d)" % _inventory.stove_fuel_burns if _inventory.has_camp_stove else "NO STOVE"
+		(_camp_btns["stove"] as Button).disabled = (not _inventory.has_camp_stove or _inventory.stove_fuel_burns <= 0)
 
 	_update_item_description(_selected_item_id)
 

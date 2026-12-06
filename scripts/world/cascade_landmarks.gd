@@ -14,6 +14,10 @@ const CAMP_GEAR_POOL: Array[String] = [
 	"wool_scarf", "snow_gaiters", "microspikes",
 ]
 
+const CAMPCRAFT_LOOT_POOL: Array[String] = [
+	"canned_stew", "trail_mix", "alpine_meal", "purification_tabs", "water_filter", "stove_fuel", "camp_stove",
+]
+
 const ALPINE_GEAR_POOL: Array[String] = [
 	"alpine_hood", "thermal_balaclava", "alpine_down_parka", "belay_anorak", "storm_shell",
 	"merino_base_pro", "grid_fleece", "wool_mackinaw",
@@ -268,6 +272,8 @@ static func _build_crash_site(root: Node3D, assets: CascadeAssetBank, flickers: 
 	_spawn_clothing_cache(root, Vector3(2.4, 0.0, 2.1), "crash_gear_1", "trapper_hat", assets, 0.4)
 	_spawn_clothing_cache(root, Vector3(-2.6, 0.0, -1.8), "crash_gear_2", "grid_fleece", assets, -0.7)
 	_spawn_clothing_cache(root, Vector3(3.1, 0.0, -1.2), "crash_gear_3", "microspikes", assets, 1.1)
+	_spawn_clothing_cache(root, Vector3(-1.4, 0.0, 4.1), "crash_filter", "water_filter", assets, 0.3)
+	_spawn_clothing_cache(root, Vector3(1.6, 0.0, -2.8), "crash_alpine_meal", "alpine_meal", assets, -0.5)
 
 
 static func _setup_hinged_passenger_door(van_root: Node3D, van_inst: Node3D) -> void:
@@ -559,6 +565,7 @@ static func _build_safehouse_cabin(root: Node3D, site_id: int, assets: CascadeAs
 	_spawn_clothing_cache(root, Vector3(2.8, 0.0, 1.6), "sh_gear_a_%d" % site_id, shg1, assets, 0.3)
 	_spawn_clothing_cache(root, Vector3(-2.8, 0.0, -1.9), "sh_gear_b_%d" % site_id, shg2, assets, -0.6)
 	_spawn_clothing_cache(root, Vector3(2.1, 0.0, -2.2), "sh_rep_%d" % site_id, "repair_kit", assets, 0.9)
+	_spawn_clothing_cache(root, Vector3(-1.8, 0.0, 2.4), "sh_food_%d" % site_id, _pick_gear(CAMPCRAFT_LOOT_POOL, site_id * 7 + 1), assets, 0.6)
 	_place_gltf(PROPS_BASE + "WoodenChair_01/WoodenChair_01.gltf", deck, "CabinChair", Vector3(0.45, 0.10, -0.88), Vector3(0.0, 0.5, 0.0), Vector3.ONE * 0.36)
 	_place_gltf(PROPS_BASE + "caged_hanging_light/caged_hanging_light.gltf", deck, "CabinCeilingLamp", Vector3(0.0, 2.87, 0.0), Vector3.ZERO, Vector3.ONE * 0.72)
 	_place_gltf(PROPS_HD_BASE + "portable_generator/portable_generator.gltf", root, "CabinGen", Vector3(-3.3, 0.0, 0.8), Vector3(0.0, 0.9, 0.0), Vector3.ONE * 1.15)
@@ -795,6 +802,7 @@ static func _build_campsite(root: Node3D, site_id: int, assets: CascadeAssetBank
 	_spawn_clothing_cache(root, Vector3(-2.2, 0.0, -1.5), "camp_gear_b_%d" % site_id, cg2, assets, -0.8)
 	_spawn_clothing_cache(root, Vector3(0.4, 0.0, 2.7), "camp_gear_c_%d" % site_id, cg3, assets, 1.4)
 	_spawn_clothing_cache(root, Vector3(-0.9, 0.0, -2.1), "camp_rep_%d" % site_id, "repair_kit", assets, 0.2)
+	_spawn_clothing_cache(root, Vector3(1.7, 0.0, -1.7), "camp_food_%d" % site_id, _pick_gear(CAMPCRAFT_LOOT_POOL, site_id * 5 + 2), assets, -0.3)
 	_place_gltf(PROPS_HD_BASE + "vintage_oil_lamp/vintage_oil_lamp.gltf", root, "CampLamp", Vector3(1.1, 0.02, 0.4), Vector3.ZERO, Vector3.ONE * 0.72)
 	_place_gltf(PROPS_BASE + "barrel_03/barrel_03.gltf", root, "CampDrum", Vector3(-2.6, 0.0, -1.2), Vector3.ZERO, Vector3.ONE * 1.1)
 
@@ -894,6 +902,7 @@ static func _build_ranger_outpost(root: Node3D, site: Dictionary, assets: Cascad
 	_spawn_clothing_cache(root, Vector3(-4.5, 0.0, -2.4), "ro_gear_b_%d" % sid, rog2, assets, -1.1)
 	_spawn_clothing_cache(root, Vector3(0.5, 0.0, -4.2), "ro_gear_c_%d" % sid, rog3, assets, 0.8)
 	_spawn_clothing_cache(root, Vector3(-3.1, 0.0, 3.0), "ro_rep_%d" % sid, "repair_kit", assets, 0.4)
+	_spawn_clothing_cache(root, Vector3(3.4, 0.0, -2.8), "ro_food_%d" % sid, _pick_gear(CAMPCRAFT_LOOT_POOL, sid * 11 + 3), assets, -0.7)
 
 	var sanc_lt := OmniLight3D.new()
 	sanc_lt.position = Vector3(0.0, 4.4, 1.2)

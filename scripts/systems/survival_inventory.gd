@@ -51,6 +51,16 @@ var has_duffel: bool = true
 var active_tool: int = ToolSlot.FLASHLIGHT
 
 var rations: int = 7            # Vacuum-sealed meals / canned goods (1 week supply)
+var canned_stew: int = 2
+var trail_mix: int = 3
+var alpine_meals: int = 1
+var purification_tabs: int = 4
+var has_water_filter: bool = false
+var water_filter_uses: int = 0
+var has_camp_stove: bool = true
+var stove_fuel_burns: int = 4
+var waterborne_illness_hours: float = 0.0
+var near_heat_source_now: bool = false
 var clean_water_liters: float = 3.5
 var raw_water_liters: float = 0.0
 var medkits: int = 3
@@ -135,6 +145,13 @@ func get_total_weight_kg() -> float:
 		kg += (
 			ItemRegistry.get_unit_weight("rucksack")
 			+ float(rations) * ItemRegistry.get_unit_weight("ration")
+			+ float(canned_stew) * ItemRegistry.get_unit_weight("canned_stew")
+			+ float(trail_mix) * ItemRegistry.get_unit_weight("trail_mix")
+			+ float(alpine_meals) * ItemRegistry.get_unit_weight("alpine_meal")
+			+ float(purification_tabs) * ItemRegistry.get_unit_weight("purification_tabs")
+			+ (ItemRegistry.get_unit_weight("water_filter") if has_water_filter else 0.0)
+			+ (ItemRegistry.get_unit_weight("camp_stove") if has_camp_stove else 0.0)
+			+ ceil(float(stove_fuel_burns) / 4.0) * ItemRegistry.get_unit_weight("stove_fuel")
 			+ (clean_water_liters + raw_water_liters) * ItemRegistry.get_unit_weight("canteen")
 			+ float(medkits) * ItemRegistry.get_unit_weight("medkit")
 			+ float(batteries) * ItemRegistry.get_unit_weight("battery")
@@ -260,6 +277,13 @@ func step_simulation(
 	_sync_legacy_clothing_stats()
 	gear_sum = get_clothing_summary()
 
+	near_heat_source_now = near_lit_stove
+	if waterborne_illness_hours > 0.0:
+		waterborne_illness_hours = maxf(0.0, waterborne_illness_hours - clock_hours_delta)
+		thirst = maxf(0.0, thirst - clock_hours_delta * 7.5)
+		energy = maxf(0.0, energy - clock_hours_delta * 5.0)
+		health = maxf(0.0, health - clock_hours_delta * 1.4)
+
 	if near_lit_stove:
 		warmth = minf(100.0, warmth + real_delta * 8.5)
 	else:
@@ -313,16 +337,126 @@ func eat_ration() -> bool:
 	return _emit_result(true, "Consumed sealed field ration (%d left)." % rations, ItemRegistry.get_sfx("ration", "use"))
 
 
+func eat_canned_stew(heated: bool = false) -> bool:
+	if canned_stew <= 0:
+		return _emit_result(false, "No Canned Stew remaining.", ItemRegistry.get_sfx("canned_stew", "fail"))
+	canned_stew -= 1
+	hunger = minf(100.0, hunger + 38.0)
+	thirst = minf(100.0, thirst + 10.0)
+	energy = minf(100.0, energy + 6.0)
+	var is_warm: bool = heated or near_heat_source_now
+	if is_warm:
+		warmth = minf(100.0, warmth + 10.0)
+		return _emit_result(true, "Ate hot Camp Stew (+38%% hunger, +10%% thirst, +10%% warmth).", ItemRegistry.get_sfx("canned_stew", "use"))
+	return _emit_result(true, "Ate cold Camp Stew (+38%% hunger, +10%% thirst). (%d left)" % canned_stew, ItemRegistry.get_sfx("canned_stew", "use"))
+
+
+func eat_trail_mix() -> bool:
+	if trail_mix <= 0:
+		return _emit_result(false, "No Pemmican & Trail Mix left.", ItemRegistry.get_sfx("trail_mix", "fail"))
+	trail_mix -= 1
+	hunger = minf(100.0, hunger + 22.0)
+	energy = minf(100.0, energy + 16.0)
+	thirst = maxf(0.0, thirst - 6.0)
+	return _emit_result(true, "Ate Trail Mix (+22%% hunger, +16%% energy, -6%% thirst). (%d left)" % trail_mix, ItemRegistry.get_sfx("trail_mix", "use"))
+
+
+func cook_alpine_meal(at_lit_stove: bool = false) -> bool:
+	if alpine_meals <= 0:
+		return _emit_result(false, "No Freeze-Dried Alpine Meals remaining.", ItemRegistry.get_sfx("alpine_meal", "fail"))
+	if clean_water_liters < 0.35:
+		return _emit_result(false, "Need 0.35L clean water to rehydrate Alpine Meal.", ItemRegistry.get_sfx("alpine_meal", "fail"))
+	var use_portable: bool = false
+	if not at_lit_stove and not near_heat_source_now:
+		if has_camp_stove and stove_fuel_burns > 0:
+			use_portable = true
+		else:
+			return _emit_result(false, "Needs boiling water - use a lit cabin stove or Pocket Camp Stove with fuel.", ItemRegistry.get_sfx("alpine_meal", "fail"))
+	alpine_meals -= 1
+	clean_water_liters = maxf(0.0, clean_water_liters - 0.35)
+	if use_portable:
+		stove_fuel_burns = max(0, stove_fuel_burns - 1)
+	hunger = minf(100.0, hunger + 58.0)
+	energy = minf(100.0, energy + 18.0)
+	warmth = minf(100.0, warmth + 16.0)
+	var src_str: String = "on Pocket Camp Stove" if use_portable else "at cabin stove"
+	return _emit_result(true, "Cooked Alpine Meal %s (+58%% hunger, +18%% energy, +16%% warmth)." % src_str, ItemRegistry.get_sfx("alpine_meal", "use"))
+
+
 func drink_water() -> bool:
 	if clean_water_liters < 0.25:
 		if raw_water_liters >= 0.25:
-			return _emit_result(false, "Only untreated creek water left — boil at a stove first.", ItemRegistry.get_sfx("canteen", "fail"))
-		return _emit_result(false, "Canteen is empty — refill at a creek.", ItemRegistry.get_sfx("canteen", "fail"))
+			return _emit_result(false, "Only untreated water left - boil, filter, use tabs, or Drink Raw in [Tab].", ItemRegistry.get_sfx("canteen", "fail"))
+		return _emit_result(false, "Canteen empty - refill at any creek/river or melt snow with Camp Stove.", ItemRegistry.get_sfx("canteen", "fail"))
 	if thirst >= 98.0:
 		return _emit_result(false, "Already hydrated.", ItemRegistry.get_sfx("canteen", "fail"))
 	clean_water_liters = maxf(0.0, clean_water_liters - 0.5)
-	thirst = minf(100.0, thirst + 48.0)
-	return _emit_result(true, "Drank 0.5L clean water (%.1fL left)." % clean_water_liters, ItemRegistry.get_sfx("canteen", "use"))
+	thirst = minf(100.0, thirst + 44.0)
+	return _emit_result(true, "Drank 0.5L clean water (%.1fL clean left)." % clean_water_liters, ItemRegistry.get_sfx("canteen", "use"))
+
+
+func drink_raw_water() -> bool:
+	if raw_water_liters < 0.25:
+		return _emit_result(false, "No untreated water in canteen.", ItemRegistry.get_sfx("canteen", "fail"))
+	raw_water_liters = maxf(0.0, raw_water_liters - 0.5)
+	thirst = minf(100.0, thirst + 32.0)
+	if _rng.randf() < 0.42:
+		waterborne_illness_hours = maxf(waterborne_illness_hours, 6.0)
+		return _emit_result(true, "Drank untreated water - stomach cramps! Contracted Waterborne Illness.", ItemRegistry.get_sfx("canteen", "fail"))
+	return _emit_result(true, "Drank 0.5L untreated water (risky - avoided illness this time).", ItemRegistry.get_sfx("canteen", "use"))
+
+
+func purify_with_tabs() -> bool:
+	if purification_tabs <= 0:
+		return _emit_result(false, "No Iodine Purification Tablets remaining.", ItemRegistry.get_sfx("purification_tabs", "fail"))
+	if raw_water_liters <= 0.05:
+		return _emit_result(false, "No untreated water in canteen to purify.", ItemRegistry.get_sfx("purification_tabs", "fail"))
+	purification_tabs -= 1
+	var treated: float = minf(raw_water_liters, 2.0)
+	raw_water_liters = maxf(0.0, raw_water_liters - treated)
+	clean_water_liters = minf(5.0, clean_water_liters + treated)
+	return _emit_result(true, "Purified %.1fL water with tablet (%d tabs left)." % [treated, purification_tabs], ItemRegistry.get_sfx("purification_tabs", "use"))
+
+
+func purify_with_filter() -> bool:
+	if not has_water_filter:
+		return _emit_result(false, "No Backcountry Pump Filter in pack.", ItemRegistry.get_sfx("water_filter", "fail"))
+	if water_filter_uses <= 0:
+		return _emit_result(false, "Water Filter cartridge clogged - scavenge a fresh filter.", ItemRegistry.get_sfx("water_filter", "fail"))
+	if raw_water_liters <= 0.05:
+		return _emit_result(false, "No untreated water to pump-filter.", ItemRegistry.get_sfx("water_filter", "fail"))
+	var treated: float = minf(raw_water_liters, 1.0)
+	raw_water_liters = maxf(0.0, raw_water_liters - treated)
+	clean_water_liters = minf(5.0, clean_water_liters + treated)
+	water_filter_uses = max(0, water_filter_uses - 1)
+	return _emit_result(true, "Pump-filtered %.1fL clean water (%dL cartridge life left)." % [treated, water_filter_uses], ItemRegistry.get_sfx("water_filter", "use"))
+
+
+func use_camp_stove(snow_available: bool = false) -> bool:
+	if not has_camp_stove:
+		return _emit_result(false, "No Pocket Camp Stove in pack.", ItemRegistry.get_sfx("camp_stove", "fail"))
+	if stove_fuel_burns <= 0:
+		return _emit_result(false, "Camp Stove out of fuel - scavenge an Isobutane Fuel Canister.", ItemRegistry.get_sfx("camp_stove", "fail"))
+	if raw_water_liters > 0.05:
+		stove_fuel_burns -= 1
+		var amt: float = raw_water_liters
+		clean_water_liters = minf(5.0, clean_water_liters + amt)
+		raw_water_liters = 0.0
+		warmth = minf(100.0, warmth + 10.0)
+		return _emit_result(true, "Boiled %.1fL water on Camp Stove (+10%% warmth, %d burns left)." % [amt, stove_fuel_burns], ItemRegistry.get_sfx("camp_stove", "use"))
+	if snow_available and (clean_water_liters + raw_water_liters) < 4.9:
+		stove_fuel_burns -= 1
+		var space: float = maxf(0.0, 5.0 - clean_water_liters - raw_water_liters)
+		var melted: float = minf(1.5, space)
+		clean_water_liters += melted
+		warmth = minf(100.0, warmth + 10.0)
+		return _emit_result(true, "Melted & boiled %.1fL snow into clean water (%d burns left)." % [melted, stove_fuel_burns], ItemRegistry.get_sfx("camp_stove", "use"))
+	if alpine_meals > 0 and clean_water_liters >= 0.35:
+		return cook_alpine_meal(false)
+	stove_fuel_burns -= 1
+	warmth = minf(100.0, warmth + 18.0)
+	wetness = maxf(0.0, wetness - 12.0)
+	return _emit_result(true, "Warmed hands over Pocket Camp Stove (+18%% warmth, %d burns left)." % stove_fuel_burns, ItemRegistry.get_sfx("camp_stove", "use"))
 
 
 func refill_raw_creek_water() -> bool:
@@ -573,6 +707,13 @@ func has_item_available(item_id: String) -> bool:
 		"tools", "mechanic_tools": return has_mechanic_tools
 		"diesel": return diesel_liters > 0.1
 		"repair_kit": return repair_kits > 0
+		"canned_stew": return canned_stew > 0
+		"trail_mix": return trail_mix > 0
+		"alpine_meal": return alpine_meals > 0
+		"purification_tabs": return purification_tabs > 0
+		"water_filter": return has_water_filter and water_filter_uses > 0
+		"camp_stove": return has_camp_stove and stove_fuel_burns > 0
+		"stove_fuel": return stove_fuel_burns > 0
 		"usgs_map": return has_usgs_map
 		"logbook": return has_logbook
 	return false
@@ -671,6 +812,30 @@ func can_accept_pickup(loot_kind: String, qty_override: float = -1.0) -> Diction
 			add_qty = 1.0 if add_qty <= 0.0 else add_qty
 			if float(repair_kits) + add_qty > ItemRegistry.get_max_qty("repair_kit"):
 				return {"ok": false, "reason": "Repair kits full."}
+		"canned_stew":
+			add_qty = 1.0 if add_qty <= 0.0 else add_qty
+			if float(canned_stew) + add_qty > ItemRegistry.get_max_qty("canned_stew"):
+				return {"ok": false, "reason": "No room for more Canned Stew."}
+		"trail_mix":
+			add_qty = 2.0 if add_qty <= 0.0 else add_qty
+			if float(trail_mix) + add_qty > ItemRegistry.get_max_qty("trail_mix"):
+				return {"ok": false, "reason": "Trail Mix pocket full."}
+		"alpine_meal":
+			add_qty = 1.0 if add_qty <= 0.0 else add_qty
+			if float(alpine_meals) + add_qty > ItemRegistry.get_max_qty("alpine_meal"):
+				return {"ok": false, "reason": "Alpine Meal pouch full."}
+		"purification_tabs":
+			add_qty = 4.0 if add_qty <= 0.0 else add_qty
+			if float(purification_tabs) + add_qty > ItemRegistry.get_max_qty("purification_tabs"):
+				return {"ok": false, "reason": "Purification tablets full."}
+		"water_filter":
+			return {"ok": true, "reason": ""}
+		"camp_stove":
+			return {"ok": true, "reason": ""}
+		"stove_fuel":
+			add_qty = 1.0 if add_qty <= 0.0 else add_qty
+			if ceil(float(stove_fuel_burns) / 4.0) + add_qty > ItemRegistry.get_max_qty("stove_fuel"):
+				return {"ok": false, "reason": "Fuel canister pouch full."}
 
 	var add_kg: float = ItemRegistry.get_unit_weight(norm_id) * maxf(1.0, add_qty)
 	if get_total_weight_kg() + add_kg > get_max_carry_weight_kg() + 2.5:
@@ -771,6 +936,36 @@ func grant_pickup(loot_kind: String, qty_override: float = -1.0) -> String:
 		repair_kits += 1
 		_emit_result(true, "+1 Field Repair Kit", "pickup")
 		return "+1 Field Repair Kit"
+	if loot_kind == "canned_stew":
+		canned_stew += 1
+		_emit_result(true, "+1 Hearty Camp Stew", "pickup")
+		return "+1 Hearty Camp Stew"
+	if loot_kind == "trail_mix":
+		trail_mix += 2
+		_emit_result(true, "+2 Pemmican & Trail Mix", "pickup")
+		return "+2 Pemmican & Trail Mix"
+	if loot_kind == "alpine_meal":
+		alpine_meals += 1
+		_emit_result(true, "+1 Freeze-Dried Alpine Meal", "pickup")
+		return "+1 Freeze-Dried Alpine Meal"
+	if loot_kind == "purification_tabs":
+		purification_tabs = mini(24, purification_tabs + 4)
+		_emit_result(true, "+4 Iodine Purification Tablets", "pickup")
+		return "+4 Iodine Purification Tablets"
+	if loot_kind == "water_filter":
+		has_water_filter = true
+		water_filter_uses = 15
+		_emit_result(true, "Equipped Backcountry Pump Filter (15L cartridge)", "pickup")
+		return "Backcountry Pump Filter (15L)"
+	if loot_kind == "camp_stove":
+		has_camp_stove = true
+		stove_fuel_burns = mini(32, stove_fuel_burns + 4)
+		_emit_result(true, "Picked up Pocket Camp Stove (+4 fuel burns)", "pickup")
+		return "Pocket Camp Stove (+4 burns)"
+	if loot_kind == "stove_fuel":
+		stove_fuel_burns = mini(32, stove_fuel_burns + 4)
+		_emit_result(true, "+1 Isobutane Fuel Canister (+4 burns)", "pickup")
+		return "+1 Isobutane Fuel Canister"
 	var chk: Dictionary = can_accept_pickup(loot_kind, qty_override)
 	if not bool(chk.get("ok", true)):
 		_emit_result(false, String(chk.get("reason", "Cannot carry more.")), ItemRegistry.get_sfx(loot_kind, "fail"))
