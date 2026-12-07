@@ -95,16 +95,26 @@ func _load_tree_buckets() -> void:
 
 	var normals: Array[Mesh] = []
 	for i in range(1, 4):
-		var m: Mesh = _extract_tree_mesh(TREE_BASE + "NormalTree_%d.fbx" % i, "normal", null)
-		if m != null:
-			normals.append(m)
+		var bm: Mesh = load(TREE_HD_BASE + "pnw_broadleaf_%02d.res" % i) as Mesh
+		if bm != null:
+			normals.append(ForestMaterials.normalize_mesh_pivot(bm, false, true, 0.04, Transform3D.IDENTITY))
+	if normals.is_empty():
+		for i in range(1, 4):
+			var m: Mesh = _extract_tree_mesh(TREE_BASE + "NormalTree_%d.fbx" % i, "normal", null)
+			if m != null:
+				normals.append(m)
 	buckets["normal"] = normals
 
 	var birches: Array[Mesh] = []
 	for i in range(1, 3):
-		var m: Mesh = _extract_tree_mesh(TREE_BASE + "BirchTree_%d.fbx" % i, "birch", null)
-		if m != null:
-			birches.append(m)
+		var brm: Mesh = load(TREE_HD_BASE + "pnw_birch_%02d.res" % i) as Mesh
+		if brm != null:
+			birches.append(ForestMaterials.normalize_mesh_pivot(brm, false, true, 0.04, Transform3D.IDENTITY))
+	if birches.is_empty():
+		for i in range(1, 3):
+			var m: Mesh = _extract_tree_mesh(TREE_BASE + "BirchTree_%d.fbx" % i, "birch", null)
+			if m != null:
+				birches.append(m)
 	buckets["birch"] = birches
 
 	var deads: Array[Mesh] = []
@@ -143,11 +153,17 @@ func _load_forest_gltf_buckets() -> void:
 	buckets["fern"] = _extract_gltf_meshes(FOREST_BASE + "fern_02/fern_02.gltf", 0.86, false, [], true, true, 0.0, false)
 	var bushes: Array[Mesh] = []
 	bushes.append_array(_extract_gltf_meshes(FOREST_BASE + "shrub_02/shrub_02.gltf", 0.84, false, [], true, true, 0.0, true))
+	bushes.append_array(_extract_gltf_meshes(FOREST_BASE + "shrub_03/shrub_03.gltf", 0.86, false, [], true, true, 0.0, false))
+	for si in range(1, 4):
+		var sm: Mesh = load(TREE_HD_BASE + "pnw_sapling_%02d.res" % si) as Mesh
+		if sm != null:
+			bushes.append(ForestMaterials.normalize_mesh_pivot(sm, false, true, 0.02, Transform3D.IDENTITY))
 	bushes.append_array(_extract_gltf_meshes(PROPS_HD_BASE + "pine_sapling_medium/pine_sapling_medium.gltf", 0.80, true, ["_LOD1", "_LOD2", "_LOD3"], true, true, 0.02, true))
 	buckets["bush"] = bushes
 
 	var low_s: Array[Mesh] = []
 	low_s.append_array(_extract_gltf_meshes(FOREST_BASE + "shrub_01/shrub_01.gltf", 0.86, false, [], true, true, 0.0, false))
+	low_s.append_array(_extract_gltf_meshes(FOREST_BASE + "shrub_03/shrub_03.gltf", 0.86, false, [], true, true, 0.0, false))
 	low_s.append_array(_extract_gltf_meshes(FOREST_BASE + "shrub_04/shrub_04.gltf", 0.86, false, [], true, true, 0.0, false))
 	buckets["low_shrub"] = low_s
 
@@ -168,6 +184,7 @@ func _load_forest_gltf_buckets() -> void:
 	stumps.append_array(_extract_gltf_meshes(FOREST_BASE + "tree_stump_02/tree_stump_02.gltf", 0.88, false, [], true, true, 0.0, false))
 	stumps.append_array(_extract_gltf_meshes(FOREST_BASE + "single_root/single_root.gltf", 0.88, false, [], true, true, 0.0, false))
 	stumps.append_array(_extract_gltf_meshes(PROPS_HD_BASE + "pine_roots/pine_roots.gltf", 0.86, false, [], true, true, 0.02, false))
+	stumps.append_array(_extract_gltf_meshes(FOREST_BASE + "root_cluster_01/root_cluster_01.gltf", 0.86, false, [], true, true, 0.02, false))
 	buckets["stump"] = stumps
 
 	var quivers: Array[Mesh] = []

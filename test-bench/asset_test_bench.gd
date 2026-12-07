@@ -105,31 +105,61 @@ func _place_light(pos: Vector3, col: Color, energy: float, range_m: float = 14.0
 func _build_comparison_rows() -> void:
 	# --- LEFT (X < 0): LEGACY BASIC ASSETS ---
 	_add_label(Vector3(-12.0, 6.5, -14.0), "LEGACY BASIC ASSETS (Quaternius / Kenney)", Color(1.0, 0.45, 0.35))
-	for i in range(1, 4):
+	for i in range(1, 3):
 		var ps: PackedScene = load("res://assets/models/trees/PineTree_%d.fbx" % i)
 		if ps != null:
 			var t := ps.instantiate() as Node3D
-			t.position = Vector3(-6.0 - float(i) * 4.5, 0.0, -14.0)
+			t.position = Vector3(-4.0 - float(i) * 4.2, 0.0, -14.0)
 			t.scale = Vector3.ONE * 1.4
 			add_child(t)
-	_place_gltf_safe("res://assets/models/kenney/tent_smallOpen.glb", Vector3(-6.0, 0.0, -3.0), Vector3.ONE * 3.1, -0.4)
-	_place_gltf_safe("res://assets/models/kenney/barrier-strong.glb", Vector3(-11.0, 0.0, -3.0), Vector3(3.4, 2.8, 2.8), 0.0)
-	_place_gltf_safe("res://assets/models/kenney/log_stackLarge.glb", Vector3(-15.5, 0.0, -3.0), Vector3.ONE * 2.8, 0.3)
-	_place_gltf_safe("res://assets/models/kenney/truck-green-cargo.glb", Vector3(-20.0, 0.0, -3.0), Vector3.ONE * 3.0, 0.4)
-	_place_light(Vector3(-12.0, 4.5, -7.5), Color(0.85, 0.90, 1.0), 3.0, 22.0)
+	var leg_norm: PackedScene = load("res://assets/models/trees/NormalTree_1.fbx")
+	if leg_norm != null:
+		var tn := leg_norm.instantiate() as Node3D
+		tn.position = Vector3(-16.5, 0.0, -14.0); tn.scale = Vector3.ONE * 1.4; add_child(tn)
+	var leg_birch: PackedScene = load("res://assets/models/trees/BirchTree_1.fbx")
+	if leg_birch != null:
+		var tb := leg_birch.instantiate() as Node3D
+		tb.position = Vector3(-20.8, 0.0, -14.0); tb.scale = Vector3.ONE * 1.4; add_child(tb)
+	_place_gltf_safe("res://assets/models/kenney/tent_smallOpen.glb", Vector3(-5.0, 0.0, -3.0), Vector3.ONE * 3.1, -0.4)
+	_place_gltf_safe("res://assets/models/kenney/barrier-strong.glb", Vector3(-9.5, 0.0, -3.0), Vector3(3.4, 2.8, 2.8), 0.0)
+	_place_gltf_safe("res://assets/models/kenney/log_stackLarge.glb", Vector3(-14.0, 0.0, -3.0), Vector3.ONE * 2.8, 0.3)
+	_place_gltf_safe("res://assets/models/kenney/train-locomotive-c.glb", Vector3(-18.5, 0.0, -3.0), Vector3.ONE * 2.4, 0.4)
+	_place_light(Vector3(-12.0, 4.5, -7.5), Color(0.85, 0.90, 1.0), 3.0, 24.0)
 
 	# --- RIGHT (X > 0): ALAN WAKE HD ASSETS (Poly Haven CC0) ---
-	_add_label(Vector3(12.0, 6.5, -14.0), "ALAN WAKE HD ASSETS (Poly Haven CC0)", Color(0.45, 0.95, 0.62))
+	_add_label(Vector3(16.0, 9.0, -8.5), "ALAN WAKE HD ASSETS (Poly Haven CC0)", Color(0.45, 0.95, 0.62))
 	for i in range(1, 4):
 		var m: Mesh = load("res://assets/models/trees_hd/baked/pnw_fir_%02d.res" % i)
 		if m != null:
 			var mi := MeshInstance3D.new()
 			mi.mesh = m
-			mi.position = Vector3(5.0 + float(i) * 5.2, 0.0, -14.0)
+			mi.position = Vector3(4.5 + float(i) * 4.8, 0.0, -14.0)
 			add_child(mi)
-			_add_label(Vector3(5.0 + float(i) * 5.2, 2.6, -10.5), "pnw_fir_%02d" % i)
+			_add_label(Vector3(4.5 + float(i) * 4.8, 2.6, -10.5), "pnw_fir_%02d" % i)
+	for bi in range(1, 3):
+		var bm: Mesh = load("res://assets/models/trees_hd/baked/pnw_broadleaf_%02d.res" % bi)
+		if bm != null:
+			var bmi := MeshInstance3D.new()
+			bmi.mesh = bm
+			bmi.position = Vector3(19.5 + float(bi) * 4.8, 0.0, -14.0)
+			add_child(bmi)
+			_add_label(Vector3(19.5 + float(bi) * 4.8, 2.6, -10.5), "pnw_broadleaf_%02d" % bi)
+	for brm in range(1, 3):
+		var bmesh: Mesh = load("res://assets/models/trees_hd/baked/pnw_birch_%02d.res" % brm)
+		if bmesh != null:
+			var brmi := MeshInstance3D.new()
+			brmi.mesh = bmesh
+			brmi.position = Vector3(29.5 + float(brm) * 4.6, 0.0, -14.0)
+			add_child(brmi)
+			_add_label(Vector3(29.5 + float(brm) * 4.6, 2.6, -10.5), "pnw_birch_%02d" % brm)
+	var smesh: Mesh = load("res://assets/models/trees_hd/baked/pnw_sapling_01.res")
+	if smesh != null:
+		var smi := MeshInstance3D.new()
+		smi.mesh = smesh
+		smi.position = Vector3(7.0, 0.0, -9.2)
+		add_child(smi)
 
-	_place_gltf_safe("res://assets/models/forest/dead_tree_trunk_02/dead_tree_trunk_02.gltf", Vector3(24.0, 0.0, -14.0), Vector3.ONE * 1.4, 0.4)
+	_place_gltf_safe("res://assets/models/forest/dead_tree_trunk_02/dead_tree_trunk_02.gltf", Vector3(3.5, 0.0, -8.5), Vector3.ONE * 1.4, 0.4)
 	_place_gltf_safe("res://assets/models/forest/bark_debris_01/bark_debris_01.gltf", Vector3(11.0, 0.0, -8.5), Vector3.ONE * 1.5, 0.2)
 
 	# Props showcase row (Z = -3.0 .. +2.0)
@@ -154,6 +184,23 @@ func _build_comparison_rows() -> void:
 	_place_gltf_safe("res://assets/models/props_hd/industrial_caged_sconce/industrial_caged_sconce.gltf", Vector3(19.0, 0.6, 1.5), Vector3.ONE * 2.0, 0.0)
 	_place_gltf_safe("res://assets/models/props_hd/industrial_pipe_lamp/industrial_pipe_lamp.gltf", Vector3(20.8, 0.6, 1.5), Vector3.ONE * 2.0, 0.0)
 	_place_light(Vector3(14.0, 3.0, 3.0), Color(0.85, 0.92, 1.0), 3.0, 18.0)
+
+	# Second showcase row (Z = +6.0): newly added Workshop, Outpost & Forestry CC0 props
+	_place_gltf_safe("res://assets/models/props_hd/metal_office_desk/metal_office_desk.gltf", Vector3(6.5, 0.0, 6.0), Vector3.ONE, 0.0)
+	_place_gltf_safe("res://assets/models/props_hd/television_02/television_02.gltf", Vector3(6.0, 0.79, 6.0), Vector3.ONE * 1.15, 0.2)
+	_place_gltf_safe("res://assets/models/props_hd/service_pistol/service_pistol.gltf", Vector3(6.8, 0.82, 6.1), Vector3.ONE * 1.4, 0.5)
+	_place_gltf_safe("res://assets/models/props_hd/long_life_food/long_life_food.gltf", Vector3(7.1, 0.79, 5.9), Vector3.ONE * 1.3, -0.2)
+	_place_gltf_safe("res://assets/models/props_hd/modified_thermos/modified_thermos.gltf", Vector3(7.35, 0.79, 6.0), Vector3.ONE * 1.3, 0.0)
+	_place_gltf_safe("res://assets/models/props_hd/painted_wooden_bench/painted_wooden_bench.gltf", Vector3(9.8, 0.0, 6.0), Vector3.ONE, 0.15)
+	_place_gltf_safe("res://assets/models/props_hd/portable_welding_cart/portable_welding_cart.gltf", Vector3(12.2, 0.0, 6.0), Vector3.ONE, -0.2)
+	_place_gltf_safe("res://assets/models/props_hd/old_drill_press/old_drill_press.gltf", Vector3(14.2, 0.0, 6.0), Vector3.ONE * 1.2, 0.1)
+	_place_gltf_safe("res://assets/models/props_hd/hand_truck/hand_truck.gltf", Vector3(16.0, 0.0, 6.0), Vector3.ONE, -0.3)
+	_place_gltf_safe("res://assets/models/props_hd/fire_hydrant/fire_hydrant.gltf", Vector3(17.8, 0.0, 6.0), Vector3.ONE * 1.2, 0.0)
+	_place_gltf_safe("res://assets/models/props_hd/metal_trash_can/metal_trash_can.gltf", Vector3(19.4, 0.0, 6.0), Vector3.ONE, 0.25)
+	_place_gltf_safe("res://assets/models/props_hd/propane_tank/propane_tank.gltf", Vector3(20.9, 0.0, 6.0), Vector3.ONE * 1.25, 0.0)
+	_place_gltf_safe("res://assets/models/props_hd/sledgehammer_01/sledgehammer_01.gltf", Vector3(22.2, 0.75, 6.0), Vector3.ONE * 1.2, 0.0)
+	_place_gltf_safe("res://assets/models/props_hd/rusted_spade_01/rusted_spade_01.gltf", Vector3(23.1, 0.55, 6.0), Vector3.ONE * 1.2, 0.0)
+	_place_light(Vector3(14.5, 4.2, 8.2), Color(1.0, 0.84, 0.62), 4.2, 22.0)
 
 
 func _setup_camera() -> void:
