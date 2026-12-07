@@ -64,7 +64,9 @@ static func solve_chunk_props(
 			var lz: float = (float(gz) + rng.randf_range(0.16, 0.84)) * tree_cell
 			var gi: int = _grid_index(lx, lz, grid, stride, step)
 			var site_w: float = site_weights[gi]
-			if site_w > 0.78:
+			if site_w > 0.88:
+				continue
+			if site_w > 0.65 and rng.randf() < (site_w - 0.65) * 2.4:
 				continue
 			var rkind: int = road_kinds[gi]
 			var rdist: float = road_dists[gi]
@@ -160,7 +162,9 @@ static func solve_chunk_props(
 				var lx: float = (float(gx) + rng.randf_range(0.14, 0.86)) * wood_cell
 				var lz: float = (float(gz) + rng.randf_range(0.14, 0.86)) * wood_cell
 				var gi: int = _grid_index(lx, lz, grid, stride, step)
-				if site_weights[gi] > 0.78:
+				if site_weights[gi] > 0.94:
+					continue
+				if site_weights[gi] > 0.72 and rng.randf() < (site_weights[gi] - 0.72) * 3.0:
 					continue
 				if road_kinds[gi] >= 0 and road_dists[gi] < road_hws[gi] + (2.1 if road_kinds[gi] == WorldBlueprint.RouteKind.HIGHWAY_PAVED else 1.5):
 					continue
@@ -194,7 +198,9 @@ static func solve_chunk_props(
 				var lx: float = (float(gx) + rng.randf_range(0.12, 0.88)) * bush_cell
 				var lz: float = (float(gz) + rng.randf_range(0.12, 0.88)) * bush_cell
 				var gi: int = _grid_index(lx, lz, grid, stride, step)
-				if site_weights[gi] > 0.80 or riv_dists[gi] < riv_hws[gi] + 1.2:
+				if site_weights[gi] > 0.95 or riv_dists[gi] < riv_hws[gi] + 1.2:
+					continue
+				if site_weights[gi] > 0.74 and rng.randf() < (site_weights[gi] - 0.74) * 2.8:
 					continue
 				if road_kinds[gi] >= 0 and road_dists[gi] < road_hws[gi] + (1.8 if road_kinds[gi] == WorldBlueprint.RouteKind.HIGHWAY_PAVED else 1.3):
 					continue
@@ -225,7 +231,9 @@ static func solve_chunk_props(
 				var lx: float = (float(gx) + rng.randf_range(0.08, 0.92)) * grass_cell
 				var lz: float = (float(gz) + rng.randf_range(0.08, 0.92)) * grass_cell
 				var gi: int = _grid_index(lx, lz, grid, stride, step)
-				if site_weights[gi] > 0.78:
+				if site_weights[gi] > 0.992:
+					continue
+				if site_weights[gi] > 0.78 and rng.randf() < (site_weights[gi] - 0.78) * 2.2:
 					continue
 				var rkind: int = road_kinds[gi]
 				var rdist: float = road_dists[gi]

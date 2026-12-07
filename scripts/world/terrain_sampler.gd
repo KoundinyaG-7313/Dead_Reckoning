@@ -355,8 +355,8 @@ func _eval_site_list(x: float, z: float, list: Array) -> Dictionary:
 		var rad: float = float(site["radius"])
 		var sp := Vector2(site["pos"].x, site["pos"].z)
 		var d: float = p.distance_to(sp)
-		if d < rad * 2.05:
-			var w: float = 1.0 - smoothstep(rad * 0.85, rad * 2.02, d)
+		if d < rad * 1.65:
+			var w: float = 1.0 - smoothstep(rad * 0.62, rad * 1.62, d)
 			if w > best_w:
 				best_w = w
 				best_y = float(site["pos"].y)
