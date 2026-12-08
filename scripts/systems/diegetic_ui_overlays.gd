@@ -45,7 +45,7 @@ var _reticle_box: Control
 var _reticle_dot: ColorRect
 var _interact_wrap: CenterContainer
 var _interact_pill: PanelContainer
-var _interact_key_icon: TextureRect
+var _interact_key_badge: Control
 var _interact_lbl: Label
 var _bottom_hud_stack: VBoxContainer
 var _toast_wrap: CenterContainer
@@ -88,6 +88,8 @@ var _ecg_status_lbl: Label
 var _ecg_vitals_lbl: Label
 var _quick_nodes: Dictionary = {} # slot_key ("up"|"left"|"right"|"down") -> Dictionary
 var _hotbar_assign_btns: Array[Button] = []
+var _eq_btn: Button = null
+var _drop_btn: Button = null
 var _gear_panel: PanelContainer = null
 var _gear_summary_lbl: Label = null
 var _gear_slot_btns: Dictionary = {}
@@ -105,21 +107,29 @@ var _hotbar_strip_timer: float = 0.0
 # Map / Files / Radio / Compass views
 var _map_panel: PanelContainer
 var _usgs_map: UsgsMapController
+var _map_zoom_btns: Array[Button] = []
 var _map_pencil_btns: Array[Button] = []
 var _map_tool_btns: Array[Button] = []
 var _map_stamp_btns: Array[Button] = []
+var _map_pos_btn: Button
+var _map_undo_btn: Button
+var _map_clr_btn: Button
 var _map_coord_lbl: Label
 var _map_clear_confirm: bool = false
 
 var _files_panel: PanelContainer
 var _paper_sheet_panel: PanelContainer
 var _file_list_box: VBoxContainer
+var _file_entry_btns: Array[Button] = []
+var _radio_jump_btn: Button
 var _file_detail_meta_lbl: Label
 var _file_detail_title_lbl: Label
 var _file_detail_body: RichTextLabel
 var _selected_log_idx: int = 0
 
 var _radio_panel: PanelContainer
+var _radio_tune_btns: Array[Button] = []
+var _radio_toggle_btn: Button
 var _radio_freq_lbl: Label
 var _radio_status_lbl: Label
 var _radio_lock_bar: ProgressBar
@@ -230,8 +240,10 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_clock: World
 		_inventory.equipped_changed.connect(_on_equipped_changed)
 		_inventory.hotbar_changed.connect(_on_hotbar_changed)
 
+	InputRebindService.ensure_actions()
 	_init_3d_thumbnail_studio()
 	_build_all_overlays()
+	_wire_sheet_focus_graphs()
 	if _usgs_map != null:
 		_usgs_map.setup(_blueprint, _sampler, _delta_store, _player, _origin, _inventory)
 
@@ -244,11 +256,15 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_clock: World
 		ui_state.settings_changed.connect(apply_ui_accessibility)
 	if not ui_state.caption_emitted.is_connected(show_caption):
 		ui_state.caption_emitted.connect(show_caption)
+	var inp_svc := InputRebindService.get_service()
+	if not inp_svc.bindings_changed.is_connected(_on_input_bindings_changed):
+		inp_svc.bindings_changed.connect(_on_input_bindings_changed)
 	if not tree_exiting.is_connected(_on_overlays_exiting):
 		tree_exiting.connect(_on_overlays_exiting)
 
 	_update_responsive_layout()
 	apply_ui_accessibility()
+	_on_input_bindings_changed()
 
 
 func _on_overlays_exiting() -> void:
@@ -257,6 +273,9 @@ func _on_overlays_exiting() -> void:
 		ui_state.settings_changed.disconnect(apply_ui_accessibility)
 	if ui_state.caption_emitted.is_connected(show_caption):
 		ui_state.caption_emitted.disconnect(show_caption)
+	var inp_svc := InputRebindService.get_service()
+	if inp_svc.bindings_changed.is_connected(_on_input_bindings_changed):
+		inp_svc.bindings_changed.disconnect(_on_input_bindings_changed)
 
 
 func show_interaction_prompt(visible_dot: bool, hint_text: String = "") -> void:
@@ -266,10 +285,16 @@ func show_interaction_prompt(visible_dot: bool, hint_text: String = "") -> void:
 	_reticle_box.visible = visible_dot and not hide_in_sheet
 	_interact_pill.visible = (hint_text != "") and not hide_in_sheet
 	if hint_text != "":
-		var clean_hint: String = hint_text.replace("[E] ", "")
+		var has_key_prefix: bool = false
+		var clean_hint: String = hint_text
+		if hint_text.begins_with("["):
+			var close_idx: int = hint_text.find("] ")
+			if close_idx > 0 and close_idx <= 8:
+				has_key_prefix = true
+				clean_hint = hint_text.substr(close_idx + 2)
 		_interact_lbl.text = clean_hint
-		if _interact_key_icon != null:
-			_interact_key_icon.visible = ("[E]" in hint_text)
+		if _interact_key_badge != null:
+			_interact_key_badge.visible = has_key_prefix
 
 
 func open_sheet(sheet: int) -> void:
@@ -302,15 +327,20 @@ func open_sheet(sheet: int) -> void:
 	match active_sheet:
 		ActiveSheet.BAG_INSPECT:
 			_refresh_inventory_view()
+			_focus_active_grid_slot()
 		ActiveSheet.USGS_MAP:
 			_play_ui_audio("paper_turn", -4.0)
 			if _usgs_map != null:
 				_usgs_map.on_map_opened()
 			_refresh_map_lighting()
+			if not _map_tool_btns.is_empty():
+				_map_tool_btns[0].call_deferred("grab_focus")
 		ActiveSheet.LOGBOOK:
 			_refresh_files_view()
 		ActiveSheet.RADIO_FACE:
 			_refresh_radio_panel()
+			if not _radio_tune_btns.is_empty():
+				_radio_tune_btns[0].call_deferred("grab_focus")
 
 
 func toggle_compass() -> void:
@@ -325,57 +355,75 @@ func toggle_compass() -> void:
 func _input(event: InputEvent) -> void:
 	if active_sheet == ActiveSheet.NONE:
 		return
-	if not (event is InputEventKey):
+	if event.is_echo() or not event.is_pressed():
 		return
-	var ek: InputEventKey = event as InputEventKey
-	if not ek.pressed or ek.echo:
-		return
-	if ek.keycode == KEY_ESCAPE:
+
+	if event.is_action_pressed("ui_sheet_close"):
 		open_sheet(ActiveSheet.NONE)
 		get_viewport().set_input_as_handled()
-	elif ek.keycode == KEY_Q:
+		return
+	if event.is_action_pressed("ui_sheet_prev"):
 		_cycle_header_tab(-1)
 		get_viewport().set_input_as_handled()
-	elif ek.keycode == KEY_E:
+		return
+	if event.is_action_pressed("ui_sheet_next"):
 		if active_sheet == ActiveSheet.BAG_INSPECT and Input.is_key_pressed(KEY_SHIFT):
 			_trigger_item_action(_selected_item_id)
 		else:
 			_cycle_header_tab(1)
 		get_viewport().set_input_as_handled()
-	elif ek.keycode == KEY_ENTER or ek.keycode == KEY_KP_ENTER:
-		if active_sheet == ActiveSheet.BAG_INSPECT:
-			_trigger_item_action(_selected_item_id)
-			get_viewport().set_input_as_handled()
-	elif ek.keycode == KEY_U:
-		if active_sheet == ActiveSheet.BAG_INSPECT and _player != null:
+		return
+
+	if active_sheet == ActiveSheet.BAG_INSPECT and event.is_action_pressed("ui_drop_item"):
+		if _player != null:
 			var wic := _player.get_parent().get_node_or_null("WorldInteractionController")
 			if wic != null and wic.has_method("drop_inventory_item"):
 				wic.drop_inventory_item(_selected_item_id)
 			_refresh_inventory_view()
-			get_viewport().set_input_as_handled()
-	elif active_sheet == ActiveSheet.BAG_INSPECT and ek.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_A, KEY_D, KEY_W, KEY_S]:
-		var step_dir: int = -1 if ek.keycode in [KEY_LEFT, KEY_A, KEY_UP, KEY_W] else 1
-		if ek.keycode in [KEY_UP, KEY_W]:
-			step_dir = -3
-		elif ek.keycode in [KEY_DOWN, KEY_S]:
-			step_dir = 3
-		_move_grid_selection(step_dir)
 		get_viewport().set_input_as_handled()
-
-
-func _move_grid_selection(delta_idx: int) -> void:
-	var ids: Array[String] = []
-	for s in _grid_slots:
-		var sid: String = String(s["id"])
-		if sid != "" and not sid in ids:
-			ids.append(sid)
-	if ids.is_empty():
 		return
-	var cur: int = ids.find(_selected_item_id)
-	if cur == -1:
-		cur = 0
-	_selected_item_id = ids[posmod(cur + delta_idx, ids.size())]
-	_refresh_inventory_view()
+
+	if event.is_action_pressed("ui_activate_item"):
+		var fo: Control = get_viewport().gui_get_focus_owner()
+		if fo is Button:
+			var is_builtin_accept: bool = (event is InputEventKey and ((event as InputEventKey).keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]))
+			if not is_builtin_accept:
+				(fo as Button).pressed.emit()
+				get_viewport().set_input_as_handled()
+			return
+		elif active_sheet == ActiveSheet.BAG_INSPECT:
+			_trigger_item_action(_selected_item_id)
+			get_viewport().set_input_as_handled()
+			return
+
+	# Allow WASD in addition to Arrow keys / Controller D-Pad for native Control focus navigation
+	if event is InputEventKey:
+		var ek: InputEventKey = event as InputEventKey
+		var nav_side: int = -1
+		match ek.keycode:
+			KEY_A: nav_side = SIDE_LEFT
+			KEY_D: nav_side = SIDE_RIGHT
+			KEY_W: nav_side = SIDE_TOP
+			KEY_S: nav_side = SIDE_BOTTOM
+		if nav_side >= 0:
+			var fo: Control = get_viewport().gui_get_focus_owner()
+			if fo == null:
+				if active_sheet == ActiveSheet.BAG_INSPECT:
+					_focus_active_grid_slot()
+			else:
+				var next_ctrl := fo.find_valid_focus_neighbor(nav_side as Side)
+				if next_ctrl != null:
+					next_ctrl.grab_focus()
+			get_viewport().set_input_as_handled()
+
+
+func _focus_active_grid_slot() -> void:
+	for s in _grid_slots:
+		if String(s["id"]) == _selected_item_id and s["btn"] is Button:
+			(s["btn"] as Button).call_deferred("grab_focus")
+			return
+	if not _grid_slots.is_empty() and _grid_slots[0]["btn"] is Button:
+		(_grid_slots[0]["btn"] as Button).call_deferred("grab_focus")
 
 
 func _cycle_header_tab(dir: int) -> void:
@@ -531,12 +579,8 @@ func _build_all_overlays() -> void:
 	ihb.alignment = BoxContainer.ALIGNMENT_CENTER
 	ihb.add_theme_constant_override("separation", 8)
 	_interact_pill.add_child(ihb)
-	_interact_key_icon = TextureRect.new()
-	_interact_key_icon.texture = DetourUITheme.key_tex("keyboard_e_outline")
-	_interact_key_icon.custom_minimum_size = Vector2(22, 22)
-	_interact_key_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_interact_key_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ihb.add_child(_interact_key_icon)
+	_interact_key_badge = DetourUITheme.make_action_badge("interact", 22.0)
+	ihb.add_child(_interact_key_badge)
 	_interact_lbl = Label.new()
 	DetourUITheme.style_label(_interact_lbl, DetourUITheme.FONT_MONO, 13, DetourUITheme.C_BONE)
 	ihb.add_child(_interact_lbl)
@@ -607,12 +651,7 @@ func _build_all_overlays() -> void:
 
 	var q_wrap := HBoxContainer.new()
 	q_wrap.add_theme_constant_override("separation", 6)
-	var q_key := TextureRect.new()
-	q_key.texture = DetourUITheme.key_tex("keyboard_q_outline")
-	q_key.custom_minimum_size = Vector2(24, 24)
-	q_key.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	q_key.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	q_wrap.add_child(q_key)
+	q_wrap.add_child(DetourUITheme.make_action_badge("ui_sheet_prev", 24.0))
 	_tab_map_btn = Button.new(); _tab_map_btn.text = "MAP"
 	_tab_map_btn.pressed.connect(func(): active_sheet = ActiveSheet.NONE; open_sheet(ActiveSheet.USGS_MAP))
 	q_wrap.add_child(_tab_map_btn)
@@ -627,12 +666,7 @@ func _build_all_overlays() -> void:
 	_tab_files_btn = Button.new(); _tab_files_btn.text = "FILES"
 	_tab_files_btn.pressed.connect(func(): active_sheet = ActiveSheet.NONE; open_sheet(ActiveSheet.LOGBOOK))
 	e_wrap.add_child(_tab_files_btn)
-	var e_key := TextureRect.new()
-	e_key.texture = DetourUITheme.key_tex("keyboard_e_outline")
-	e_key.custom_minimum_size = Vector2(24, 24)
-	e_key.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	e_key.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	e_wrap.add_child(e_key)
+	e_wrap.add_child(DetourUITheme.make_action_badge("ui_sheet_next", 24.0))
 	_header_bar.add_child(e_wrap)
 
 	var dot_row := HBoxContainer.new()
@@ -741,6 +775,12 @@ func _build_re3_inventory_view() -> void:
 				if gid != "":
 					_update_item_description(gid)
 		)
+		sbtn.focus_entered.connect(func():
+			if _inventory != null:
+				var gid: String = String(_inventory.equipped_gear.get(sn_local, ""))
+				if gid != "":
+					_update_item_description(gid)
+		)
 		sbtn.pressed.connect(func():
 			if _inventory != null:
 				_inventory.cycle_gear_slot(sn_local)
@@ -778,14 +818,14 @@ func _build_re3_inventory_view() -> void:
 	# Occupied cells: track which (col, row) are spanned by 2x1 items
 	var occupied: Dictionary = {}
 	var layout_defs: Array[Dictionary] = [
-		{"col": 0, "row": 0, "span": 2, "id": "flashlight", "quick": "L"},
+		{"col": 0, "row": 0, "span": 2, "id": "flashlight", "quick_act": "toggle_flashlight"},
 		{"col": 2, "row": 0, "span": 1, "id": "ration"},
 		{"col": 3, "row": 0, "span": 1, "id": "water"},
 		{"col": 0, "row": 1, "span": 1, "id": "medkit"},
-		{"col": 1, "row": 1, "span": 1, "id": "flare", "quick": "D"},
+		{"col": 1, "row": 1, "span": 1, "id": "flare", "quick_act": "throw_flare"},
 		{"col": 2, "row": 1, "span": 1, "id": "battery"},
-		{"col": 3, "row": 1, "span": 1, "id": "compass", "quick": "R"},
-		{"col": 0, "row": 2, "span": 2, "id": "radio", "quick": "U"},
+		{"col": 3, "row": 1, "span": 1, "id": "compass", "quick_act": "toggle_compass"},
+		{"col": 0, "row": 2, "span": 2, "id": "radio", "quick_act": "toggle_radio"},
 		{"col": 2, "row": 2, "span": 1, "id": "knife"},
 		{"col": 3, "row": 2, "span": 1, "id": "tools"},
 		{"col": 0, "row": 3, "span": 1, "id": "rucksack"},
@@ -808,6 +848,7 @@ func _build_re3_inventory_view() -> void:
 		btn.position = Vector2(px, py)
 		btn.size = Vector2(pw, ph)
 		btn.flat = false
+		btn.focus_mode = Control.FOCUS_ALL
 		grid_holder.add_child(btn)
 
 		var icon_tr := TextureRect.new()
@@ -841,21 +882,32 @@ func _build_re3_inventory_view() -> void:
 		q_lbl.text = String(spec.get("quick", ""))
 		btn.add_child(q_lbl)
 
+		var quick_act: String = String(spec.get("quick_act", ""))
 		var slot_entry: Dictionary = {
 			"id": iid,
+			"col": c,
+			"row": r,
 			"span": sp,
 			"btn": btn,
 			"icon": icon_tr,
 			"qty": qty_lbl,
 			"eq": eq_lbl,
-			"quick": String(spec.get("quick", "")),
+			"q_lbl": q_lbl,
+			"quick_act": quick_act,
 		}
 		_grid_slots.append(slot_entry)
 		if iid != "":
 			btn.mouse_entered.connect(func():
 				_selected_item_id = iid
 				_inspected_item_id = iid
+				btn.grab_focus()
 				_refresh_inventory_view()
+			)
+			btn.focus_entered.connect(func():
+				if _selected_item_id != iid or _inspected_item_id != iid:
+					_selected_item_id = iid
+					_inspected_item_id = iid
+					_refresh_inventory_view()
 			)
 			btn.pressed.connect(func():
 				_inspected_item_id = iid
@@ -1016,6 +1068,11 @@ func _build_re3_inventory_view() -> void:
 			if map_id != "":
 				_update_item_description(map_id)
 		)
+		cbtn.focus_entered.connect(func():
+			var map_id := _camp_key_to_item_id(ck)
+			if map_id != "":
+				_update_item_description(map_id)
+		)
 
 	# 4. Bottom Center Item Inspector & Quick-Actions Panel (cleanly framed & scrollable)
 	_desc_panel = PanelContainer.new()
@@ -1091,14 +1148,14 @@ func _build_re3_inventory_view() -> void:
 	hb_row.add_theme_constant_override("separation", 6)
 	desc_box.add_child(hb_row)
 
-	var eq_btn := Button.new()
-	eq_btn.text = "HOLD"
-	DetourUITheme.style_clean_button(eq_btn, DetourUITheme.C_FINE_GREEN, 10)
-	eq_btn.pressed.connect(func():
+	_eq_btn = Button.new()
+	_eq_btn.text = "HOLD"
+	DetourUITheme.style_clean_button(_eq_btn, DetourUITheme.C_FINE_GREEN, 10)
+	_eq_btn.pressed.connect(func():
 		if _inventory != null:
 			_inventory.equip_item(_selected_item_id, _inventory.quick_slots.find(_selected_item_id))
 	)
-	hb_row.add_child(eq_btn)
+	hb_row.add_child(_eq_btn)
 
 	for hi in range(4):
 		var sb := Button.new()
@@ -1115,17 +1172,17 @@ func _build_re3_inventory_view() -> void:
 		hb_row.add_child(sb)
 		_hotbar_assign_btns.append(sb)
 
-	var dr_btn := Button.new()
-	dr_btn.text = "DROP [U]"
-	DetourUITheme.style_clean_button(dr_btn, DetourUITheme.C_CAUTION_AMBER, 10)
-	dr_btn.pressed.connect(func():
+	_drop_btn = Button.new()
+	_drop_btn.text = "DROP [%s]" % InputRebindService.get_service().get_action_key_label("ui_drop_item")
+	DetourUITheme.style_clean_button(_drop_btn, DetourUITheme.C_CAUTION_AMBER, 10)
+	_drop_btn.pressed.connect(func():
 		if _player != null:
 			var wic := _player.get_parent().get_node_or_null("WorldInteractionController")
 			if wic != null and wic.has_method("drop_inventory_item"):
 				wic.drop_inventory_item(_selected_item_id)
 			_refresh_inventory_view()
 	)
-	hb_row.add_child(dr_btn)
+	hb_row.add_child(_drop_btn)
 
 
 	_med_status_lbl = Label.new()
@@ -1167,6 +1224,9 @@ func _build_re3_inventory_view() -> void:
 		mbtn.mouse_entered.connect(func():
 			_update_item_description(mk)
 		)
+		mbtn.focus_entered.connect(func():
+			_update_item_description(mk)
+		)
 		med_row.add_child(mbtn)
 		_med_btns[mk] = mbtn
 	# 5. Bottom-Left Medical ECG Waveform + FINE/CAUTION/DANGER
@@ -1198,7 +1258,7 @@ func _build_re3_inventory_view() -> void:
 	foot_hb.add_theme_constant_override("separation", 18)
 	_inv_root.add_child(foot_hb)
 	foot_hb.add_child(DetourUITheme.make_key_prompt("mouse_left_outline", "Use / Toggle", 22.0, DetourUITheme.C_BONE, 13))
-	foot_hb.add_child(DetourUITheme.make_key_prompt("keyboard_tab_outline", "Close", 22.0, DetourUITheme.C_SILVER, 13))
+	foot_hb.add_child(DetourUITheme.make_action_prompt("toggle_inventory", "Close", 22.0, DetourUITheme.C_SILVER, 13))
 
 
 func _refresh_inventory_view() -> void:
@@ -1212,10 +1272,17 @@ func _refresh_inventory_view() -> void:
 			if bool(st.get("active", false)):
 				pwr_cnt += 1
 	_obj_sub_lbl.text = "RF Relays Online: %d / 3\nPowered Shelters: %d\nHead North past Quarantine." % [tow_cnt, pwr_cnt]
-	_load_lbl.text = "Carry Load: %.1f / %.0f kg%s · [1-4] Quick Use · [U] Drop\n%s" % [
+	var inp_svc := InputRebindService.get_service()
+	var q1 := inp_svc.get_action_key_label("quick_slot_1")
+	var q4 := inp_svc.get_action_key_label("quick_slot_4")
+	var dr_k := inp_svc.get_action_key_label("ui_drop_item")
+	_load_lbl.text = "Carry Load: %.1f / %.0f kg%s · [%s-%s] Quick · [%s] Drop\n%s" % [
 		_inventory.get_total_weight_kg(),
 		_inventory.get_max_carry_weight_kg(),
 		" (HEAVY)" if _inventory.is_overloaded() else "",
+		q1,
+		q4,
+		dr_k,
 		"One-Handed (Duffel)" if _inventory.is_one_handed_restricted() else "Hands Free (Map Ready)"
 	]
 
@@ -1284,12 +1351,17 @@ func _refresh_inventory_view() -> void:
 
 		btn.add_theme_stylebox_override("normal", DetourUITheme.make_slot_style(is_sel, is_eq))
 		btn.add_theme_stylebox_override("hover", DetourUITheme.make_slot_style(true, is_eq))
+		btn.add_theme_stylebox_override("focus", DetourUITheme.make_slot_style(true, is_eq))
 		icon_tr.texture = _get_item_icon(iid)
 		icon_tr.modulate = Color.WHITE if has_it else Color(0.42, 0.44, 0.46, 0.45)
 		qty_lbl.text = qty_txt
 		eq_lbl.visible = is_eq
+		var q_act: String = String(slot.get("quick_act", ""))
+		if slot.has("q_lbl") and slot["q_lbl"] is Label:
+			(slot["q_lbl"] as Label).text = inp_svc.get_action_key_label(q_act) if q_act != "" else ""
 
 	var q_order: Array[String] = ["up", "left", "right", "down"]
+	var q_slot_acts := ["quick_slot_1", "quick_slot_2", "quick_slot_3", "quick_slot_4"]
 	for qi in range(q_order.size()):
 		var qk: String = q_order[qi]
 		if not _quick_nodes.has(qk):
@@ -1299,12 +1371,15 @@ func _refresh_inventory_view() -> void:
 		qd["id"] = mapped_id
 		(qd["icon"] as TextureRect).texture = _get_item_icon(mapped_id) if mapped_id != "" else null
 		var qbtn: Button = qd["btn"]
+		var qk_lbl: String = inp_svc.get_action_key_label(q_slot_acts[qi])
 		for ch in qbtn.get_children():
 			if ch is Label:
-				(ch as Label).text = "[%d] %s" % [qi + 1, mapped_id.to_upper() if mapped_id != "" else "EMPTY"]
+				(ch as Label).text = "[%s] %s" % [qk_lbl, mapped_id.to_upper() if mapped_id != "" else "EMPTY"]
 	for hi in range(_hotbar_assign_btns.size()):
 		var is_mapped: bool = hi < _inventory.quick_slots.size() and _inventory.quick_slots[hi] == _selected_item_id
 		DetourUITheme.style_clean_button(_hotbar_assign_btns[hi], DetourUITheme.C_FINE_GREEN if is_mapped else DetourUITheme.C_SILVER, 10)
+	if _drop_btn != null:
+		_drop_btn.text = "DROP [%s]" % inp_svc.get_action_key_label("ui_drop_item")
 
 	if _gear_summary_lbl != null:
 		var csum: Dictionary = _inventory.get_clothing_summary()
@@ -1814,6 +1889,7 @@ func _build_usgs_map_panel() -> void:
 	z_row.add_theme_constant_override("separation", 5)
 	side.add_child(z_row)
 	var z_defs := [["ZOOM +", 0], ["ZOOM -", 1], ["FIT 64K", 2], ["CRASH", 3]]
+	_map_zoom_btns.clear()
 	for zd in z_defs:
 		var zb := Button.new(); zb.text = String(zd[0])
 		zb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1827,6 +1903,7 @@ func _build_usgs_map_panel() -> void:
 				3: _usgs_map.center_on_crash_site()
 		)
 		z_row.add_child(zb)
+		_map_zoom_btns.append(zb)
 
 	# Tool Mode Buttons
 	var m_lbl := Label.new()
@@ -1900,41 +1977,41 @@ func _build_usgs_map_panel() -> void:
 	side.add_child(DetourUITheme.make_hairline(250.0, Color(0.5, 0.55, 0.60, 0.25)))
 
 	# Dead-Reckoning & Cleanup Buttons
-	var pos_btn := Button.new()
-	pos_btn.text = "MARK CURRENT POS (DR FIX)"
-	DetourUITheme.style_clean_button(pos_btn, DetourUITheme.C_FINE_GREEN, 11)
-	pos_btn.pressed.connect(func():
+	_map_pos_btn = Button.new()
+	_map_pos_btn.text = "MARK CURRENT POS (DR FIX)"
+	DetourUITheme.style_clean_button(_map_pos_btn, DetourUITheme.C_FINE_GREEN, 11)
+	_map_pos_btn.pressed.connect(func():
 		_usgs_map.mark_current_position()
 		_play_ui_audio("paper_turn", -7.0)
 	)
-	side.add_child(pos_btn)
+	side.add_child(_map_pos_btn)
 
 	var act_row := HBoxContainer.new()
 	act_row.add_theme_constant_override("separation", 6)
 	side.add_child(act_row)
 
-	var undo_btn := Button.new(); undo_btn.text = "UNDO LAST"
-	undo_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	DetourUITheme.style_clean_button(undo_btn, DetourUITheme.C_CAUTION_AMBER, 10)
-	undo_btn.pressed.connect(func():
+	_map_undo_btn = Button.new(); _map_undo_btn.text = "UNDO LAST"
+	_map_undo_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	DetourUITheme.style_clean_button(_map_undo_btn, DetourUITheme.C_CAUTION_AMBER, 10)
+	_map_undo_btn.pressed.connect(func():
 		_map_clear_confirm = false
 		_usgs_map.undo_last_mark()
 	)
-	act_row.add_child(undo_btn)
+	act_row.add_child(_map_undo_btn)
 
-	var clr_btn := Button.new(); clr_btn.text = "CLEAR ALL"
-	clr_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	DetourUITheme.style_clean_button(clr_btn, Color(0.85, 0.28, 0.24), 10)
-	clr_btn.pressed.connect(func():
+	_map_clr_btn = Button.new(); _map_clr_btn.text = "CLEAR ALL"
+	_map_clr_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	DetourUITheme.style_clean_button(_map_clr_btn, Color(0.85, 0.28, 0.24), 10)
+	_map_clr_btn.pressed.connect(func():
 		if not _map_clear_confirm:
 			_map_clear_confirm = true
-			clr_btn.text = "CONFIRM CLEAR?"
+			_map_clr_btn.text = "CONFIRM CLEAR?"
 		else:
 			_map_clear_confirm = false
-			clr_btn.text = "CLEAR ALL"
+			_map_clr_btn.text = "CLEAR ALL"
 			_usgs_map.clear_all_marks()
 	)
-	act_row.add_child(clr_btn)
+	act_row.add_child(_map_clr_btn)
 
 	var leg := Label.new()
 	leg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1943,7 +2020,7 @@ func _build_usgs_map_panel() -> void:
 	side.add_child(leg)
 
 	side.add_spacer(false)
-	side.add_child(DetourUITheme.make_key_prompt("keyboard_m_outline", "Fold Paper Map", 20.0))
+	side.add_child(DetourUITheme.make_action_prompt("toggle_map", "Fold Paper Map", 20.0))
 
 
 func _build_files_panel() -> void:
@@ -1978,11 +2055,11 @@ func _build_files_panel() -> void:
 	_file_list_box.add_theme_constant_override("separation", 4)
 	sc.add_child(_file_list_box)
 
-	var radio_jump := Button.new()
-	radio_jump.text = "[R] OPEN HANDHELD RADIO TUNER"
-	DetourUITheme.style_clean_button(radio_jump, DetourUITheme.C_FINE_GREEN, 12)
-	radio_jump.pressed.connect(func(): active_sheet = ActiveSheet.NONE; open_sheet(ActiveSheet.RADIO_FACE))
-	left_col.add_child(radio_jump)
+	_radio_jump_btn = Button.new()
+	_radio_jump_btn.text = "[%s] OPEN HANDHELD RADIO TUNER" % InputRebindService.get_service().get_action_key_label("toggle_radio")
+	DetourUITheme.style_clean_button(_radio_jump_btn, DetourUITheme.C_FINE_GREEN, 12)
+	_radio_jump_btn.pressed.connect(func(): active_sheet = ActiveSheet.NONE; open_sheet(ActiveSheet.RADIO_FACE))
+	left_col.add_child(_radio_jump_btn)
 
 	# Right Document Archival Sheet (online CC0 ambientCG Paper003 seamless texture)
 	_paper_sheet_panel = PanelContainer.new()
@@ -2033,6 +2110,7 @@ func _refresh_files_view() -> void:
 		return
 	for c in _file_list_box.get_children():
 		c.queue_free()
+	_file_entry_btns.clear()
 	var entries: Array = _delta_store.logbook_entries
 	if entries.is_empty():
 		return
@@ -2041,6 +2119,7 @@ func _refresh_files_view() -> void:
 		var ent: Dictionary = entries[i]
 		var btn := Button.new()
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.focus_mode = Control.FOCUS_ALL
 		btn.text = "%02d · %s" % [i + 1, String(ent.get("title", "LOG"))]
 		DetourUITheme.style_clean_button(btn, DetourUITheme.C_BONE if i == _selected_log_idx else DetourUITheme.C_BORDER_SUBTLE, 12)
 		var idx: int = i
@@ -2049,6 +2128,23 @@ func _refresh_files_view() -> void:
 			_refresh_files_view()
 		)
 		_file_list_box.add_child(btn)
+		_file_entry_btns.append(btn)
+
+	for i in range(_file_entry_btns.size()):
+		var b := _file_entry_btns[i]
+		b.focus_mode = Control.FOCUS_ALL
+		if i > 0:
+			b.focus_neighbor_top = b.get_path_to(_file_entry_btns[i - 1])
+		elif _tab_files_btn != null:
+			b.focus_neighbor_top = b.get_path_to(_tab_files_btn)
+		if i + 1 < _file_entry_btns.size():
+			b.focus_neighbor_bottom = b.get_path_to(_file_entry_btns[i + 1])
+		elif _radio_jump_btn != null:
+			b.focus_neighbor_bottom = b.get_path_to(_radio_jump_btn)
+	if _radio_jump_btn != null and not _file_entry_btns.is_empty():
+		_radio_jump_btn.focus_neighbor_top = _radio_jump_btn.get_path_to(_file_entry_btns[_file_entry_btns.size() - 1])
+	if active_sheet == ActiveSheet.LOGBOOK and _selected_log_idx < _file_entry_btns.size():
+		_file_entry_btns[_selected_log_idx].call_deferred("grab_focus")
 
 	var sel: Dictionary = entries[_selected_log_idx]
 	_file_detail_meta_lbl.text = "%s  ·  %s  ·  WEATHER: %s" % [sel.get("date", ""), sel.get("time", ""), sel.get("weather", "")]
@@ -2082,6 +2178,7 @@ func _build_radio_panel() -> void:
 	tune_hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	tune_hb.add_theme_constant_override("separation", 12)
 	vb.add_child(tune_hb)
+	_radio_tune_btns.clear()
 	for step_val in [-0.25, -0.05, 0.05, 0.25]:
 		var btn := Button.new()
 		btn.text = "%+.2f MHz" % step_val
@@ -2093,6 +2190,7 @@ func _build_radio_panel() -> void:
 				_refresh_radio_panel()
 		)
 		tune_hb.add_child(btn)
+		_radio_tune_btns.append(btn)
 
 	_radio_lock_bar = ProgressBar.new()
 	_radio_lock_bar.max_value = 100.0
@@ -2104,14 +2202,14 @@ func _build_radio_panel() -> void:
 	DetourUITheme.style_label(_radio_status_lbl, DetourUITheme.FONT_MONO, 13, DetourUITheme.C_SILVER)
 	vb.add_child(_radio_status_lbl)
 
-	var tog := Button.new(); tog.text = "TOGGLE AUDIO CARRIER"
-	DetourUITheme.style_clean_button(tog, DetourUITheme.C_CAUTION_AMBER, 12)
-	tog.pressed.connect(func():
+	_radio_toggle_btn = Button.new(); _radio_toggle_btn.text = "TOGGLE AUDIO CARRIER"
+	DetourUITheme.style_clean_button(_radio_toggle_btn, DetourUITheme.C_CAUTION_AMBER, 12)
+	_radio_toggle_btn.pressed.connect(func():
 		if _inventory != null:
 			_inventory.radio_enabled = not _inventory.radio_enabled
 			_refresh_radio_panel()
 	)
-	vb.add_child(tog)
+	vb.add_child(_radio_toggle_btn)
 
 
 func _refresh_radio_panel() -> void:
@@ -2227,6 +2325,8 @@ func _item_qty_short(iid: String) -> String:
 func _refresh_hotbar_strip() -> void:
 	if _inventory == null:
 		return
+	var inp_svc := InputRebindService.get_service()
+	var q_acts := ["quick_slot_1", "quick_slot_2", "quick_slot_3", "quick_slot_4"]
 	for i in range(mini(4, _hotbar_strip_slots.size())):
 		var sl: Dictionary = _hotbar_strip_slots[i]
 		var iid: String = _inventory.quick_slots[i] if i < _inventory.quick_slots.size() else ""
@@ -2235,7 +2335,9 @@ func _refresh_hotbar_strip() -> void:
 		(sl["icon"] as TextureRect).texture = _get_item_icon(iid) if iid != "" else null
 		(sl["qty"] as Label).text = _item_qty_short(iid)
 		(sl["name"] as Label).text = iid.to_upper() if iid != "" else "EMPTY"
-		(sl["key"] as Label).add_theme_color_override("font_color", DetourUITheme.resolve_text_color(DetourUITheme.C_FINE_GREEN if is_active else DetourUITheme.C_SILVER))
+		var kl := sl["key"] as Label
+		kl.text = "[%s]" % inp_svc.get_action_key_label(q_acts[i])
+		kl.add_theme_color_override("font_color", DetourUITheme.resolve_text_color(DetourUITheme.C_FINE_GREEN if is_active else DetourUITheme.C_SILVER))
 
 
 func _show_toast(msg: String) -> void:
@@ -2368,3 +2470,210 @@ func _rebuild_subtitle_rows() -> void:
 		_subtitle_vbox.add_child(row)
 	_subtitle_panel.modulate.a = 1.0
 	_subtitle_wrap.visible = true
+
+
+func _on_input_bindings_changed() -> void:
+	DetourUITheme.refresh_action_badges(self)
+	var inp_svc := InputRebindService.get_service()
+	if _radio_jump_btn != null:
+		_radio_jump_btn.text = "[%s] OPEN HANDHELD RADIO TUNER" % inp_svc.get_action_key_label("toggle_radio")
+	_refresh_hotbar_strip()
+	if _inventory != null:
+		_refresh_inventory_view()
+
+
+func _link_lr(a: Control, b: Control) -> void:
+	if a == null or b == null:
+		return
+	a.focus_neighbor_right = a.get_path_to(b)
+	b.focus_neighbor_left = b.get_path_to(a)
+
+
+func _link_tb(a: Control, b: Control) -> void:
+	if a == null or b == null:
+		return
+	a.focus_neighbor_bottom = a.get_path_to(b)
+	b.focus_neighbor_top = b.get_path_to(a)
+
+
+func _wire_focus_row(row: Array[Button], wrap_x: bool = false) -> void:
+	for i in range(row.size()):
+		row[i].focus_mode = Control.FOCUS_ALL
+		if i > 0:
+			_link_lr(row[i - 1], row[i])
+	if wrap_x and row.size() > 1:
+		_link_lr(row[row.size() - 1], row[0])
+
+
+func _wire_sheet_focus_graphs() -> void:
+	# 0. Header Tabs
+	_wire_focus_row([_tab_map_btn, _tab_inv_btn, _tab_files_btn], true)
+
+	# 1. Inventory 4x4 Grid Matrix
+	var cell_mat: Array = [[null, null, null, null], [null, null, null, null], [null, null, null, null], [null, null, null, null]]
+	for slot in _grid_slots:
+		var b: Button = slot["btn"] as Button
+		b.focus_mode = Control.FOCUS_ALL
+		var c: int = int(slot.get("col", 0))
+		var r: int = int(slot.get("row", 0))
+		var sp: int = int(slot.get("span", 1))
+		for ci in range(sp):
+			if r >= 0 and r < 4 and c + ci >= 0 and c + ci < 4:
+				cell_mat[r][c + ci] = b
+
+	# Inspector action bar & medical bar
+	var act_row: Array[Button] = []
+	if _eq_btn != null:
+		act_row.append(_eq_btn)
+	for sb in _hotbar_assign_btns:
+		act_row.append(sb)
+	if _drop_btn != null:
+		act_row.append(_drop_btn)
+	_wire_focus_row(act_row, false)
+
+	var med_keys := ["bandage", "splint", "antibiotics", "electrolytes", "hand_warmer"]
+	var med_arr: Array[Button] = []
+	for mk in med_keys:
+		if _med_btns.has(mk):
+			med_arr.append(_med_btns[mk] as Button)
+	_wire_focus_row(med_arr, false)
+
+	for i in range(mini(act_row.size(), med_arr.size())):
+		_link_tb(act_row[i], med_arr[i])
+	if act_row.size() > med_arr.size() and not med_arr.is_empty():
+		act_row[act_row.size() - 1].focus_neighbor_bottom = act_row[act_row.size() - 1].get_path_to(med_arr[med_arr.size() - 1])
+
+	# Gear left column
+	var gear_arr: Array[Button] = []
+	for sn in ItemRegistry.GEAR_SLOTS_ORDER:
+		if _gear_slot_btns.has(sn):
+			var gb := _gear_slot_btns[sn] as Button
+			gb.focus_mode = Control.FOCUS_ALL
+			gear_arr.append(gb)
+	if _gear_repair_btn != null:
+		_gear_repair_btn.focus_mode = Control.FOCUS_ALL
+		gear_arr.append(_gear_repair_btn)
+	for gi in range(1, gear_arr.size()):
+		_link_tb(gear_arr[gi - 1], gear_arr[gi])
+
+	# D-Pad cross & Campcraft 5x2 right column
+	var q_up: Button = _quick_nodes.get("up", {}).get("btn", null) as Button
+	var q_left: Button = _quick_nodes.get("left", {}).get("btn", null) as Button
+	var q_right: Button = _quick_nodes.get("right", {}).get("btn", null) as Button
+	var q_down: Button = _quick_nodes.get("down", {}).get("btn", null) as Button
+	for qb in [q_up, q_left, q_right, q_down]:
+		if qb != null:
+			qb.focus_mode = Control.FOCUS_ALL
+	_link_lr(q_left, q_right)
+	_link_tb(q_up, q_left)
+	_link_tb(q_left, q_down)
+	if q_up != null and q_right != null:
+		q_right.focus_neighbor_top = q_right.get_path_to(q_up)
+	if q_down != null and q_right != null:
+		q_right.focus_neighbor_bottom = q_right.get_path_to(q_down)
+
+	var camp_order := ["mre", "stew", "mix", "alpine", "raw", "tabs", "filter", "stove", "bivvy2", "bivvy6"]
+	var camp_arr: Array[Button] = []
+	for ck in camp_order:
+		if _camp_btns.has(ck):
+			var cb := _camp_btns[ck] as Button
+			cb.focus_mode = Control.FOCUS_ALL
+			camp_arr.append(cb)
+	for ci in range(0, camp_arr.size(), 2):
+		if ci + 1 < camp_arr.size():
+			_link_lr(camp_arr[ci], camp_arr[ci + 1])
+		if ci >= 2:
+			_link_tb(camp_arr[ci - 2], camp_arr[ci])
+		if ci + 1 < camp_arr.size() and ci >= 1:
+			_link_tb(camp_arr[ci - 1], camp_arr[ci + 1])
+	if q_down != null and camp_arr.size() >= 2:
+		q_down.focus_neighbor_bottom = q_down.get_path_to(camp_arr[0])
+		camp_arr[0].focus_neighbor_top = camp_arr[0].get_path_to(q_down)
+		camp_arr[1].focus_neighbor_top = camp_arr[1].get_path_to(q_down)
+
+	# Wire Grid cells to neighbors, Gear left, D-Pad right, Actions bottom, Header top
+	for slot in _grid_slots:
+		var b: Button = slot["btn"] as Button
+		var c: int = int(slot.get("col", 0))
+		var r: int = int(slot.get("row", 0))
+		var sp: int = int(slot.get("span", 1))
+		# Right neighbor
+		if c + sp < 4 and cell_mat[r][c + sp] != null:
+			b.focus_neighbor_right = b.get_path_to(cell_mat[r][c + sp])
+		elif q_left != null:
+			b.focus_neighbor_right = b.get_path_to(q_left)
+		# Left neighbor
+		if c > 0 and cell_mat[r][c - 1] != null:
+			b.focus_neighbor_left = b.get_path_to(cell_mat[r][c - 1])
+		elif not gear_arr.is_empty():
+			var gi: int = mini(r, gear_arr.size() - 1)
+			b.focus_neighbor_left = b.get_path_to(gear_arr[gi])
+		# Down neighbor
+		if r < 3 and cell_mat[r + 1][c] != null:
+			b.focus_neighbor_bottom = b.get_path_to(cell_mat[r + 1][c])
+		elif not act_row.is_empty():
+			var ai: int = mini(c, act_row.size() - 1)
+			b.focus_neighbor_bottom = b.get_path_to(act_row[ai])
+		# Up neighbor
+		if r > 0 and cell_mat[r - 1][c] != null:
+			b.focus_neighbor_top = b.get_path_to(cell_mat[r - 1][c])
+		elif _tab_inv_btn != null:
+			b.focus_neighbor_top = b.get_path_to(_tab_inv_btn)
+
+	for ai in range(act_row.size()):
+		var bot_col: int = mini(ai, 3)
+		if cell_mat[3][bot_col] != null:
+			act_row[ai].focus_neighbor_top = act_row[ai].get_path_to(cell_mat[3][bot_col])
+	for gi in range(gear_arr.size()):
+		var gr: int = mini(gi, 3)
+		if cell_mat[gr][0] != null:
+			gear_arr[gi].focus_neighbor_right = gear_arr[gi].get_path_to(cell_mat[gr][0])
+	if q_left != null and cell_mat[0][3] != null:
+		q_left.focus_neighbor_left = q_left.get_path_to(cell_mat[0][3])
+	if q_down != null and cell_mat[2][3] != null:
+		q_down.focus_neighbor_left = q_down.get_path_to(cell_mat[2][3])
+	for ci in range(0, camp_arr.size(), 2):
+		if _drop_btn != null:
+			camp_arr[ci].focus_neighbor_left = camp_arr[ci].get_path_to(_drop_btn)
+	if _drop_btn != null and not camp_arr.is_empty():
+		_drop_btn.focus_neighbor_right = _drop_btn.get_path_to(camp_arr[0])
+	if _eq_btn != null and _gear_repair_btn != null:
+		_eq_btn.focus_neighbor_left = _eq_btn.get_path_to(_gear_repair_btn)
+		_gear_repair_btn.focus_neighbor_right = _gear_repair_btn.get_path_to(_eq_btn)
+	if not med_arr.is_empty() and _gear_repair_btn != null:
+		med_arr[0].focus_neighbor_left = med_arr[0].get_path_to(_gear_repair_btn)
+
+	# 2. USGS Map Sidebar Focus Graph
+	_wire_focus_row(_map_zoom_btns, false)
+	_wire_focus_row(_map_tool_btns, false)
+	_wire_focus_row(_map_stamp_btns, false)
+	_wire_focus_row(_map_pencil_btns, false)
+	var map_rows: Array = [_map_zoom_btns, _map_tool_btns, _map_stamp_btns, _map_pencil_btns]
+	for mr_i in range(1, map_rows.size()):
+		var prev_r: Array = map_rows[mr_i - 1]
+		var cur_r: Array = map_rows[mr_i]
+		for k in range(cur_r.size()):
+			var pb := prev_r[mini(k, prev_r.size() - 1)] as Button
+			var cb := cur_r[k] as Button
+			cb.focus_neighbor_top = cb.get_path_to(pb)
+		for k in range(prev_r.size()):
+			var pb := prev_r[k] as Button
+			var cb := cur_r[mini(k, cur_r.size() - 1)] as Button
+			pb.focus_neighbor_bottom = pb.get_path_to(cb)
+	if _map_pos_btn != null:
+		_map_pos_btn.focus_mode = Control.FOCUS_ALL
+		if not _map_pencil_btns.is_empty():
+			_link_tb(_map_pencil_btns[0], _map_pos_btn)
+		if _map_undo_btn != null and _map_clr_btn != null:
+			_wire_focus_row([_map_undo_btn, _map_clr_btn], false)
+			_link_tb(_map_pos_btn, _map_undo_btn)
+			_map_clr_btn.focus_neighbor_top = _map_clr_btn.get_path_to(_map_pos_btn)
+
+	# 3. Radio Tuner Focus Graph
+	_wire_focus_row(_radio_tune_btns, false)
+	if _radio_toggle_btn != null:
+		_radio_toggle_btn.focus_mode = Control.FOCUS_ALL
+		for tb in _radio_tune_btns:
+			tb.focus_neighbor_bottom = tb.get_path_to(_radio_toggle_btn)
+		if not _radio_tune_btns.is_empty():
+			_radio_toggle_btn.focus_neighbor_top = _radio_toggle_btn.get_path_to(_radio_tune_btns[0])
