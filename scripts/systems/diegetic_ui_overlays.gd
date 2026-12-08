@@ -9,24 +9,11 @@ enum ActiveSheet {
 	RADIO_FACE,  # [R]: Handheld HF Cassette Radio Tuner Faceplate
 }
 
-# Exact studio paths for all online CC0 3D inventory models (ZERO AI assets)
-const PROP_GLTF_PATHS: Dictionary = {
-	"flashlight": "res://assets/models/props_hd/pastic_torch_6v/pastic_torch_6v.gltf",
-	"ration": "res://assets/models/props_hd/russian_food_cans_01/russian_food_cans_01.gltf",
-	"water": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf",
-	"medkit": "res://assets/models/props_hd/medical_box/medical_box.gltf",
-	"compass": "res://assets/models/props_hd/seadogs_compass/seadogs_compass.gltf",
-	"radio": "res://assets/models/props_hd/vintage_radio_transceiver/vintage_radio_transceiver.gltf",
-	"knife": "res://assets/models/props_hd/fish_knife/fish_knife.gltf",
-	"tools": "res://assets/models/props_hd/adjustable_wrench/adjustable_wrench.gltf",
-	"diesel": "res://assets/models/props_hd/metal_jerrycan_green/metal_jerrycan_green.gltf",
-	"battery": "res://assets/models/props/ammo_box/ammo_box.gltf",
-}
-
 const FALLBACK_SVG: Dictionary = {
 	"flashlight": "flashlight.svg",
 	"ration": "cross.svg",
 	"water": "droplets.svg",
+	"canteen": "droplets.svg",
 	"medkit": "cross.svg",
 	"flare": "flame.svg",
 	"battery": "battery-charging.svg",
@@ -34,6 +21,8 @@ const FALLBACK_SVG: Dictionary = {
 	"radio": "radio.svg",
 	"knife": "wrench.svg",
 	"tools": "wrench.svg",
+	"mechanic_tools": "wrench.svg",
+	"repair_kit": "wrench.svg",
 	"diesel": "fuel.svg",
 	"rucksack": "backpack.svg",
 	"duffel": "luggage.svg",
@@ -50,18 +39,27 @@ var _blueprint: WorldBlueprint
 var _sampler: TerrainSampler
 var _origin: FloatingOrigin
 
-# Micro zero-HUD interaction cue & short event toast
+# Micro zero-HUD interaction cue, short event toast, and accessibility subtitle strip
+var _hud_safe_frame: Control
 var _reticle_box: Control
 var _reticle_dot: ColorRect
+var _interact_wrap: CenterContainer
 var _interact_pill: PanelContainer
 var _interact_key_icon: TextureRect
 var _interact_lbl: Label
+var _bottom_hud_stack: VBoxContainer
+var _toast_wrap: CenterContainer
 var _toast_pill: PanelContainer
 var _toast_lbl: Label
 var _toast_timer: float = 0.0
+var _subtitle_wrap: CenterContainer
+var _subtitle_panel: PanelContainer
+var _subtitle_vbox: VBoxContainer
+var _subtitle_entries: Array[Dictionary] = []
 
-# Master translucent overlay + shared top navigation bar
+# Master translucent overlay + responsive safe corridor + shared top navigation bar
 var _overlay_backdrop: ColorRect
+var _sheets_safe_frame: Control
 var _header_bar: HBoxContainer
 var _tab_map_btn: Button
 var _tab_inv_btn: Button
@@ -76,26 +74,36 @@ var _obj_sub_lbl: Label
 var _load_lbl: Label
 var _grid_slots: Array[Dictionary] = []
 var _selected_item_id: String = "flashlight"
+var _inspected_item_id: String = "flashlight"
+var _desc_panel: PanelContainer
+var _desc_thumb_frame: PanelContainer
+var _desc_thumb_rect: TextureRect
 var _desc_title_lbl: Label
+var _desc_meta_lbl: Label
 var _desc_body_lbl: Label
+var _desc_req_lbl: Label
+var _desc_ctrl_lbl: Label
 var _ecg_panel: Control
 var _ecg_status_lbl: Label
 var _ecg_vitals_lbl: Label
 var _quick_nodes: Dictionary = {} # slot_key ("up"|"left"|"right"|"down") -> Dictionary
 var _hotbar_assign_btns: Array[Button] = []
+var _gear_panel: PanelContainer = null
 var _gear_summary_lbl: Label = null
 var _gear_slot_btns: Dictionary = {}
 var _gear_repair_btn: Button = null
+var _camp_panel: PanelContainer = null
 var _camp_water_lbl: Label = null
 var _camp_btns: Dictionary = {}
 var _med_status_lbl: Label = null
 var _med_btns: Dictionary = {}
+var _hotbar_wrap: CenterContainer
 var _hotbar_strip: PanelContainer
 var _hotbar_strip_slots: Array[Dictionary] = []
 var _hotbar_strip_timer: float = 0.0
 
 # Map / Files / Radio / Compass views
-var _map_panel: Control
+var _map_panel: PanelContainer
 var _usgs_map: UsgsMapController
 var _map_pencil_btns: Array[Button] = []
 var _map_tool_btns: Array[Button] = []
@@ -103,7 +111,8 @@ var _map_stamp_btns: Array[Button] = []
 var _map_coord_lbl: Label
 var _map_clear_confirm: bool = false
 
-var _files_panel: Control
+var _files_panel: PanelContainer
+var _paper_sheet_panel: PanelContainer
 var _file_list_box: VBoxContainer
 var _file_detail_meta_lbl: Label
 var _file_detail_title_lbl: Label
@@ -226,6 +235,29 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_clock: World
 	if _usgs_map != null:
 		_usgs_map.setup(_blueprint, _sampler, _delta_store, _player, _origin, _inventory)
 
+	var vp := get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_update_responsive_layout):
+		vp.size_changed.connect(_update_responsive_layout)
+
+	var ui_state := UISettingsState.get_state()
+	if not ui_state.settings_changed.is_connected(apply_ui_accessibility):
+		ui_state.settings_changed.connect(apply_ui_accessibility)
+	if not ui_state.caption_emitted.is_connected(show_caption):
+		ui_state.caption_emitted.connect(show_caption)
+	if not tree_exiting.is_connected(_on_overlays_exiting):
+		tree_exiting.connect(_on_overlays_exiting)
+
+	_update_responsive_layout()
+	apply_ui_accessibility()
+
+
+func _on_overlays_exiting() -> void:
+	var ui_state := UISettingsState.get_state()
+	if ui_state.settings_changed.is_connected(apply_ui_accessibility):
+		ui_state.settings_changed.disconnect(apply_ui_accessibility)
+	if ui_state.caption_emitted.is_connected(show_caption):
+		ui_state.caption_emitted.disconnect(show_caption)
+
 
 func show_interaction_prompt(visible_dot: bool, hint_text: String = "") -> void:
 	if _reticle_box == null or _interact_pill == null:
@@ -254,6 +286,8 @@ func open_sheet(sheet: int) -> void:
 
 	var any_open: bool = active_sheet != ActiveSheet.NONE
 	_overlay_backdrop.visible = any_open
+	if _hud_safe_frame != null:
+		_hud_safe_frame.visible = not any_open
 	_inv_root.visible = (active_sheet == ActiveSheet.BAG_INSPECT)
 	_map_panel.visible = (active_sheet == ActiveSheet.USGS_MAP)
 	_files_panel.visible = (active_sheet == ActiveSheet.LOGBOOK)
@@ -366,16 +400,17 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
 			_toast_pill.visible = false
+			if _toast_wrap != null:
+				_toast_wrap.visible = false
+	_tick_captions(delta)
 	if _hotbar_strip != null:
 		var show_hb: bool = (active_sheet == ActiveSheet.NONE) and (_player != null and not _player.controls_locked)
 		_hotbar_strip.visible = show_hb
+		if _hotbar_wrap != null:
+			_hotbar_wrap.visible = show_hb
 		if show_hb:
 			_hotbar_strip.modulate.a = 0.94
 			_refresh_hotbar_strip()
-		if _toast_pill != null:
-			var toast_y: float = 0.805 if show_hb else 0.88
-			_toast_pill.anchor_top = toast_y
-			_toast_pill.anchor_bottom = toast_y
 
 	if _clock_meta_lbl != null and _clock != null and active_sheet != ActiveSheet.NONE:
 		_clock_meta_lbl.text = "%s  ·  %s  ·  %s" % [_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string()]
@@ -463,7 +498,13 @@ func _build_all_overlays() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
-	# Micro zero-HUD dot + interact pill
+	# Centered safe corridor inside HUD so 720p-1440p and 21:9 ultrawide stay visually proportional
+	_hud_safe_frame = Control.new()
+	_hud_safe_frame.name = "HudSafeFrame"
+	_hud_safe_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_hud_safe_frame)
+
+	# Micro zero-HUD dot stays true viewport center
 	_reticle_box = Control.new()
 	_reticle_box.set_anchors_preset(Control.PRESET_CENTER)
 	_reticle_box.visible = false
@@ -475,15 +516,17 @@ func _build_all_overlays() -> void:
 	_reticle_dot.color = Color(0.96, 0.96, 0.96, 0.85)
 	_reticle_box.add_child(_reticle_dot)
 
+	_interact_wrap = CenterContainer.new()
+	_interact_wrap.anchor_left = 0.15; _interact_wrap.anchor_right = 0.85
+	_interact_wrap.anchor_top = 0.57; _interact_wrap.anchor_bottom = 0.65
+	_interact_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_safe_frame.add_child(_interact_wrap)
+
 	_interact_pill = PanelContainer.new()
-	_interact_pill.anchor_left = 0.5; _interact_pill.anchor_right = 0.5
-	_interact_pill.anchor_top = 0.58; _interact_pill.anchor_bottom = 0.58
-	_interact_pill.offset_left = -190; _interact_pill.offset_right = 190
-	_interact_pill.offset_top = 0; _interact_pill.offset_bottom = 36
 	_interact_pill.visible = false
 	_interact_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_interact_pill.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.025, 0.03, 0.035, 0.82), Color(0.75, 0.78, 0.82, 0.45), 14, 6))
-	root.add_child(_interact_pill)
+	_interact_wrap.add_child(_interact_pill)
 	var ihb := HBoxContainer.new()
 	ihb.alignment = BoxContainer.ALIGNMENT_CENTER
 	ihb.add_theme_constant_override("separation", 8)
@@ -498,35 +541,64 @@ func _build_all_overlays() -> void:
 	DetourUITheme.style_label(_interact_lbl, DetourUITheme.FONT_MONO, 13, DetourUITheme.C_BONE)
 	ihb.add_child(_interact_lbl)
 
+	# Auto-stacked bottom HUD lane (Subtitle strip -> Toast pill -> Hotbar strip) so elements never overlap across text scales or aspect ratios
+	_bottom_hud_stack = VBoxContainer.new()
+	_bottom_hud_stack.name = "BottomHudStack"
+	_bottom_hud_stack.anchor_left = 0.10; _bottom_hud_stack.anchor_right = 0.90
+	_bottom_hud_stack.anchor_top = 0.56; _bottom_hud_stack.anchor_bottom = 0.975
+	_bottom_hud_stack.alignment = BoxContainer.ALIGNMENT_END
+	_bottom_hud_stack.add_theme_constant_override("separation", 8)
+	_bottom_hud_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_safe_frame.add_child(_bottom_hud_stack)
+
+	_subtitle_wrap = CenterContainer.new()
+	_subtitle_wrap.visible = false
+	_subtitle_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bottom_hud_stack.add_child(_subtitle_wrap)
+
+	_subtitle_panel = PanelContainer.new()
+	_subtitle_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_subtitle_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.015, 0.020, 0.026, 0.84), Color(0.50, 0.54, 0.58, 0.45), 16, 8))
+	_subtitle_wrap.add_child(_subtitle_panel)
+	_subtitle_vbox = VBoxContainer.new()
+	_subtitle_vbox.add_theme_constant_override("separation", 3)
+	_subtitle_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_subtitle_panel.add_child(_subtitle_vbox)
+
+	_toast_wrap = CenterContainer.new()
+	_toast_wrap.visible = false
+	_toast_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bottom_hud_stack.add_child(_toast_wrap)
+
 	# Subtle bottom event confirmation pill (fades cleanly, zero persistent HUD)
 	_toast_pill = PanelContainer.new()
-	_toast_pill.anchor_left = 0.5; _toast_pill.anchor_right = 0.5
-	_toast_pill.anchor_top = 0.88; _toast_pill.anchor_bottom = 0.88
-	_toast_pill.offset_left = -260; _toast_pill.offset_right = 260
-	_toast_pill.offset_top = -18; _toast_pill.offset_bottom = 18
 	_toast_pill.visible = false
 	_toast_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_pill.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.02, 0.025, 0.03, 0.88), Color(0.62, 0.65, 0.68, 0.45), 14, 6))
-	root.add_child(_toast_pill)
+	_toast_wrap.add_child(_toast_pill)
 	_toast_lbl = Label.new()
 	_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	DetourUITheme.style_label(_toast_lbl, DetourUITheme.FONT_MONO, 12, DetourUITheme.C_BONE)
 	_toast_pill.add_child(_toast_lbl)
 
-	# Full-screen Translucent RE3 Overlay Backdrop
+	# Full-screen Translucent RE3 Overlay Backdrop + Ultrawide-Safe Sheet Frame
 	_overlay_backdrop = ColorRect.new()
 	_overlay_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_overlay_backdrop.color = DetourUITheme.C_VIGNETTE
 	_overlay_backdrop.visible = false
 	root.add_child(_overlay_backdrop)
 
+	_sheets_safe_frame = Control.new()
+	_sheets_safe_frame.name = "SheetsSafeFrame"
+	_overlay_backdrop.add_child(_sheets_safe_frame)
+
 	# Top Centered RE3 Header: [Q] MAP • INVENTORY • FILES [E]
 	var top_vbox := VBoxContainer.new()
-	top_vbox.anchor_left = 0.25; top_vbox.anchor_right = 0.75
-	top_vbox.anchor_top = 0.025; top_vbox.anchor_bottom = 0.105
+	top_vbox.anchor_left = 0.22; top_vbox.anchor_right = 0.78
+	top_vbox.anchor_top = 0.015; top_vbox.anchor_bottom = 0.105
 	top_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	top_vbox.add_theme_constant_override("separation", 4)
-	_overlay_backdrop.add_child(top_vbox)
+	_sheets_safe_frame.add_child(top_vbox)
 
 	_header_bar = HBoxContainer.new()
 	_header_bar.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -575,35 +647,37 @@ func _build_all_overlays() -> void:
 		_tab_dots.append(d)
 
 	_clock_meta_lbl = Label.new()
-	_clock_meta_lbl.anchor_left = 0.65; _clock_meta_lbl.anchor_right = 0.97
-	_clock_meta_lbl.anchor_top = 0.032; _clock_meta_lbl.anchor_bottom = 0.075
+	_clock_meta_lbl.anchor_left = 0.72; _clock_meta_lbl.anchor_right = 0.985
+	_clock_meta_lbl.anchor_top = 0.025; _clock_meta_lbl.anchor_bottom = 0.090
 	_clock_meta_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_clock_meta_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	DetourUITheme.style_label(_clock_meta_lbl, DetourUITheme.FONT_TECH, 12, DetourUITheme.C_DIM)
-	_overlay_backdrop.add_child(_clock_meta_lbl)
+	_sheets_safe_frame.add_child(_clock_meta_lbl)
 
 	_build_re3_inventory_view()
 	_build_usgs_map_panel()
 	_build_files_panel()
 	_build_radio_panel()
-	_build_compass_widget(root)
-	_build_hotbar_strip(root)
+	_build_compass_widget(_hud_safe_frame)
+	_build_hotbar_strip(_hud_safe_frame)
 
 
 func _build_re3_inventory_view() -> void:
 	_inv_root = Control.new()
 	_inv_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_inv_root.visible = false
-	_overlay_backdrop.add_child(_inv_root)
+	_sheets_safe_frame.add_child(_inv_root)
 
-	# 1. Left Minimalist Objectives & Load Weight (matches RE3 left edge text)
+	# 1. Left Column Top: Minimalist Objectives & Load Weight
 	var left_vb := VBoxContainer.new()
-	left_vb.anchor_left = 0.03; left_vb.anchor_right = 0.29
-	left_vb.anchor_top = 0.13; left_vb.anchor_bottom = 0.34
-	left_vb.add_theme_constant_override("separation", 5)
+	left_vb.anchor_left = 0.015; left_vb.anchor_right = 0.295
+	left_vb.anchor_top = 0.115; left_vb.anchor_bottom = 0.305
+	left_vb.add_theme_constant_override("separation", 4)
 	_inv_root.add_child(left_vb)
 
 	_obj_title_lbl = Label.new()
 	_obj_title_lbl.text = "> Escape the Detour Valley"
+	_obj_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	DetourUITheme.style_label(_obj_title_lbl, DetourUITheme.FONT_MONO_BOLD, 14, DetourUITheme.C_BONE)
 	left_vb.add_child(_obj_title_lbl)
 
@@ -612,31 +686,35 @@ func _build_re3_inventory_view() -> void:
 	DetourUITheme.style_label(_obj_sub_lbl, DetourUITheme.FONT_MONO, 12, DetourUITheme.C_SILVER)
 	left_vb.add_child(_obj_sub_lbl)
 
-	var sep_l := DetourUITheme.make_hairline(220.0, Color(0.55, 0.58, 0.62, 0.28))
-	left_vb.add_child(sep_l)
+	left_vb.add_child(DetourUITheme.make_hairline(220.0, Color(0.55, 0.58, 0.62, 0.28)))
 
 	_load_lbl = Label.new()
-	DetourUITheme.style_label(_load_lbl, DetourUITheme.FONT_TECH, 12, DetourUITheme.C_DIM)
+	_load_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	DetourUITheme.style_label(_load_lbl, DetourUITheme.FONT_TECH, 11, DetourUITheme.C_DIM)
 	left_vb.add_child(_load_lbl)
 
-	# 1b. Left Lower 6-Slot Clothing & Peak Alpine Gear Panel (Phase 4A)
-	var gear_panel := PanelContainer.new()
-	gear_panel.anchor_left = 0.03; gear_panel.anchor_right = 0.29
-	gear_panel.anchor_top = 0.35; gear_panel.anchor_bottom = 0.90
-	var gp_sb := StyleBoxFlat.new()
-	gp_sb.bg_color = Color(0.05, 0.07, 0.09, 0.72)
-	gp_sb.border_color = Color(0.45, 0.52, 0.58, 0.35)
-	gp_sb.set_border_width_all(1)
-	gp_sb.set_content_margin_all(10)
-	gear_panel.add_theme_stylebox_override("panel", gp_sb)
-	_inv_root.add_child(gear_panel)
+	# 1b. Left Middle: 6-Slot Clothing & Peak Alpine Gear Panel (scrollable for 1.30x text scaling)
+	_gear_panel = PanelContainer.new()
+	_gear_panel.anchor_left = 0.015; _gear_panel.anchor_right = 0.295
+	_gear_panel.anchor_top = 0.315; _gear_panel.anchor_bottom = 0.720
+	_gear_panel.clip_contents = true
+	_gear_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.05, 0.07, 0.09, 0.78), Color(0.45, 0.52, 0.58, 0.42), 10, 8))
+	_inv_root.add_child(_gear_panel)
+
+	var gear_sc := ScrollContainer.new()
+	gear_sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gear_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gear_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_gear_panel.add_child(gear_sc)
 
 	var gear_vb := VBoxContainer.new()
+	gear_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gear_vb.add_theme_constant_override("separation", 5)
-	gear_panel.add_child(gear_vb)
+	gear_sc.add_child(gear_vb)
 
 	var gear_hdr := Label.new()
 	gear_hdr.text = "EQUIPPED KIT & ALPINE GEAR (CLICK TO SWAP)"
+	gear_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	DetourUITheme.style_label(gear_hdr, DetourUITheme.FONT_MONO_BOLD, 11, DetourUITheme.C_BONE)
 	gear_vb.add_child(gear_hdr)
 
@@ -651,6 +729,9 @@ func _build_re3_inventory_view() -> void:
 	for slot_name in ItemRegistry.GEAR_SLOTS_ORDER:
 		var sbtn := Button.new()
 		sbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		sbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sbtn.clip_text = true
+		sbtn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		sbtn.custom_minimum_size = Vector2(0, 28)
 		DetourUITheme.style_clean_button(sbtn, DetourUITheme.C_BONE, 11)
 		var sn_local: String = slot_name
@@ -670,6 +751,9 @@ func _build_re3_inventory_view() -> void:
 
 	_gear_repair_btn = Button.new()
 	_gear_repair_btn.text = "PATCH WORN GEAR (REPAIR KIT)"
+	_gear_repair_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_gear_repair_btn.clip_text = true
+	_gear_repair_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_gear_repair_btn.custom_minimum_size = Vector2(0, 28)
 	DetourUITheme.style_clean_button(_gear_repair_btn, DetourUITheme.C_CAUTION_AMBER, 11)
 	_gear_repair_btn.pressed.connect(func():
@@ -679,17 +763,18 @@ func _build_re3_inventory_view() -> void:
 	)
 	gear_vb.add_child(_gear_repair_btn)
 
-	# 2. Center 4x4 Recessed Translucent Item Grid (anchored cleanly center!)
-	var grid_holder := Control.new()
-	grid_holder.anchor_left = 0.5; grid_holder.anchor_right = 0.5
-	grid_holder.anchor_top = 0.14; grid_holder.anchor_bottom = 0.62
-	grid_holder.offset_left = -168; grid_holder.offset_right = 168
-	grid_holder.offset_top = 0; grid_holder.offset_bottom = 336
-	_inv_root.add_child(grid_holder)
+	# 2. Center Top: 4x4 Recessed Translucent Item Grid (mathematically centered, zero anchor overlap)
+	var grid_center := CenterContainer.new()
+	grid_center.anchor_left = 0.305; grid_center.anchor_right = 0.695
+	grid_center.anchor_top = 0.115; grid_center.anchor_bottom = 0.525
+	_inv_root.add_child(grid_center)
 
 	const CELL_W: int = 80
 	const CELL_H: int = 80
 	const GAP: int = 5
+	var grid_holder := Control.new()
+	grid_holder.custom_minimum_size = Vector2(float(4 * CELL_W + 3 * GAP), float(4 * CELL_H + 3 * GAP))
+	grid_center.add_child(grid_holder)
 	# Occupied cells: track which (col, row) are spanned by 2x1 items
 	var occupied: Dictionary = {}
 	var layout_defs: Array[Dictionary] = [
@@ -769,9 +854,11 @@ func _build_re3_inventory_view() -> void:
 		if iid != "":
 			btn.mouse_entered.connect(func():
 				_selected_item_id = iid
+				_inspected_item_id = iid
 				_refresh_inventory_view()
 			)
 			btn.pressed.connect(func():
+				_inspected_item_id = iid
 				if _selected_item_id == iid:
 					_trigger_item_action(iid)
 				else:
@@ -781,13 +868,17 @@ func _build_re3_inventory_view() -> void:
 		for ci in range(sp):
 			occupied[Vector2i(c + ci, r)] = true
 
-	# 3. Right Side D-Pad Quick-Slot Cross (RE3 right half)
-	var dpad_root := Control.new()
-	dpad_root.anchor_left = 0.72; dpad_root.anchor_right = 0.96
-	dpad_root.anchor_top = 0.25; dpad_root.anchor_bottom = 0.62
-	_inv_root.add_child(dpad_root)
+	# 3. Right Side D-Pad Quick-Slot Cross (centered neatly with zero overlap on camp_panel)
+	var dpad_center := CenterContainer.new()
+	dpad_center.anchor_left = 0.705; dpad_center.anchor_right = 0.985
+	dpad_center.anchor_top = 0.115; dpad_center.anchor_bottom = 0.440
+	_inv_root.add_child(dpad_center)
 
-	var cross_center := Vector2(128.0, 122.0)
+	var dpad_root := Control.new()
+	dpad_root.custom_minimum_size = Vector2(284, 212)
+	dpad_center.add_child(dpad_root)
+
+	var cross_center := Vector2(142.0, 104.0)
 	var cross_dot := Label.new()
 	cross_dot.text = "+"
 	cross_dot.position = cross_center - Vector2(12, 16)
@@ -797,10 +888,10 @@ func _build_re3_inventory_view() -> void:
 	dpad_root.add_child(cross_dot)
 
 	var quick_defs: Array[Dictionary] = [
-		{"key": "up", "id": "radio", "ktxt": "[R] RADIO", "pos": cross_center + Vector2(-52, -92), "size": Vector2(104, 62)},
-		{"key": "left", "id": "flashlight", "ktxt": "[F] TORCH", "pos": cross_center + Vector2(-114, -30), "size": Vector2(82, 60)},
-		{"key": "right", "id": "compass", "ktxt": "[B] COMPASS", "pos": cross_center + Vector2(32, -30), "size": Vector2(82, 60)},
-		{"key": "down", "id": "flare", "ktxt": "[Q] FLARE", "pos": cross_center + Vector2(-41, 32), "size": Vector2(82, 60)},
+		{"key": "up", "id": "radio", "ktxt": "[R] RADIO", "pos": cross_center + Vector2(-52, -92), "size": Vector2(104, 60)},
+		{"key": "left", "id": "flashlight", "ktxt": "[F] TORCH", "pos": cross_center + Vector2(-128, -30), "size": Vector2(96, 60)},
+		{"key": "right", "id": "compass", "ktxt": "[B] COMPASS", "pos": cross_center + Vector2(32, -30), "size": Vector2(96, 60)},
+		{"key": "down", "id": "flare", "ktxt": "[Q] FLARE", "pos": cross_center + Vector2(-52, 32), "size": Vector2(104, 60)},
 	]
 	for qd in quick_defs:
 		var qbtn := Button.new()
@@ -835,21 +926,24 @@ func _build_re3_inventory_view() -> void:
 		qbtn.add_child(ql)
 		_quick_nodes[qd["key"]] = {"id": iid, "btn": qbtn, "icon": qtr}
 
-	# 3b. Right Lower Provisions, Water Safety & Field Campcraft Panel (Phase 4B)
-	var camp_panel := PanelContainer.new()
-	camp_panel.anchor_left = 0.71; camp_panel.anchor_right = 0.97
-	camp_panel.anchor_top = 0.58; camp_panel.anchor_bottom = 0.92
-	var cp_sb := StyleBoxFlat.new()
-	cp_sb.bg_color = Color(0.05, 0.07, 0.09, 0.72)
-	cp_sb.border_color = Color(0.45, 0.52, 0.58, 0.35)
-	cp_sb.set_border_width_all(1)
-	cp_sb.set_content_margin_all(9)
-	camp_panel.add_theme_stylebox_override("panel", cp_sb)
-	_inv_root.add_child(camp_panel)
+	# 3b. Right Lower Provisions, Water Safety & Field Campcraft Panel (scrollable cleanly)
+	_camp_panel = PanelContainer.new()
+	_camp_panel.anchor_left = 0.705; _camp_panel.anchor_right = 0.985
+	_camp_panel.anchor_top = 0.445; _camp_panel.anchor_bottom = 0.855
+	_camp_panel.clip_contents = true
+	_camp_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.05, 0.07, 0.09, 0.78), Color(0.45, 0.52, 0.58, 0.42), 10, 8))
+	_inv_root.add_child(_camp_panel)
+
+	var camp_sc := ScrollContainer.new()
+	camp_sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	camp_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	camp_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_camp_panel.add_child(camp_sc)
 
 	var camp_vb := VBoxContainer.new()
+	camp_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	camp_vb.add_theme_constant_override("separation", 4)
-	camp_panel.add_child(camp_vb)
+	camp_sc.add_child(camp_vb)
 
 	var camp_hdr := Label.new()
 	camp_hdr.text = "PROVISIONS & FIELD CAMPCRAFT"
@@ -885,6 +979,8 @@ func _build_re3_inventory_view() -> void:
 		var cbtn := Button.new()
 		cbtn.text = String(cd["txt"])
 		cbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cbtn.clip_text = true
+		cbtn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		cbtn.custom_minimum_size = Vector2(0, 26)
 		DetourUITheme.style_clean_button(cbtn, DetourUITheme.C_BONE, 10)
 		cbtn.pressed.connect(func():
@@ -915,25 +1011,81 @@ func _build_re3_inventory_view() -> void:
 		)
 		camp_grid.add_child(cbtn)
 		_camp_btns[ck] = cbtn
+		cbtn.mouse_entered.connect(func():
+			var map_id := _camp_key_to_item_id(ck)
+			if map_id != "":
+				_update_item_description(map_id)
+		)
 
-	# 4. Bottom Center Item Title + Hairline Divider + Description
+	# 4. Bottom Center Item Inspector & Quick-Actions Panel (cleanly framed & scrollable)
+	_desc_panel = PanelContainer.new()
+	_desc_panel.anchor_left = 0.305; _desc_panel.anchor_right = 0.695
+	_desc_panel.anchor_top = 0.535; _desc_panel.anchor_bottom = 0.875
+	_desc_panel.clip_contents = true
+	_desc_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.04, 0.05, 0.065, 0.78), Color(0.45, 0.52, 0.58, 0.42), 12, 10))
+	_inv_root.add_child(_desc_panel)
+
+	var desc_sc := ScrollContainer.new()
+	desc_sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	desc_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	desc_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_desc_panel.add_child(desc_sc)
+
 	var desc_box := VBoxContainer.new()
-	desc_box.anchor_left = 0.30; desc_box.anchor_right = 0.70
-	desc_box.anchor_top = 0.68; desc_box.anchor_bottom = 0.90
+	desc_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	desc_box.add_theme_constant_override("separation", 5)
-	_inv_root.add_child(desc_box)
+	desc_sc.add_child(desc_box)
+
+	var hdr_row := HBoxContainer.new()
+	hdr_row.add_theme_constant_override("separation", 10)
+	desc_box.add_child(hdr_row)
+
+	_desc_thumb_frame = PanelContainer.new()
+	_desc_thumb_frame.custom_minimum_size = Vector2(68, 68)
+	_desc_thumb_frame.add_theme_stylebox_override("panel", DetourUITheme.make_slot_style(false, true))
+	hdr_row.add_child(_desc_thumb_frame)
+
+	_desc_thumb_rect = TextureRect.new()
+	_desc_thumb_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_desc_thumb_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_desc_thumb_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_desc_thumb_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_desc_thumb_frame.add_child(_desc_thumb_rect)
+
+	var hdr_meta := VBoxContainer.new()
+	hdr_meta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_meta.alignment = BoxContainer.ALIGNMENT_CENTER
+	hdr_meta.add_theme_constant_override("separation", 2)
+	hdr_row.add_child(hdr_meta)
 
 	_desc_title_lbl = Label.new()
 	_desc_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	DetourUITheme.style_label(_desc_title_lbl, DetourUITheme.FONT_HEADER, 20, DetourUITheme.C_BONE)
-	desc_box.add_child(_desc_title_lbl)
+	_desc_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	DetourUITheme.style_label(_desc_title_lbl, DetourUITheme.FONT_HEADER, 18, DetourUITheme.C_BONE)
+	hdr_meta.add_child(_desc_title_lbl)
+
+	_desc_meta_lbl = Label.new()
+	_desc_meta_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_desc_meta_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	DetourUITheme.style_label(_desc_meta_lbl, DetourUITheme.FONT_TECH, 11, DetourUITheme.C_FINE_GREEN)
+	hdr_meta.add_child(_desc_meta_lbl)
 
 	desc_box.add_child(DetourUITheme.make_hairline(420.0, Color(0.88, 0.90, 0.92, 0.55)))
 
 	_desc_body_lbl = Label.new()
 	_desc_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	DetourUITheme.style_label(_desc_body_lbl, DetourUITheme.FONT_MONO, 13, DetourUITheme.C_SILVER)
+	DetourUITheme.style_label(_desc_body_lbl, DetourUITheme.FONT_MONO, 12, DetourUITheme.C_SILVER)
 	desc_box.add_child(_desc_body_lbl)
+
+	_desc_req_lbl = Label.new()
+	_desc_req_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	DetourUITheme.style_label(_desc_req_lbl, DetourUITheme.FONT_TECH, 11, DetourUITheme.C_CAUTION_AMBER)
+	desc_box.add_child(_desc_req_lbl)
+
+	_desc_ctrl_lbl = Label.new()
+	_desc_ctrl_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	DetourUITheme.style_label(_desc_ctrl_lbl, DetourUITheme.FONT_TECH, 11, DetourUITheme.C_SILVER)
+	desc_box.add_child(_desc_ctrl_lbl)
 
 	var hb_row := HBoxContainer.new()
 	hb_row.add_theme_constant_override("separation", 6)
@@ -952,6 +1104,8 @@ func _build_re3_inventory_view() -> void:
 		var sb := Button.new()
 		sb.text = "SLOT %d" % (hi + 1)
 		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sb.clip_text = true
+		sb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		DetourUITheme.style_clean_button(sb, DetourUITheme.C_SILVER, 10)
 		var s_idx: int = hi
 		sb.pressed.connect(func():
@@ -994,6 +1148,9 @@ func _build_re3_inventory_view() -> void:
 		var mk: String = String(md["k"])
 		var mbtn := Button.new()
 		mbtn.text = String(md["txt"])
+		mbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mbtn.clip_text = true
+		mbtn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		mbtn.custom_minimum_size = Vector2(0, 24)
 		DetourUITheme.style_clean_button(mbtn, DetourUITheme.C_BONE, 9)
 		mbtn.pressed.connect(func():
@@ -1007,12 +1164,15 @@ func _build_re3_inventory_view() -> void:
 				"hand_warmer": _inventory.use_hand_warmer()
 			_refresh_inventory_view()
 		)
+		mbtn.mouse_entered.connect(func():
+			_update_item_description(mk)
+		)
 		med_row.add_child(mbtn)
 		_med_btns[mk] = mbtn
 	# 5. Bottom-Left Medical ECG Waveform + FINE/CAUTION/DANGER
 	var ecg_box := VBoxContainer.new()
-	ecg_box.anchor_left = 0.04; ecg_box.anchor_right = 0.24
-	ecg_box.anchor_top = 0.73; ecg_box.anchor_bottom = 0.93
+	ecg_box.anchor_left = 0.015; ecg_box.anchor_right = 0.295
+	ecg_box.anchor_top = 0.740; ecg_box.anchor_bottom = 0.965
 	ecg_box.add_theme_constant_override("separation", 4)
 	_inv_root.add_child(ecg_box)
 
@@ -1026,13 +1186,14 @@ func _build_re3_inventory_view() -> void:
 	ecg_box.add_child(_ecg_status_lbl)
 
 	_ecg_vitals_lbl = Label.new()
+	_ecg_vitals_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	DetourUITheme.style_label(_ecg_vitals_lbl, DetourUITheme.FONT_TECH, 11, DetourUITheme.C_DIM)
 	ecg_box.add_child(_ecg_vitals_lbl)
 
-	# 6. Bottom-Right Confirm / Close Keycap Prompts
+	# 6. Bottom-Right Confirm / Close Keycap Prompts (strictly below camp_panel bottom 0.855)
 	var foot_hb := HBoxContainer.new()
-	foot_hb.anchor_left = 0.68; foot_hb.anchor_right = 0.97
-	foot_hb.anchor_top = 0.87; foot_hb.anchor_bottom = 0.94
+	foot_hb.anchor_left = 0.705; foot_hb.anchor_right = 0.985
+	foot_hb.anchor_top = 0.865; foot_hb.anchor_bottom = 0.930
 	foot_hb.alignment = BoxContainer.ALIGNMENT_END
 	foot_hb.add_theme_constant_override("separation", 18)
 	_inv_root.add_child(foot_hb)
@@ -1179,7 +1340,7 @@ func _refresh_inventory_view() -> void:
 		_camp_water_lbl.text = "CLEAN %.1fL · RAW %.1fL / 5.0L · FUEL %d%s" % [
 			_inventory.clean_water_liters, _inventory.raw_water_liters, _inventory.stove_fuel_burns, ill_txt
 		]
-		_camp_water_lbl.add_theme_color_override("font_color", DetourUITheme.C_DANGER_RED if ill_txt != "" else DetourUITheme.C_SILVER)
+		_camp_water_lbl.add_theme_color_override("font_color", DetourUITheme.resolve_text_color(DetourUITheme.C_DANGER_RED if ill_txt != "" else DetourUITheme.C_SILVER))
 	if _camp_btns.has("mre"):
 		(_camp_btns["mre"] as Button).text = "MRE (%d)" % _inventory.rations
 		(_camp_btns["mre"] as Button).disabled = (_inventory.rations <= 0)
@@ -1213,7 +1374,7 @@ func _refresh_inventory_view() -> void:
 		(_camp_btns["bivvy6"] as Button).text = "%s 6H" % sleep_lbl
 		(_camp_btns["bivvy6"] as Button).disabled = not has_camp_sleep
 
-	_update_item_description(_selected_item_id)
+	_update_item_description(_inspected_item_id)
 
 	var hp: float = _inventory.health
 	var cond_txt: String = "FINE"
@@ -1229,7 +1390,7 @@ func _refresh_inventory_view() -> void:
 		ecg_speed = 1.35
 
 	_ecg_status_lbl.text = "%s  (%.0f%%)" % [cond_txt, hp]
-	_ecg_status_lbl.add_theme_color_override("font_color", cond_col)
+	_ecg_status_lbl.add_theme_color_override("font_color", DetourUITheme.resolve_text_color(cond_col))
 	if _ecg_panel is _ConditionECG:
 		var ec := _ecg_panel as _ConditionECG
 		ec.ecg_color = cond_col
@@ -1239,10 +1400,10 @@ func _refresh_inventory_view() -> void:
 		var aff: Array[String] = _inventory.get_active_afflictions()
 		if aff.is_empty():
 			_med_status_lbl.text = "BODY STATUS: NO ACTIVE INJURIES OR AILMENTS"
-			_med_status_lbl.add_theme_color_override("font_color", DetourUITheme.C_FINE_GREEN)
+			_med_status_lbl.add_theme_color_override("font_color", DetourUITheme.resolve_text_color(DetourUITheme.C_FINE_GREEN))
 		else:
 			_med_status_lbl.text = "AFFLICTIONS: " + " · ".join(aff)
-			_med_status_lbl.add_theme_color_override("font_color", DetourUITheme.C_DANGER_RED)
+			_med_status_lbl.add_theme_color_override("font_color", DetourUITheme.resolve_text_color(DetourUITheme.C_DANGER_RED))
 	if _med_btns.has("bandage"):
 		(_med_btns["bandage"] as Button).text = "BANDAGE (%d)" % _inventory.bandages
 		(_med_btns["bandage"] as Button).disabled = (_inventory.bandages <= 0)
@@ -1260,66 +1421,87 @@ func _refresh_inventory_view() -> void:
 		(_med_btns["hand_warmer"] as Button).disabled = (_inventory.hand_warmers <= 0)
 
 
-func _update_item_description(iid: String) -> void:
+func _camp_key_to_item_id(ck: String) -> String:
+	match ck:
+		"mre": return "ration"
+		"stew": return "canned_stew"
+		"mix": return "trail_mix"
+		"alpine": return "alpine_meal"
+		"raw": return "canteen"
+		"tabs": return "purification_tabs"
+		"filter": return "water_filter"
+		"stove": return "camp_stove"
+		"bivvy2", "bivvy6":
+			return "sleeping_bag" if (_inventory != null and _inventory.has_sleeping_bag) else "bivvy_sack"
+	return ""
+
+
+func _format_dynamic_item_meta(iid: String) -> String:
+	if _inventory == null:
+		return ""
+	var wt: float = ItemRegistry.get_unit_weight(iid)
+	if ItemRegistry.is_clothing(iid):
+		var gs: Dictionary = ItemRegistry.get_gear_spec(iid)
+		var st: Dictionary = _inventory.owned_gear.get(iid, {"condition": 100.0, "wetness": 0.0})
+		return "%s · WARMTH +%.1fC · WIND %.0f%% · WATER %.0f%% · COND %.0f%% · WET %.0f%%" % [
+			String(gs.get("tier", "STANDARD")),
+			float(gs.get("warmth_c", 0.0)),
+			float(gs.get("windproof", 0.0)) * 100.0,
+			float(gs.get("waterproof", 0.0)) * 100.0,
+			float(st.get("condition", 100.0)),
+			float(st.get("wetness", 0.0)),
+		]
+	var status: String = "%.2f kg" % wt
 	match iid:
-		"flashlight":
-			_desc_title_lbl.text = "6V Halogen Torch"
-			_desc_body_lbl.text = "Battery %.0f%% (%d spare D-cells carried). Click to swap fresh battery when beam shifts amber." % [_inventory.flashlight_battery, _inventory.batteries]
-		"ration":
-			_desc_title_lbl.text = "Vacuum-Sealed Canned Rations (%d)" % _inventory.rations
-			_desc_body_lbl.text = "High-calorie expedition rations. Restores +44% Hunger and +8% Energy immediately."
-		"water":
-			_desc_title_lbl.text = "Potable Water Canteen (%.1f L Clean / %.1f L Raw)" % [_inventory.clean_water_liters, _inventory.raw_water_liters]
-			_desc_body_lbl.text = "Drinks 0.5 L clean water (+48% Thirst). Refill raw water from rivers [E] and boil at woodstoves."
-		"medkit":
-			_desc_title_lbl.text = "Emergency Trauma Kit (%d)" % _inventory.medkits
-			_desc_body_lbl.text = "Sterile dressings and antiseptic spray. Closes lacerations and restores +42% Condition."
-		"flare":
-			_desc_title_lbl.text = "Magnesium Road Flare (%d)" % _inventory.road_flares
-			_desc_body_lbl.text = "Waterproof high-intensity signal flare [Q]. Ignites instantly in torrential rain to mark dark trails."
-		"battery":
-			_desc_title_lbl.text = "Heavy Duty 6V Cell (%d)" % _inventory.batteries
-			_desc_body_lbl.text = "Rubberized weatherproof cell for halogen torch. Click to load full 100% power."
-		"compass":
-			_desc_title_lbl.text = "Silva Lensatic Compass"
-			_desc_body_lbl.text = "Unlocked inside wreckage/camps. Click or press [B] to toggle bearing needle; drifts in magnetic anomalies." if _inventory.has_compass else "NOT RECOVERED YET · Search crashed forestry trucks or ranger camps."
-		"radio":
-			_desc_title_lbl.text = "RF-1994 Tactical Cassette Radio"
-			_desc_body_lbl.text = "Current Frequency %.2f MHz. Open [R] Tuner Panel to sweep for active relay towers." % _inventory.radio_freq_mhz
-		"knife":
-			_desc_title_lbl.text = "Carbon Steel Field Knife"
-			_desc_body_lbl.text = "Press [X] near forest trunks to carve high-visibility trail blazes persisted across chunks."
-		"tools":
-			_desc_title_lbl.text = "Mechanic's Roll & Spark Plugs (%d)" % _inventory.spark_plugs
-			_desc_body_lbl.text = "Required alongside Diesel Cans to restore dead generators at Safe Houses and Relay Stations."
-		"rucksack":
-			_desc_title_lbl.text = "Expedition Rucksack (%s)" % ("Equipped" if _inventory.has_rucksack else "Dropped")
-			_desc_body_lbl.text = "Press [G] (or click) to drop rucksack in the world and dramatically boost sprint stamina."
-		"duffel":
-			_desc_title_lbl.text = "Gear Duffel Bag (%s)" % ("In Off-Hand" if _inventory.has_duffel else "Dropped Nearby")
-			_desc_body_lbl.text = "Holding Duffel locks one hand — press [H] to set down before unfolding the USGS Paper Map [M]."
-		"diesel":
-			_desc_title_lbl.text = "5L Diesel Jerrycan (%.1f L)" % _inventory.diesel_liters
-			_desc_body_lbl.text = "Siphoned generator fuel. Approach dead sanctuary or relay generators and press [E] to fuel."
-		"repair_kit":
-			_desc_title_lbl.text = ItemRegistry.get_display_name("repair_kit")
-			_desc_body_lbl.text = ItemRegistry.get_examine_text("repair_kit") + " (%d in pack)" % _inventory.repair_kits
-		_:
-			if ItemRegistry.is_clothing(iid):
-				var gs: Dictionary = ItemRegistry.get_gear_spec(iid)
-				var st: Dictionary = _inventory.owned_gear.get(iid, {"condition": 100.0, "wetness": 0.0})
-				_desc_title_lbl.text = "%s  [%s]" % [ItemRegistry.get_display_name(iid), String(gs.get("tier", ""))]
-				_desc_body_lbl.text = "%s\nWarmth +%.1f C · Wind %.0f%% · Water %.0f%% · Cond %.0f%% · Wet %.0f%%" % [
-					ItemRegistry.get_examine_text(iid),
-					float(gs.get("warmth_c", 0.0)),
-					float(gs.get("windproof", 0.0)) * 100.0,
-					float(gs.get("waterproof", 0.0)) * 100.0,
-					float(st.get("condition", 100.0)),
-					float(st.get("wetness", 0.0)),
-				]
-			else:
-				_desc_title_lbl.text = ItemRegistry.get_display_name(iid)
-				_desc_body_lbl.text = ItemRegistry.get_examine_text(iid)
+		"flashlight": status = "CHARGE %.0f%% · %d SPARE D-CELLS · %.2f kg" % [_inventory.flashlight_battery, _inventory.batteries, wt]
+		"ration": status = "QTY %d · PACK: RUCKSACK · %.2f kg" % [_inventory.rations, wt]
+		"canned_stew": status = "QTY %d · PACK: RUCKSACK · %.2f kg" % [_inventory.canned_stew, wt]
+		"trail_mix": status = "QTY %d · PACK: COAT · %.2f kg" % [_inventory.trail_mix, wt]
+		"alpine_meal": status = "QTY %d · PACK: RUCKSACK · %.2f kg" % [_inventory.alpine_meals, wt]
+		"water", "canteen": status = "CLEAN %.1f L · RAW %.1f / 5.0 L" % [_inventory.clean_water_liters, _inventory.raw_water_liters]
+		"purification_tabs": status = "QTY %d TABS · %.2f kg" % [_inventory.purification_tabs, wt]
+		"water_filter": status = ("%d L LEFT · CARTRIDGE" % _inventory.water_filter_uses) if _inventory.has_water_filter else "NOT OWNED"
+		"camp_stove": status = ("%d BURNS FUEL" % _inventory.stove_fuel_burns) if _inventory.has_camp_stove else "NOT OWNED"
+		"bivvy_sack": status = "CARRIED" if _inventory.has_bivvy_sack else "NOT FOUND YET"
+		"sleeping_bag": status = "CARRIED" if _inventory.has_sleeping_bag else "NOT FOUND YET"
+		"medkit": status = "QTY %d · %.2f kg" % [_inventory.medkits, wt]
+		"bandage": status = "QTY %d · STOPS BLEEDING · %.2f kg" % [_inventory.bandages, wt]
+		"splint": status = "QTY %d · STABILIZES SPRAIN · %.2f kg" % [_inventory.splints, wt]
+		"antibiotics": status = "QTY %d · CURES ILLNESS · %.2f kg" % [_inventory.antibiotics, wt]
+		"electrolytes": status = "QTY %d · +28%% THIRST · %.2f kg" % [_inventory.electrolytes, wt]
+		"hand_warmer": status = "QTY %d · +28%% WARMTH · %.2f kg" % [_inventory.hand_warmers, wt]
+		"flare": status = "QTY %d · PACK: DUFFEL · %.2f kg" % [_inventory.road_flares, wt]
+		"battery": status = "QTY %d · 6V CELL · %.2f kg" % [_inventory.batteries, wt]
+		"compass": status = ("RECOVERED · " + ("ACTIVE" if compass_open else "READY")) if _inventory.has_compass else "NOT RECOVERED YET"
+		"radio": status = "%.2f MHz · %s" % [_inventory.radio_freq_mhz, "CARRIER ON" if _inventory.radio_enabled else "STANDBY"]
+		"knife": status = "CARRIED · %.2f kg" % wt
+		"tools", "mechanic_tools": status = "SPARK PLUGS: %d · %.2f kg" % [_inventory.spark_plugs, wt]
+		"diesel": status = "%.1f L · %.2f kg/L" % [_inventory.diesel_liters, wt]
+		"repair_kit": status = "QTY %d KITS · +35%% COND · %.2f kg" % [_inventory.repair_kits, wt]
+		"rucksack": status = "%s · +16 KG CAPACITY" % ("EQUIPPED" if _inventory.has_rucksack else "DROPPED IN WORLD")
+		"duffel": status = "%s · +10 KG CAPACITY" % ("IN OFF-HAND" if _inventory.has_duffel else "SET DOWN")
+	return status
+
+
+func _update_item_description(iid: String) -> void:
+	if _desc_title_lbl == null or iid == "":
+		return
+	_inspected_item_id = iid
+	request_studio_thumbnail(iid)
+	if _desc_thumb_rect != null:
+		_desc_thumb_rect.texture = _get_item_icon(iid)
+	_desc_title_lbl.text = ItemRegistry.get_display_name(iid)
+	if _desc_meta_lbl != null:
+		_desc_meta_lbl.text = _format_dynamic_item_meta(iid)
+	_desc_body_lbl.text = ItemRegistry.get_examine_text(iid)
+	if _desc_req_lbl != null:
+		var req: String = ItemRegistry.get_requirements_text(iid)
+		_desc_req_lbl.visible = (req != "" and req != "None")
+		_desc_req_lbl.text = "REQUIRES: " + req
+	if _desc_ctrl_lbl != null:
+		var ctrl: String = ItemRegistry.get_controls_text(iid)
+		_desc_ctrl_lbl.visible = (ctrl != "")
+		_desc_ctrl_lbl.text = "CONTROLS: " + ctrl
 
 func _trigger_item_action(iid: String) -> void:
 	if _inventory == null:
@@ -1414,13 +1596,36 @@ func _init_3d_thumbnail_studio() -> void:
 	_thumb_stage = Node3D.new()
 	_thumb_vp.add_child(_thumb_stage)
 
-	for iid in ["flashlight", "ration", "water", "medkit", "flare", "battery", "compass", "radio", "knife", "tools", "diesel", "rucksack", "duffel"]:
-		_thumb_queue.append({"id": iid})
+	for iid in [
+		"flashlight", "ration", "water", "canteen", "medkit", "flare", "battery", "compass",
+		"radio", "knife", "tools", "mechanic_tools", "diesel", "repair_kit", "rucksack", "duffel",
+		"canned_stew", "trail_mix", "alpine_meal", "purification_tabs", "water_filter",
+		"camp_stove", "stove_fuel", "bivvy_sack", "sleeping_bag",
+		"bandage", "splint", "antibiotics", "electrolytes", "hand_warmer",
+	]:
+		request_studio_thumbnail(iid)
+	if _inventory != null:
+		for slot_name in ItemRegistry.GEAR_SLOTS_ORDER:
+			var gid: String = String(_inventory.equipped_gear.get(slot_name, ""))
+			if gid != "":
+				request_studio_thumbnail(gid)
+
+
+func request_studio_thumbnail(iid: String) -> void:
+	if iid == "" or _thumb_cache.has(iid) or not ItemRegistry.has_item(iid):
+		return
+	for q in _thumb_queue:
+		if String(q.get("id", "")) == iid:
+			return
+	if String(_thumb_inflight.get("id", "")) == iid:
+		return
+	_thumb_queue.append({"id": iid})
 
 
 func _get_item_icon(iid: String) -> Texture2D:
 	if _thumb_cache.has(iid):
 		return _thumb_cache[iid]
+	request_studio_thumbnail(iid)
 	var svg_name: String = String(FALLBACK_SVG.get(iid, "backpack.svg"))
 	return DetourUITheme.icon_tex(svg_name)
 
@@ -1436,8 +1641,8 @@ func _step_3d_thumbnail_queue() -> void:
 			var tex_img: Image = _thumb_vp.get_texture().get_image()
 			if tex_img != null and not tex_img.is_empty():
 				var found_alpha: bool = false
-				for sy in range(0, tex_img.get_height(), 16):
-					for sx in range(0, tex_img.get_width(), 16):
+				for sy in range(0, tex_img.get_height(), 8):
+					for sx in range(0, tex_img.get_width(), 8):
 						if tex_img.get_pixel(sx, sy).a > 0.05:
 							found_alpha = true
 							break
@@ -1446,6 +1651,8 @@ func _step_3d_thumbnail_queue() -> void:
 				if found_alpha:
 					_thumb_cache[iid] = ImageTexture.create_from_image(tex_img)
 					if active_sheet == ActiveSheet.BAG_INSPECT:
+						if _inspected_item_id == iid and _desc_thumb_rect != null:
+							_desc_thumb_rect.texture = _thumb_cache[iid]
 						_refresh_inventory_view()
 			_thumb_inflight.clear()
 		return
@@ -1458,55 +1665,60 @@ func _step_3d_thumbnail_queue() -> void:
 	for c in _thumb_stage.get_children():
 		c.queue_free()
 
-	var model_root := _instantiate_studio_item(item_id)
+	var studio_spec: Dictionary = ItemRegistry.get_studio_spec(item_id)
+	var model_root := _instantiate_studio_item(studio_spec)
 	if model_root == null:
 		return
-	_thumb_stage.add_child(model_root)
-	_center_and_frame_studio_node(model_root, item_id in ["flashlight", "radio"])
+	var pivot := Node3D.new()
+	_thumb_stage.add_child(pivot)
+	pivot.add_child(model_root)
+	_center_and_frame_studio_node(pivot, model_root, studio_spec)
 	_thumb_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_thumb_inflight = next_item
 	_thumb_wait_frames = 2
 
 
-func _instantiate_studio_item(iid: String) -> Node3D:
-	if PROP_GLTF_PATHS.has(iid):
-		var path: String = String(PROP_GLTF_PATHS[iid])
-		var ps: PackedScene = load(path) as PackedScene
-		if ps != null:
-			return ps.instantiate() as Node3D
-
-	# Clean procedural PBR 3D studio props with online Poly Haven / CC0 textures for items without dedicated GLTF
-	var holder := Node3D.new()
-	if iid == "flare":
-		var tube := MeshInstance3D.new()
-		var cm := CylinderMesh.new(); cm.top_radius = 0.14; cm.bottom_radius = 0.14; cm.height = 1.05
-		tube.mesh = cm
-		tube.material_override = ForestMaterials.build_dark_metal_material(Color(0.76, 0.14, 0.10), 0.35, 0.15)
-		holder.add_child(tube)
-		var cap := MeshInstance3D.new()
-		var ccm := CylinderMesh.new(); ccm.top_radius = 0.155; ccm.bottom_radius = 0.155; ccm.height = 0.18
-		cap.mesh = ccm; cap.position = Vector3(0, 0.56, 0)
-		cap.material_override = ForestMaterials.build_dark_metal_material(Color(0.78, 0.62, 0.28), 0.3, 0.85)
-		holder.add_child(cap)
-	elif iid == "rucksack" or iid == "duffel":
-		var tex_res: Texture2D = DetourUITheme.tex(DetourUITheme.TEX_LEATHER)
-		var mat := StandardMaterial3D.new()
-		mat.albedo_texture = tex_res
-		mat.albedo_color = Color(0.28, 0.36, 0.24) if iid == "rucksack" else Color(0.45, 0.34, 0.24)
-		mat.roughness = 0.78
-		var body := MeshInstance3D.new()
-		if iid == "rucksack":
-			var bm := BoxMesh.new(); bm.size = Vector3(0.68, 0.88, 0.42)
-			body.mesh = bm
-		else:
-			var cm := CylinderMesh.new(); cm.top_radius = 0.32; cm.bottom_radius = 0.32; cm.height = 1.05
-			body.mesh = cm; body.rotation.z = PI * 0.5
-		body.material_override = mat
-		holder.add_child(body)
-	return holder
+func _instantiate_studio_item(studio_spec: Dictionary) -> Node3D:
+	var path: String = String(studio_spec.get("model", ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	var ps: PackedScene = load(path) as PackedScene
+	if ps == null:
+		return null
+	var root_n: Node3D = ps.instantiate() as Node3D
+	if root_n == null:
+		return null
+	var tint: Color = studio_spec.get("tint", Color.WHITE) as Color
+	var rough: float = float(studio_spec.get("roughness", -1.0))
+	if tint != Color.WHITE or rough >= 0.0:
+		_apply_studio_material_tuning(root_n, tint, rough)
+	return root_n
 
 
-func _center_and_frame_studio_node(n: Node3D, is_wide: bool) -> void:
+func _apply_studio_material_tuning(n: Node, tint: Color, rough: float) -> void:
+	var stack: Array[Node] = [n]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D:
+			var mi := cur as MeshInstance3D
+			if mi.mesh != null:
+				for s in range(mi.mesh.get_surface_count()):
+					var src: Material = mi.get_active_material(s)
+					var mat: StandardMaterial3D
+					if src is StandardMaterial3D:
+						mat = (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+					else:
+						mat = StandardMaterial3D.new()
+					if tint != Color.WHITE:
+						mat.albedo_color = tint
+					if rough >= 0.0:
+						mat.roughness = rough
+					mi.set_surface_override_material(s, mat)
+		for ch in cur.get_children():
+			stack.append(ch)
+
+
+func _center_and_frame_studio_node(pivot: Node3D, n: Node3D, studio_spec: Dictionary) -> void:
 	var aabb := AABB()
 	var has_aabb: bool = false
 	var stack: Array[Node] = [n]
@@ -1532,11 +1744,12 @@ func _center_and_frame_studio_node(n: Node3D, is_wide: bool) -> void:
 	if not has_aabb:
 		return
 	var max_dim: float = maxf(0.01, maxf(aabb.size.x, maxf(aabb.size.y, aabb.size.z)))
-	var target_span: float = 1.18 if is_wide else 0.98
+	var is_wide: bool = bool(studio_spec.get("wide", false))
+	var target_span: float = 1.24 if is_wide else 1.04
 	var sc: float = target_span / max_dim
 	n.scale = Vector3.ONE * sc
 	n.position = -aabb.get_center() * sc
-	n.rotation_degrees = Vector3(18.0, -34.0, 10.0)
+	pivot.rotation_degrees = studio_spec.get("rot", Vector3(18.0, -34.0, 10.0)) as Vector3
 
 
 func _pencil_color(idx: int) -> Color:
@@ -1545,11 +1758,11 @@ func _pencil_color(idx: int) -> Color:
 
 func _build_usgs_map_panel() -> void:
 	_map_panel = PanelContainer.new()
-	_map_panel.anchor_left = 0.05; _map_panel.anchor_right = 0.95
-	_map_panel.anchor_top = 0.12; _map_panel.anchor_bottom = 0.93
+	_map_panel.anchor_left = 0.02; _map_panel.anchor_right = 0.98
+	_map_panel.anchor_top = 0.115; _map_panel.anchor_bottom = 0.96
 	_map_panel.visible = false
 	_map_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.03, 0.035, 0.042, 0.92), DetourUITheme.C_BORDER_SUBTLE, 18, 14))
-	_overlay_backdrop.add_child(_map_panel)
+	_sheets_safe_frame.add_child(_map_panel)
 
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 16)
@@ -1567,11 +1780,18 @@ func _build_usgs_map_panel() -> void:
 	_usgs_map.toast_requested.connect(_show_toast)
 	hb.add_child(_usgs_map)
 
+	var side_sc := ScrollContainer.new()
+	side_sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side_sc.size_flags_stretch_ratio = 0.85
+	side_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	hb.add_child(side_sc)
+
 	var side := VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	side.size_flags_stretch_ratio = 0.85
+	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_theme_constant_override("separation", 8)
-	hb.add_child(side)
+	side_sc.add_child(side)
 
 	var t_lbl := Label.new()
 	t_lbl.text = "CASCADE QUADRANGLE · 64 KM"
@@ -1728,11 +1948,11 @@ func _build_usgs_map_panel() -> void:
 
 func _build_files_panel() -> void:
 	_files_panel = PanelContainer.new()
-	_files_panel.anchor_left = 0.08; _files_panel.anchor_right = 0.92
-	_files_panel.anchor_top = 0.13; _files_panel.anchor_bottom = 0.92
+	_files_panel.anchor_left = 0.04; _files_panel.anchor_right = 0.96
+	_files_panel.anchor_top = 0.12; _files_panel.anchor_bottom = 0.95
 	_files_panel.visible = false
 	_files_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.03, 0.035, 0.042, 0.90), DetourUITheme.C_BORDER_SUBTLE, 20, 16))
-	_overlay_backdrop.add_child(_files_panel)
+	_sheets_safe_frame.add_child(_files_panel)
 
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 20)
@@ -1765,26 +1985,27 @@ func _build_files_panel() -> void:
 	left_col.add_child(radio_jump)
 
 	# Right Document Archival Sheet (online CC0 ambientCG Paper003 seamless texture)
-	var sheet_panel := PanelContainer.new()
-	sheet_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sheet_panel.size_flags_stretch_ratio = 1.25
-	sheet_panel.clip_contents = true
-	sheet_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.86, 0.83, 0.78, 0.98), Color(0.32, 0.29, 0.25, 0.88), 0, 0))
-	hb.add_child(sheet_panel)
+	_paper_sheet_panel = PanelContainer.new()
+	_paper_sheet_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_paper_sheet_panel.size_flags_stretch_ratio = 1.25
+	_paper_sheet_panel.clip_contents = true
+	_paper_sheet_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.86, 0.83, 0.78, 0.98), Color(0.32, 0.29, 0.25, 0.88), 0, 0))
+	hb.add_child(_paper_sheet_panel)
 
 	var paper_bg := TextureRect.new()
 	paper_bg.texture = DetourUITheme.tex(DetourUITheme.TEX_PAPER_SHEET)
 	paper_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	paper_bg.stretch_mode = TextureRect.STRETCH_SCALE
+	paper_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	paper_bg.modulate = Color(0.96, 0.94, 0.90, 0.55)
-	sheet_panel.add_child(paper_bg)
+	_paper_sheet_panel.add_child(paper_bg)
 
 	var paper_mc := MarginContainer.new()
 	paper_mc.add_theme_constant_override("margin_left", 28)
 	paper_mc.add_theme_constant_override("margin_right", 28)
 	paper_mc.add_theme_constant_override("margin_top", 24)
 	paper_mc.add_theme_constant_override("margin_bottom", 24)
-	sheet_panel.add_child(paper_mc)
+	_paper_sheet_panel.add_child(paper_mc)
 
 	var doc_vb := VBoxContainer.new()
 	doc_vb.add_theme_constant_override("separation", 8)
@@ -1795,6 +2016,7 @@ func _build_files_panel() -> void:
 	doc_vb.add_child(_file_detail_meta_lbl)
 
 	_file_detail_title_lbl = Label.new()
+	_file_detail_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	DetourUITheme.style_label(_file_detail_title_lbl, DetourUITheme.FONT_STAMP, 20, Color(0.14, 0.12, 0.10))
 	doc_vb.add_child(_file_detail_title_lbl)
 
@@ -1802,9 +2024,7 @@ func _build_files_panel() -> void:
 
 	_file_detail_body = RichTextLabel.new()
 	_file_detail_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_file_detail_body.add_theme_font_override("normal_font", DetourUITheme.font(DetourUITheme.FONT_MONO))
-	_file_detail_body.add_theme_font_size_override("normal_font_size", 14)
-	_file_detail_body.add_theme_color_override("default_color", Color(0.18, 0.16, 0.14))
+	DetourUITheme.style_rich_text(_file_detail_body, DetourUITheme.FONT_MONO, 14, Color(0.18, 0.16, 0.14))
 	doc_vb.add_child(_file_detail_body)
 
 
@@ -1838,11 +2058,11 @@ func _refresh_files_view() -> void:
 
 func _build_radio_panel() -> void:
 	_radio_panel = PanelContainer.new()
-	_radio_panel.anchor_left = 0.24; _radio_panel.anchor_right = 0.76
-	_radio_panel.anchor_top = 0.22; _radio_panel.anchor_bottom = 0.78
+	_radio_panel.anchor_left = 0.20; _radio_panel.anchor_right = 0.80
+	_radio_panel.anchor_top = 0.20; _radio_panel.anchor_bottom = 0.80
 	_radio_panel.visible = false
 	_radio_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.035, 0.040, 0.048, 0.94), Color(0.55, 0.58, 0.62, 0.65), 24, 20))
-	_overlay_backdrop.add_child(_radio_panel)
+	_sheets_safe_frame.add_child(_radio_panel)
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 12)
@@ -1928,16 +2148,17 @@ func _build_compass_widget(root: Control) -> void:
 	_compass_panel.add_child(_compass_dial)
 
 
-func _build_hotbar_strip(root: Control) -> void:
+func _build_hotbar_strip(_root: Control) -> void:
+	_hotbar_wrap = CenterContainer.new()
+	_hotbar_wrap.visible = false
+	_hotbar_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bottom_hud_stack.add_child(_hotbar_wrap)
+
 	_hotbar_strip = PanelContainer.new()
-	_hotbar_strip.anchor_left = 0.5; _hotbar_strip.anchor_right = 0.5
-	_hotbar_strip.anchor_top = 0.91; _hotbar_strip.anchor_bottom = 0.91
-	_hotbar_strip.offset_left = -245; _hotbar_strip.offset_right = 245
-	_hotbar_strip.offset_top = -38; _hotbar_strip.offset_bottom = 38
 	_hotbar_strip.visible = false
 	_hotbar_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hotbar_strip.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.02, 0.025, 0.032, 0.84), DetourUITheme.C_BORDER_SUBTLE, 10, 6))
-	root.add_child(_hotbar_strip)
+	_hotbar_wrap.add_child(_hotbar_strip)
 
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 8)
@@ -2014,12 +2235,136 @@ func _refresh_hotbar_strip() -> void:
 		(sl["icon"] as TextureRect).texture = _get_item_icon(iid) if iid != "" else null
 		(sl["qty"] as Label).text = _item_qty_short(iid)
 		(sl["name"] as Label).text = iid.to_upper() if iid != "" else "EMPTY"
-		(sl["key"] as Label).add_theme_color_override("font_color", DetourUITheme.C_FINE_GREEN if is_active else DetourUITheme.C_SILVER)
+		(sl["key"] as Label).add_theme_color_override("font_color", DetourUITheme.resolve_text_color(DetourUITheme.C_FINE_GREEN if is_active else DetourUITheme.C_SILVER))
 
 
 func _show_toast(msg: String) -> void:
 	if _toast_pill == null or _toast_lbl == null:
 		return
 	_toast_lbl.text = msg
+	if _toast_wrap != null:
+		_toast_wrap.visible = true
 	_toast_pill.visible = true
 	_toast_timer = 3.0
+
+
+func _update_responsive_layout() -> void:
+	var vp := get_viewport()
+	var vp_size: Vector2 = vp.get_visible_rect().size if vp != null else Vector2(1600.0, 900.0)
+	if vp_size.x < 100.0 or vp_size.y < 100.0:
+		vp_size = Vector2(1600.0, 900.0)
+	var safe: Rect2 = DetourUITheme.compute_safe_sheet_rect(vp_size, 1620.0, 22.0, 12.0)
+	if _sheets_safe_frame != null:
+		_sheets_safe_frame.position = safe.position
+		_sheets_safe_frame.size = safe.size
+	if _hud_safe_frame != null:
+		_hud_safe_frame.position = safe.position
+		_hud_safe_frame.size = safe.size
+
+
+func apply_ui_accessibility() -> void:
+	var st := UISettingsState.get_state()
+	var hc: bool = st.high_contrast
+	if _overlay_backdrop != null:
+		_overlay_backdrop.color = Color(0.01, 0.012, 0.016, 0.90) if hc else DetourUITheme.C_VIGNETTE
+	if _interact_pill != null:
+		_interact_pill.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.025, 0.03, 0.035, 0.82), Color(0.75, 0.78, 0.82, 0.45), 14, 6))
+	if _toast_pill != null:
+		_toast_pill.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.02, 0.025, 0.03, 0.88), Color(0.62, 0.65, 0.68, 0.45), 14, 6))
+	if _hotbar_strip != null:
+		_hotbar_strip.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.02, 0.025, 0.032, 0.84), DetourUITheme.C_BORDER_SUBTLE, 10, 6))
+	if _subtitle_panel != null:
+		_subtitle_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.015, 0.020, 0.026, st.subtitle_bg_opacity), Color(0.50, 0.54, 0.58, 0.45), 16, 8))
+	if _gear_panel != null:
+		_gear_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.05, 0.07, 0.09, 0.78), Color(0.45, 0.52, 0.58, 0.42), 10, 8))
+	if _camp_panel != null:
+		_camp_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.05, 0.07, 0.09, 0.78), Color(0.45, 0.52, 0.58, 0.42), 10, 8))
+	if _desc_panel != null:
+		_desc_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.04, 0.05, 0.065, 0.78), Color(0.45, 0.52, 0.58, 0.42), 12, 10))
+	if _map_panel != null:
+		_map_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.03, 0.035, 0.042, 0.92), DetourUITheme.C_BORDER_SUBTLE, 18, 14))
+	if _files_panel != null:
+		_files_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.03, 0.035, 0.042, 0.90), DetourUITheme.C_BORDER_SUBTLE, 20, 16))
+	if _paper_sheet_panel != null:
+		_paper_sheet_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.86, 0.83, 0.78, 0.98), Color(0.32, 0.29, 0.25, 0.88), 0, 0))
+	if _radio_panel != null:
+		_radio_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.035, 0.040, 0.048, 0.94), Color(0.55, 0.58, 0.62, 0.65), 24, 20))
+
+	DetourUITheme.refresh_subtree_accessibility(self)
+	_sync_header_tabs()
+	_rebuild_subtitle_rows()
+	if active_sheet == ActiveSheet.BAG_INSPECT:
+		_refresh_inventory_view()
+
+
+func show_caption(speaker: String, text: String, category: String = "voice", duration: float = 3.2) -> void:
+	var st := UISettingsState.get_state()
+	if not st.subtitles_enabled or text.strip_edges() == "":
+		return
+	if category == "sfx" and not st.audio_cue_captions:
+		return
+	for i in range(_subtitle_entries.size()):
+		if String(_subtitle_entries[i]["speaker"]) == speaker and String(_subtitle_entries[i]["text"]) == text:
+			_subtitle_entries[i]["ttl"] = duration
+			_subtitle_entries[i]["max_ttl"] = duration
+			_rebuild_subtitle_rows()
+			return
+	_subtitle_entries.append({
+		"speaker": speaker,
+		"text": text,
+		"category": category,
+		"ttl": duration,
+		"max_ttl": duration,
+	})
+	while _subtitle_entries.size() > 3:
+		_subtitle_entries.pop_front()
+	_rebuild_subtitle_rows()
+
+
+func _tick_captions(delta: float) -> void:
+	if _subtitle_entries.is_empty():
+		return
+	var changed: bool = false
+	for i in range(_subtitle_entries.size() - 1, -1, -1):
+		var rem: float = float(_subtitle_entries[i]["ttl"]) - delta
+		if rem <= 0.0:
+			_subtitle_entries.remove_at(i)
+			changed = true
+		else:
+			_subtitle_entries[i]["ttl"] = rem
+	if changed:
+		_rebuild_subtitle_rows()
+	elif _subtitle_panel != null and not _subtitle_entries.is_empty():
+		var top_rem: float = float(_subtitle_entries[_subtitle_entries.size() - 1]["ttl"])
+		_subtitle_panel.modulate.a = clampf(top_rem / 0.45, 0.0, 1.0) if top_rem < 0.45 else 1.0
+
+
+func _rebuild_subtitle_rows() -> void:
+	if _subtitle_wrap == null or _subtitle_vbox == null:
+		return
+	var st := UISettingsState.get_state()
+	if not st.subtitles_enabled or _subtitle_entries.is_empty():
+		_subtitle_wrap.visible = false
+		return
+	for ch in _subtitle_vbox.get_children():
+		ch.queue_free()
+	for ent in _subtitle_entries:
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 8)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var cat: String = String(ent.get("category", "voice"))
+		var spk: String = String(ent.get("speaker", "")).strip_edges()
+		if spk != "":
+			var spk_lbl := Label.new()
+			spk_lbl.text = "[%s]" % spk
+			var spk_col: Color = DetourUITheme.C_CAUTION_AMBER if cat == "sfx" else DetourUITheme.C_FINE_GREEN
+			DetourUITheme.style_label(spk_lbl, DetourUITheme.FONT_TECH, 11, spk_col)
+			row.add_child(spk_lbl)
+		var txt_lbl := Label.new()
+		txt_lbl.text = String(ent.get("text", ""))
+		DetourUITheme.style_label(txt_lbl, DetourUITheme.FONT_MONO, 13, DetourUITheme.C_BONE)
+		row.add_child(txt_lbl)
+		_subtitle_vbox.add_child(row)
+	_subtitle_panel.modulate.a = 1.0
+	_subtitle_wrap.visible = true
