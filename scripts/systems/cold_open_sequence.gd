@@ -309,7 +309,7 @@ func _apply_radio_beat() -> void:
 	_radio_beat_timer = float(beat["dur"])
 	_radio_speaker_lbl.text = "RADIO CARRIER · 148.42 MHz"
 	_radio_text_lbl.text = String(beat["line"])
-	_radio_subtitle_box.visible = true
+	_radio_subtitle_box.visible = UISettingsState.get_state().subtitles_enabled
 	_radio_subtitle_box.modulate.a = 1.0
 
 
@@ -365,13 +365,16 @@ func _build_ui() -> void:
 	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_vignette)
 
+	var cab_wrap := CenterContainer.new()
+	cab_wrap.anchor_left = 0.08; cab_wrap.anchor_right = 0.92
+	cab_wrap.anchor_top = 0.72; cab_wrap.anchor_bottom = 0.92
+	cab_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(cab_wrap)
+
 	_cab_strip = PanelContainer.new()
-	_cab_strip.anchor_left = 0.5; _cab_strip.anchor_right = 0.5
-	_cab_strip.anchor_top = 0.80; _cab_strip.anchor_bottom = 0.80
-	_cab_strip.offset_left = -260; _cab_strip.offset_right = 260
-	_cab_strip.offset_top = -48; _cab_strip.offset_bottom = 48
+	_cab_strip.custom_minimum_size = Vector2(460, 0)
 	_cab_strip.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.025, 0.030, 0.035, 0.86), DetourUITheme.C_BORDER_SUBTLE, 20, 12))
-	root.add_child(_cab_strip)
+	cab_wrap.add_child(_cab_strip)
 
 	var cvb := VBoxContainer.new()
 	cvb.add_theme_constant_override("separation", 6)
@@ -410,13 +413,18 @@ func _build_ui() -> void:
 	_smoke_bar.add_theme_stylebox_override("fill", bar_fg)
 	timer_hb.add_child(_smoke_bar)
 
+	var sub_wrap := CenterContainer.new()
+	sub_wrap.anchor_left = 0.12; sub_wrap.anchor_right = 0.88
+	sub_wrap.anchor_top = 0.78; sub_wrap.anchor_bottom = 0.95
+	sub_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(sub_wrap)
+
 	_radio_subtitle_box = PanelContainer.new()
-	_radio_subtitle_box.anchor_left = 0.22; _radio_subtitle_box.anchor_right = 0.78
-	_radio_subtitle_box.anchor_top = 0.83; _radio_subtitle_box.anchor_bottom = 0.94
+	_radio_subtitle_box.custom_minimum_size = Vector2(520, 0)
 	_radio_subtitle_box.visible = false
 	_radio_subtitle_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_radio_subtitle_box.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.015, 0.020, 0.024, 0.76), Color(0.45, 0.48, 0.52, 0.35), 18, 10))
-	root.add_child(_radio_subtitle_box)
+	_radio_subtitle_box.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.015, 0.020, 0.024, UISettingsState.get_state().subtitle_bg_opacity), Color(0.45, 0.48, 0.52, 0.35), 18, 10))
+	sub_wrap.add_child(_radio_subtitle_box)
 
 	var rvb := VBoxContainer.new()
 	rvb.add_theme_constant_override("separation", 4)
@@ -430,5 +438,29 @@ func _build_ui() -> void:
 	_radio_text_lbl = Label.new()
 	_radio_text_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_radio_text_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_radio_text_lbl.custom_minimum_size = Vector2(560, 0)
 	DetourUITheme.style_label(_radio_text_lbl, DetourUITheme.FONT_MONO, 14, DetourUITheme.C_BONE)
 	rvb.add_child(_radio_text_lbl)
+
+	var st := UISettingsState.get_state()
+	if not st.settings_changed.is_connected(_apply_ui_accessibility):
+		st.settings_changed.connect(_apply_ui_accessibility)
+	if not tree_exiting.is_connected(_on_cold_open_exiting):
+		tree_exiting.connect(_on_cold_open_exiting)
+
+
+func _on_cold_open_exiting() -> void:
+	var st := UISettingsState.get_state()
+	if st.settings_changed.is_connected(_apply_ui_accessibility):
+		st.settings_changed.disconnect(_apply_ui_accessibility)
+
+
+func _apply_ui_accessibility() -> void:
+	var st := UISettingsState.get_state()
+	if _cab_strip != null:
+		_cab_strip.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.025, 0.030, 0.035, 0.86), DetourUITheme.C_BORDER_SUBTLE, 20, 12))
+	if _radio_subtitle_box != null:
+		_radio_subtitle_box.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.015, 0.020, 0.024, st.subtitle_bg_opacity), Color(0.45, 0.48, 0.52, 0.35), 18, 10))
+		if stage == Stage.RADIO_NARRATION:
+			_radio_subtitle_box.visible = st.subtitles_enabled
+	DetourUITheme.refresh_subtree_accessibility(self)

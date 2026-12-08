@@ -23,6 +23,18 @@ const WALK_STRIDE_M: float = 1.48
 const SPRINT_STRIDE_M: float = 1.95
 const SFX_POOL_SIZE: int = 8
 
+const SFX_CAPTIONS: Dictionary = {
+	"generator_start": "Diesel generator catches and settles into a steady idle",
+	"breaker_throw": "Heavy power breaker snaps home",
+	"door_creak": "Timber door hinges groan",
+	"flashlight_click": "Halogen torch switch clicks",
+	"compass_click": "Compass brass housing clicks shut",
+	"radio_squelch": "VHF carrier static bursts",
+	"van_door_kick": "Cargo van door latch breaks open",
+}
+
+var _caption_cooldowns: Dictionary = {}
+
 ## External tension/insanity hook (0.0 calm .. 1.0 panic) for Phase 9/10 encounters & relays
 var dread_level: float = 0.0
 ## Forced indoor/cab shelter state (e.g., while trapped inside the wrecked van during Cold Open)
@@ -645,6 +657,8 @@ func play_gear_sfx(tag: String, volume_db: float = 0.0, pitch_override: float = 
 	gp.pitch_scale = pitch_override if pitch_override > 0.0 else randf_range(0.95, 1.05)
 	gp.volume_db = volume_db
 	gp.play()
+	if volume_db >= -8.0:
+		_emit_sfx_caption(tag)
 
 
 func play_world_sfx_3d(tag: String, local_pos: Vector3, volume_db: float = 2.0) -> void:
@@ -658,6 +672,19 @@ func play_world_sfx_3d(tag: String, local_pos: Vector3, volume_db: float = 2.0) 
 	p3.pitch_scale = randf_range(0.95, 1.05)
 	p3.volume_db = volume_db
 	p3.play()
+	if _player == null or _player.global_position.distance_to(local_pos) <= 28.0:
+		_emit_sfx_caption(tag)
+
+
+func _emit_sfx_caption(tag: String) -> void:
+	if not SFX_CAPTIONS.has(tag):
+		return
+	var now_ms: int = Time.get_ticks_msec()
+	var prev_ms: int = int(_caption_cooldowns.get(tag, -10000))
+	if now_ms - prev_ms < 1400:
+		return
+	_caption_cooldowns[tag] = now_ms
+	UISettingsState.get_state().emit_caption("SFX", String(SFX_CAPTIONS[tag]), "sfx", 2.4)
 
 
 func play_ui_sfx(tag: String, volume_db: float = -2.0) -> void:
