@@ -193,64 +193,19 @@ func toggle_menu() -> void:
 
 
 func quick_save() -> void:
-	if _world == null or _world.delta_store == null or _world.player == null:
+	if _world == null:
 		return
-	var wp: Vector3 = _world.get_player_world_position()
-	_world.delta_store.capture_runtime_state(wp, _world.player.rotation.y, _world.inventory, _world.clock_weather)
-	var err: Error = _world.delta_store.save_to_disk()
-	var msg: String = "Quick-saved at (%.0f, %.0f)" % [wp.x, wp.z] if err == OK else "Save failed (err %d)" % err
-	_set_feedback(msg)
+	var res: Dictionary = _world.save_world_snapshot()
+	_set_feedback(String(res.get("message", "Quick-save error.")))
 
 
 func quick_load() -> void:
-	if _world == null or _world.delta_store == null or _world.player == null:
+	if _world == null:
 		return
-	if not _world.delta_store.load_from_disk():
-		_set_feedback("No compatible 64km save found.")
-		return
-
-	var ps: Dictionary = _world.delta_store.player_state
-	if ps.has("world_pos") and (ps["world_pos"] as Array).size() >= 3:
-		var pa: Array = ps["world_pos"]
-		_world.teleport_player_to_world(Vector2(float(pa[0]), float(pa[2])))
-		_world.player.set_initial_heading(float(ps.get("yaw", 0.0)))
-
-	if _world.inventory != null and not ps.is_empty():
-		var inv: SurvivalInventory = _world.inventory
-		inv.health = float(ps.get("health", inv.health))
-		inv.hunger = float(ps.get("hunger", inv.hunger))
-		inv.thirst = float(ps.get("thirst", inv.thirst))
-		inv.energy = float(ps.get("energy", inv.energy))
-		inv.warmth = float(ps.get("warmth", inv.warmth))
-		inv.hours_awake = float(ps.get("hours_awake", inv.hours_awake))
-		inv.flashlight_battery = float(ps.get("flashlight_battery", inv.flashlight_battery))
-		inv.rations = int(ps.get("rations", inv.rations))
-		inv.clean_water_liters = float(ps.get("clean_water_liters", inv.clean_water_liters))
-		inv.raw_water_liters = float(ps.get("raw_water_liters", inv.raw_water_liters))
-		inv.medkits = int(ps.get("medkits", inv.medkits))
-		inv.batteries = int(ps.get("batteries", inv.batteries))
-		inv.road_flares = int(ps.get("road_flares", inv.road_flares))
-		inv.diesel_liters = float(ps.get("diesel_liters", inv.diesel_liters))
-		inv.spark_plugs = int(ps.get("spark_plugs", inv.spark_plugs))
-		inv.has_compass = bool(ps.get("has_compass", inv.has_compass))
-		inv.has_rucksack = bool(ps.get("has_rucksack", inv.has_rucksack))
-		inv.has_duffel = bool(ps.get("has_duffel", inv.has_duffel))
-		inv.radio_freq_mhz = float(ps.get("radio_freq_mhz", inv.radio_freq_mhz))
-		inv.vitals_changed.emit()
-
-	var cs: Dictionary = _world.delta_store.clock_state
-	if _world.clock_weather != null and not cs.is_empty():
-		_world.clock_weather.day_index = int(cs.get("day_index", 0))
-		_world.clock_weather.time_of_day_sec = float(cs.get("time_of_day_sec", 17.0 * 3600.0 + 42.0 * 60.0))
-		_world.clock_weather.weather = int(cs.get("weather", WorldClockWeather.WeatherState.HEAVY_RAIN))
-		_world.clock_weather.snow_cover = float(cs.get("snow_cover", 0.0))
-		_apply_sky_now()
-
-	if _world.interaction != null:
-		_world.interaction._sync_all_active_landmarks()
-
-	_set_feedback("Loaded saved world state.")
-	_refresh_status()
+	var res: Dictionary = _world.load_world_snapshot()
+	_set_feedback(String(res.get("message", "No compatible save found.")))
+	if bool(res.get("ok", false)):
+		_refresh_status()
 
 
 func _apply_sky_now() -> void:

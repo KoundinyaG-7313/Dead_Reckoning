@@ -90,7 +90,7 @@ func _on_item_action_sfx(sfx_tag: String, success: bool) -> void:
 	if success:
 		_audio.play_gear_sfx(sfx_tag, -1.5)
 	else:
-		_audio.play_ui_sfx(sfx_tag, -4.0)
+		_audio.play_ui_sfx("ui_error", -4.0)
 
 
 func _process(_delta: float) -> void:

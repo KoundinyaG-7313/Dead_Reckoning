@@ -115,7 +115,18 @@ var _map_pos_btn: Button
 var _map_undo_btn: Button
 var _map_clr_btn: Button
 var _map_coord_lbl: Label
-var _map_clear_confirm: bool = false
+
+# Phase 5D Inline Error Banner & Scarce-Action Confirm Modal
+var _inline_error_panel: PanelContainer
+var _inline_error_lbl: Label
+var _confirm_backdrop: ColorRect
+var _confirm_panel: PanelContainer
+var _confirm_title_lbl: Label
+var _confirm_body_lbl: Label
+var _confirm_ok_btn: Button
+var _confirm_cancel_btn: Button
+var _confirm_callback: Callable
+var _confirm_restore_focus: Control = null
 
 var _files_panel: PanelContainer
 var _paper_sheet_panel: PanelContainer
@@ -231,7 +242,7 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_clock: World
 	layer = 25
 
 	if _inventory != null:
-		_inventory.item_feedback.connect(_show_toast)
+		_inventory.action_feedback.connect(_on_inventory_action_feedback)
 		_inventory.clothing_changed.connect(func():
 			if active_sheet == ActiveSheet.BAG_INSPECT:
 				_refresh_inventory_view()
@@ -300,16 +311,25 @@ func show_interaction_prompt(visible_dot: bool, hint_text: String = "") -> void:
 func open_sheet(sheet: int) -> void:
 	if _inventory == null:
 		return
+	_close_confirm_dialog(false)
+	_hide_inline_error()
 	if sheet == ActiveSheet.USGS_MAP and _inventory.is_one_handed_restricted():
-		_show_toast("Hands full (carrying Duffel Bag) — press [H] to set it down first.")
+		_on_inventory_action_feedback(false, "Hands full (carrying Duffel Bag) — press [%s] to set it down first." % InputRebindService.get_service().get_action_key_label("toggle_duffel"))
 		return
 
+	var prev_sheet: int = active_sheet
 	if active_sheet == sheet:
 		active_sheet = ActiveSheet.NONE
 	else:
 		active_sheet = sheet
 
 	var any_open: bool = active_sheet != ActiveSheet.NONE
+	if not any_open and prev_sheet != ActiveSheet.NONE:
+		_play_ui_audio("ui_close", -5.0)
+	elif any_open and prev_sheet == ActiveSheet.NONE:
+		_play_ui_audio("ui_open", -5.0)
+	elif any_open and prev_sheet != active_sheet:
+		_play_ui_audio("ui_tab", -5.0)
 	_overlay_backdrop.visible = any_open
 	if _hud_safe_frame != null:
 		_hud_safe_frame.visible = not any_open
@@ -358,6 +378,31 @@ func _input(event: InputEvent) -> void:
 	if event.is_echo() or not event.is_pressed():
 		return
 
+	# Modal dialog takes strict priority when open
+	if _confirm_backdrop != null and _confirm_backdrop.visible:
+		if event.is_action_pressed("ui_sheet_close"):
+			_close_confirm_dialog(true)
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventKey:
+			var mek: InputEventKey = event as InputEventKey
+			if mek.keycode in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D]:
+				var fo_m: Control = get_viewport().gui_get_focus_owner()
+				if fo_m == _confirm_ok_btn and _confirm_cancel_btn != null:
+					_confirm_cancel_btn.grab_focus()
+				elif _confirm_ok_btn != null:
+					_confirm_ok_btn.grab_focus()
+				get_viewport().set_input_as_handled()
+				return
+		if event.is_action_pressed("ui_activate_item"):
+			var fo_m2: Control = get_viewport().gui_get_focus_owner()
+			if fo_m2 is Button:
+				var is_builtin_acc: bool = (event is InputEventKey and ((event as InputEventKey).keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]))
+				if not is_builtin_acc:
+					(fo_m2 as Button).pressed.emit()
+					get_viewport().set_input_as_handled()
+		return
+
 	if event.is_action_pressed("ui_sheet_close"):
 		open_sheet(ActiveSheet.NONE)
 		get_viewport().set_input_as_handled()
@@ -375,11 +420,7 @@ func _input(event: InputEvent) -> void:
 		return
 
 	if active_sheet == ActiveSheet.BAG_INSPECT and event.is_action_pressed("ui_drop_item"):
-		if _player != null:
-			var wic := _player.get_parent().get_node_or_null("WorldInteractionController")
-			if wic != null and wic.has_method("drop_inventory_item"):
-				wic.drop_inventory_item(_selected_item_id)
-			_refresh_inventory_view()
+		_request_drop_item(_selected_item_id)
 		get_viewport().set_input_as_handled()
 		return
 
@@ -692,6 +733,7 @@ func _build_all_overlays() -> void:
 	_build_usgs_map_panel()
 	_build_files_panel()
 	_build_radio_panel()
+	_build_inline_error_and_confirm_modal()
 	_build_compass_widget(_hud_safe_frame)
 	_build_hotbar_strip(_hud_safe_frame)
 
@@ -797,9 +839,7 @@ func _build_re3_inventory_view() -> void:
 	_gear_repair_btn.custom_minimum_size = Vector2(0, 28)
 	DetourUITheme.style_clean_button(_gear_repair_btn, DetourUITheme.C_CAUTION_AMBER, 11)
 	_gear_repair_btn.pressed.connect(func():
-		if _inventory != null:
-			_inventory.repair_most_worn_gear()
-			_refresh_inventory_view()
+		_request_repair_most_worn()
 	)
 	gear_vb.add_child(_gear_repair_btn)
 
@@ -1036,30 +1076,7 @@ func _build_re3_inventory_view() -> void:
 		cbtn.custom_minimum_size = Vector2(0, 26)
 		DetourUITheme.style_clean_button(cbtn, DetourUITheme.C_BONE, 10)
 		cbtn.pressed.connect(func():
-			if _inventory == null:
-				return
-			match ck:
-				"mre": _inventory.eat_ration()
-				"stew": _inventory.eat_canned_stew()
-				"mix": _inventory.eat_trail_mix()
-				"alpine": _inventory.cook_alpine_meal(false)
-				"raw": _inventory.drink_raw_water()
-				"tabs": _inventory.purify_with_tabs()
-				"filter": _inventory.purify_with_filter()
-				"stove":
-					var has_snow: bool = (_clock != null and _clock.snow_cover >= 0.25)
-					_inventory.use_camp_stove(has_snow)
-				"bivvy2":
-					var cr2: float = _clock.ambient_cold_rate if _clock != null else 1.6
-					var pr2: bool = _clock != null and _clock.weather in [WorldClockWeather.WeatherState.DRIZZLE, WorldClockWeather.WeatherState.HEAVY_RAIN, WorldClockWeather.WeatherState.SLEET, WorldClockWeather.WeatherState.WINTER_BLIZZARD]
-					if _inventory.rest_outdoor_camp(2.0, cr2, pr2) and _clock != null:
-						_clock.time_of_day_sec = fmod(_clock.time_of_day_sec + 2.0 * 3600.0, 86400.0)
-				"bivvy6":
-					var cr6: float = _clock.ambient_cold_rate if _clock != null else 1.6
-					var pr6: bool = _clock != null and _clock.weather in [WorldClockWeather.WeatherState.DRIZZLE, WorldClockWeather.WeatherState.HEAVY_RAIN, WorldClockWeather.WeatherState.SLEET, WorldClockWeather.WeatherState.WINTER_BLIZZARD]
-					if _inventory.rest_outdoor_camp(6.0, cr6, pr6) and _clock != null:
-						_clock.time_of_day_sec = fmod(_clock.time_of_day_sec + 6.0 * 3600.0, 86400.0)
-			_refresh_inventory_view()
+			_request_camp_action(ck)
 		)
 		camp_grid.add_child(cbtn)
 		_camp_btns[ck] = cbtn
@@ -1176,11 +1193,7 @@ func _build_re3_inventory_view() -> void:
 	_drop_btn.text = "DROP [%s]" % InputRebindService.get_service().get_action_key_label("ui_drop_item")
 	DetourUITheme.style_clean_button(_drop_btn, DetourUITheme.C_CAUTION_AMBER, 10)
 	_drop_btn.pressed.connect(func():
-		if _player != null:
-			var wic := _player.get_parent().get_node_or_null("WorldInteractionController")
-			if wic != null and wic.has_method("drop_inventory_item"):
-				wic.drop_inventory_item(_selected_item_id)
-			_refresh_inventory_view()
+		_request_drop_item(_selected_item_id)
 	)
 	hb_row.add_child(_drop_btn)
 
@@ -1211,15 +1224,7 @@ func _build_re3_inventory_view() -> void:
 		mbtn.custom_minimum_size = Vector2(0, 24)
 		DetourUITheme.style_clean_button(mbtn, DetourUITheme.C_BONE, 9)
 		mbtn.pressed.connect(func():
-			if _inventory == null:
-				return
-			match mk:
-				"bandage": _inventory.use_bandage()
-				"splint": _inventory.use_splint()
-				"antibiotics": _inventory.use_antibiotics()
-				"electrolytes": _inventory.use_electrolytes()
-				"hand_warmer": _inventory.use_hand_warmer()
-			_refresh_inventory_view()
+			_request_med_action(mk)
 		)
 		mbtn.mouse_entered.connect(func():
 			_update_item_description(mk)
@@ -1584,21 +1589,84 @@ func _trigger_item_action(iid: String) -> void:
 	match iid:
 		"flashlight":
 			if _inventory.flashlight_battery < 85.0 and _inventory.batteries > 0:
+				if _inventory.batteries == 1:
+					show_confirm_dialog(
+						"LOAD LAST 6V BATTERY?",
+						"Halogen Torch is at %.0f%%. Consuming your final spare 6V Battery resets charge to 100%%." % _inventory.flashlight_battery,
+						"LOAD BATTERY",
+						func():
+							_inventory.swap_battery()
+							_refresh_inventory_view()
+					)
+					return
 				_inventory.swap_battery()
 			elif _player != null:
 				_player.flashlight_enabled = not _player.flashlight_enabled
+				_play_ui_audio("flashlight_click", -3.0)
 		"ration":
-			_inventory.eat_ration()
+			if _inventory.rations <= 0 or _inventory.hunger >= 98.0:
+				_inventory.eat_ration()
+			elif _inventory.rations == 1:
+				show_confirm_dialog(
+					"EAT FINAL RATION?",
+					"This is your last Vacuum-Sealed Field Ration. Restore +44%% Hunger now?",
+					"EAT RATION",
+					func():
+						_inventory.eat_ration()
+						_refresh_inventory_view()
+				)
+				return
+			else:
+				_inventory.eat_ration()
 		"water":
 			_inventory.drink_water()
 		"medkit":
-			_inventory.use_medkit()
+			if _inventory.medkits <= 0 or (_inventory.health >= 98.0 and _inventory.bleeding_severity <= 0.5 and _inventory.sprain_hours <= 0.05):
+				_inventory.use_medkit()
+			else:
+				show_confirm_dialog(
+					"USE EMERGENCY MEDKIT?",
+					"Trauma Medkits are scarce (%d remaining). Consume 1 Medkit to restore wounds & +45%% Condition?" % _inventory.medkits,
+					"USE MEDKIT",
+					func():
+						_inventory.use_medkit()
+						_refresh_inventory_view()
+				)
+				return
 		"repair_kit":
-			_inventory.repair_most_worn_gear()
+			_request_repair_most_worn()
+			return
 		"battery":
-			_inventory.swap_battery()
+			if _inventory.batteries <= 0 or _inventory.flashlight_battery >= 95.0:
+				_inventory.swap_battery()
+			elif _inventory.batteries == 1 or _inventory.flashlight_battery >= 75.0:
+				show_confirm_dialog(
+					"SWAP 6V BATTERY?",
+					"Torch is at %.0f%% with %d spare 6V battery remaining. Consume 1 cell to top off to 100%%?" % [_inventory.flashlight_battery, _inventory.batteries],
+					"SWAP BATTERY",
+					func():
+						_inventory.swap_battery()
+						_refresh_inventory_view()
+				)
+				return
+			else:
+				_inventory.swap_battery()
 		"flare":
-			if _player != null:
+			if _inventory.road_flares <= 0:
+				_inventory.consume_road_flare()
+			elif _inventory.road_flares == 1 and _player != null:
+				show_confirm_dialog(
+					"STRIKE FINAL ROAD FLARE?",
+					"This is your last Magnesium Road Flare. Igniting it will close your pack and throw it ahead.",
+					"STRIKE FLARE",
+					func():
+						open_sheet(ActiveSheet.NONE)
+						var wic := _player.get_parent().get_node_or_null("WorldInteractionController")
+						if wic != null and wic.has_method("throw_road_flare"):
+							wic.throw_road_flare()
+				)
+				return
+			elif _player != null:
 				open_sheet(ActiveSheet.NONE)
 				var wic := _player.get_parent().get_node_or_null("WorldInteractionController")
 				if wic != null and wic.has_method("throw_road_flare"):
@@ -1618,15 +1686,227 @@ func _trigger_item_action(iid: String) -> void:
 					wic.carve_tree_blaze()
 				return
 		"rucksack":
-			if _player != null:
-				var wic := _player.get_parent().get_node_or_null("WorldInteractionController")
-				if wic != null and wic.has_method("toggle_drop_bag"):
-					wic.toggle_drop_bag("rucksack")
+			if _inventory.has_rucksack:
+				show_confirm_dialog(
+					"SET DOWN EXPEDITION RUCKSACK?",
+					"Drops your 65L Rucksack on the ground. Stored rations, fuel, and spare batteries stay inside the bag until picked back up.",
+					"SET DOWN PACK",
+					func():
+						_perform_toggle_bag("rucksack")
+				)
+				return
+			_perform_toggle_bag("rucksack")
 		"duffel":
+			if _inventory.has_duffel:
+				show_confirm_dialog(
+					"SET DOWN GEAR DUFFEL?",
+					"Drops your Duffel Bag on the ground, freeing both hands so you can unfold the USGS Map [M]. Extra flares and spark plugs stay in the bag.",
+					"SET DOWN DUFFEL",
+					func():
+						_perform_toggle_bag("duffel")
+				)
+				return
+			_perform_toggle_bag("duffel")
+		_:
+			var spec := ItemRegistry.get_spec(iid)
+			if not bool(spec.get("usable", true)):
+				_on_inventory_action_feedback(false, "%s is used contextually (%s)." % [ItemRegistry.get_display_name(iid), ItemRegistry.get_controls_text(iid)])
+	_refresh_inventory_view()
+
+
+func _perform_toggle_bag(kind: String) -> void:
+	if _player == null:
+		return
+	var wic := _player.get_parent().get_node_or_null("WorldInteractionController")
+	if wic != null and wic.has_method("toggle_drop_bag"):
+		var ok: bool = wic.toggle_drop_bag(kind)
+		if not ok:
+			_on_inventory_action_feedback(false, "Move closer to your dropped %s to pick it back up." % kind.capitalize())
+	_refresh_inventory_view()
+
+
+func _request_drop_item(iid: String) -> void:
+	if _inventory == null or iid == "":
+		return
+	if iid == "rucksack" or iid == "duffel":
+		_trigger_item_action(iid)
+		return
+	var qty_ok: bool = true
+	var q_desc: String = "1x"
+	match iid:
+		"ration": qty_ok = _inventory.rations > 0
+		"medkit": qty_ok = _inventory.medkits > 0
+		"battery": qty_ok = _inventory.batteries > 0
+		"flare": qty_ok = _inventory.road_flares > 0
+		"diesel":
+			qty_ok = _inventory.diesel_liters >= 1.0
+			q_desc = "%.0fL" % minf(5.0, _inventory.diesel_liters)
+		"spark_plug": qty_ok = _inventory.spark_plugs > 0
+		"repair_kit": qty_ok = _inventory.repair_kits > 0
+		_:
+			if _player != null:
+				var wic_d := _player.get_parent().get_node_or_null("WorldInteractionController")
+				if wic_d != null and wic_d.has_method("drop_inventory_item"):
+					wic_d.drop_inventory_item(iid)
+			_refresh_inventory_view()
+			return
+	if not qty_ok:
+		_on_inventory_action_feedback(false, "None carried to drop.")
+		return
+	show_confirm_dialog(
+		"DROP %s?" % ItemRegistry.get_display_name(iid).to_upper(),
+		"Leave %s %s on the ground here? You can recover it if you return to this spot." % [q_desc, ItemRegistry.get_display_name(iid)],
+		"DROP ITEM",
+		func():
 			if _player != null:
 				var wic := _player.get_parent().get_node_or_null("WorldInteractionController")
-				if wic != null and wic.has_method("toggle_drop_bag"):
-					wic.toggle_drop_bag("duffel")
+				if wic != null and wic.has_method("drop_inventory_item"):
+					wic.drop_inventory_item(iid)
+			_refresh_inventory_view()
+	)
+
+
+func _request_repair_most_worn() -> void:
+	if _inventory == null:
+		return
+	if _inventory.repair_kits <= 0:
+		_inventory.repair_most_worn_gear()
+		_refresh_inventory_view()
+		return
+	var needs_repair: bool = false
+	for sn in ItemRegistry.GEAR_SLOTS_ORDER:
+		var gid: String = String(_inventory.equipped_gear.get(sn, ""))
+		if gid != "" and _inventory.owned_gear.has(gid) and float(_inventory.owned_gear[gid].get("condition", 100.0)) < 98.0:
+			needs_repair = true
+			break
+	if not needs_repair:
+		_inventory.repair_most_worn_gear()
+		_refresh_inventory_view()
+		return
+	if _inventory.repair_kits == 1:
+		show_confirm_dialog(
+			"USE LAST REPAIR KIT?",
+			"Consumes your final Field Patch Kit to restore +35%% condition to your most worn garment.",
+			"PATCH GEAR",
+			func():
+				_inventory.repair_most_worn_gear()
+				_refresh_inventory_view()
+		)
+		return
+	_inventory.repair_most_worn_gear()
+	_refresh_inventory_view()
+
+
+func _request_camp_action(ck: String) -> void:
+	if _inventory == null:
+		return
+	match ck:
+		"mre":
+			_trigger_item_action("ration")
+			return
+		"stew":
+			_inventory.eat_canned_stew()
+		"mix":
+			_inventory.eat_trail_mix()
+		"alpine":
+			var needs_portable: bool = (not _inventory.near_heat_source_now) and _inventory.has_camp_stove and _inventory.stove_fuel_burns == 1
+			if _inventory.alpine_meals > 0 and _inventory.clean_water_liters >= 0.35 and (needs_portable or _inventory.alpine_meals == 1):
+				show_confirm_dialog(
+					"COOK SCARCE ALPINE MEAL?",
+					"Prepares Freeze-Dried Alpine Meal using 0.35L clean water%s." % (" and your final stove fuel burn" if needs_portable else ""),
+					"COOK MEAL",
+					func():
+						_inventory.cook_alpine_meal(false)
+						_refresh_inventory_view()
+				)
+				return
+			_inventory.cook_alpine_meal(false)
+		"raw":
+			if _inventory.raw_water_liters >= 0.25:
+				show_confirm_dialog(
+					"DRINK UNTREATED CREEK WATER?",
+					"High risk of Waterborne Illness (requires scarce Antibiotics). Boil, pump-filter, or drop a purification tablet if possible.",
+					"DRINK RAW",
+					func():
+						_inventory.drink_raw_water()
+						_refresh_inventory_view()
+				)
+				return
+			_inventory.drink_raw_water()
+		"tabs":
+			if _inventory.purification_tabs == 1 and _inventory.raw_water_liters > 0.05:
+				show_confirm_dialog(
+					"USE FINAL IODINE TABLET?",
+					"Purifies up to 2.0L untreated water using your last Purification Tablet.",
+					"PURIFY",
+					func():
+						_inventory.purify_with_tabs()
+						_refresh_inventory_view()
+				)
+				return
+			_inventory.purify_with_tabs()
+		"filter":
+			_inventory.purify_with_filter()
+		"stove":
+			var has_snow: bool = (_clock != null and _clock.snow_cover >= 0.25)
+			if _inventory.has_camp_stove and _inventory.stove_fuel_burns == 1:
+				show_confirm_dialog(
+					"USE FINAL STOVE FUEL BURN?",
+					"Burns your last pressurized Isobutane charge to boil water, melt snow, or warm hands.",
+					"LIGHT STOVE",
+					func():
+						_inventory.use_camp_stove(has_snow)
+						_refresh_inventory_view()
+				)
+				return
+			_inventory.use_camp_stove(has_snow)
+		"bivvy2":
+			var cr2: float = _clock.ambient_cold_rate if _clock != null else 1.6
+			var pr2: bool = _clock != null and _clock.weather in [WorldClockWeather.WeatherState.DRIZZLE, WorldClockWeather.WeatherState.HEAVY_RAIN, WorldClockWeather.WeatherState.SLEET, WorldClockWeather.WeatherState.WINTER_BLIZZARD]
+			if _inventory.rest_outdoor_camp(2.0, cr2, pr2) and _clock != null:
+				_clock.time_of_day_sec = fmod(_clock.time_of_day_sec + 2.0 * 3600.0, 86400.0)
+		"bivvy6":
+			var cr6: float = _clock.ambient_cold_rate if _clock != null else 1.6
+			var pr6: bool = _clock != null and _clock.weather in [WorldClockWeather.WeatherState.DRIZZLE, WorldClockWeather.WeatherState.HEAVY_RAIN, WorldClockWeather.WeatherState.SLEET, WorldClockWeather.WeatherState.WINTER_BLIZZARD]
+			if _inventory.rest_outdoor_camp(6.0, cr6, pr6) and _clock != null:
+				_clock.time_of_day_sec = fmod(_clock.time_of_day_sec + 6.0 * 3600.0, 86400.0)
+	_refresh_inventory_view()
+
+
+func _request_med_action(mk: String) -> void:
+	if _inventory == null:
+		return
+	match mk:
+		"bandage":
+			if _inventory.bandages == 1 and (_inventory.bleeding_severity > 0.5 or _inventory.health < 98.0):
+				show_confirm_dialog(
+					"USE FINAL BANDAGE?",
+					"Consumes your last Hemostatic Field Bandage.",
+					"APPLY BANDAGE",
+					func():
+						_inventory.use_bandage()
+						_refresh_inventory_view()
+				)
+				return
+			_inventory.use_bandage()
+		"splint":
+			_inventory.use_splint()
+		"antibiotics":
+			if _inventory.antibiotics == 1 and _inventory.waterborne_illness_hours > 0.05:
+				show_confirm_dialog(
+					"TAKE FINAL ANTIBIOTICS?",
+					"Consumes your final Antibiotics & Charcoal dose to cure Waterborne Illness.",
+					"TAKE DOSE",
+					func():
+						_inventory.use_antibiotics()
+						_refresh_inventory_view()
+				)
+				return
+			_inventory.use_antibiotics()
+		"electrolytes":
+			_inventory.use_electrolytes()
+		"hand_warmer":
+			_inventory.use_hand_warmer()
 	_refresh_inventory_view()
 
 
@@ -1994,7 +2274,6 @@ func _build_usgs_map_panel() -> void:
 	_map_undo_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	DetourUITheme.style_clean_button(_map_undo_btn, DetourUITheme.C_CAUTION_AMBER, 10)
 	_map_undo_btn.pressed.connect(func():
-		_map_clear_confirm = false
 		_usgs_map.undo_last_mark()
 	)
 	act_row.add_child(_map_undo_btn)
@@ -2003,13 +2282,16 @@ func _build_usgs_map_panel() -> void:
 	_map_clr_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	DetourUITheme.style_clean_button(_map_clr_btn, Color(0.85, 0.28, 0.24), 10)
 	_map_clr_btn.pressed.connect(func():
-		if not _map_clear_confirm:
-			_map_clear_confirm = true
-			_map_clr_btn.text = "CONFIRM CLEAR?"
-		else:
-			_map_clear_confirm = false
-			_map_clr_btn.text = "CLEAR ALL"
-			_usgs_map.clear_all_marks()
+		if _delta_store != null and _delta_store.map_strokes.is_empty():
+			_on_inventory_action_feedback(false, "No grease-pencil marks or stamps on the map to clear.")
+			return
+		show_confirm_dialog(
+			"ERASE ALL MAP MARKINGS?",
+			"Permanently clears all hand-drawn grease-pencil routes and map stamps across the 64km Cascade Quadrangle.",
+			"ERASE ALL",
+			func():
+				_usgs_map.clear_all_marks()
+		)
 	)
 	act_row.add_child(_map_clr_btn)
 
@@ -2143,6 +2425,7 @@ func _refresh_files_view() -> void:
 			b.focus_neighbor_bottom = b.get_path_to(_radio_jump_btn)
 	if _radio_jump_btn != null and not _file_entry_btns.is_empty():
 		_radio_jump_btn.focus_neighbor_top = _radio_jump_btn.get_path_to(_file_entry_btns[_file_entry_btns.size() - 1])
+	_hook_ui_buttons_in_subtree(_file_list_box)
 	if active_sheet == ActiveSheet.LOGBOOK and _selected_log_idx < _file_entry_btns.size():
 		_file_entry_btns[_selected_log_idx].call_deferred("grab_focus")
 
@@ -2340,14 +2623,178 @@ func _refresh_hotbar_strip() -> void:
 		kl.add_theme_color_override("font_color", DetourUITheme.resolve_text_color(DetourUITheme.C_FINE_GREEN if is_active else DetourUITheme.C_SILVER))
 
 
-func _show_toast(msg: String) -> void:
+func _show_toast(msg: String, is_error: bool = false) -> void:
 	if _toast_pill == null or _toast_lbl == null:
 		return
+	var border_col: Color = DetourUITheme.C_DANGER_RED if is_error else Color(0.62, 0.65, 0.68, 0.45)
+	_toast_pill.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.02, 0.025, 0.03, 0.90), border_col, 14, 6))
 	_toast_lbl.text = msg
+	_toast_lbl.add_theme_color_override("font_color", DetourUITheme.resolve_text_color(DetourUITheme.C_DANGER_RED if is_error else DetourUITheme.C_BONE))
 	if _toast_wrap != null:
 		_toast_wrap.visible = true
 	_toast_pill.visible = true
-	_toast_timer = 3.0
+	_toast_timer = 3.4 if is_error else 3.0
+
+
+func _on_inventory_action_feedback(ok: bool, msg: String) -> void:
+	if ok:
+		_hide_inline_error()
+		if msg != "":
+			_show_toast(msg, false)
+	else:
+		_play_ui_audio("ui_error", -4.0)
+		if active_sheet != ActiveSheet.NONE:
+			_show_inline_error(msg)
+		else:
+			_show_toast(msg, true)
+
+
+func _show_inline_error(msg: String) -> void:
+	if _inline_error_panel == null or _inline_error_lbl == null or msg == "":
+		return
+	_inline_error_lbl.text = "BLOCKED · " + msg
+	_inline_error_panel.visible = true
+
+
+func _hide_inline_error() -> void:
+	if _inline_error_panel != null:
+		_inline_error_panel.visible = false
+
+
+func _build_inline_error_and_confirm_modal() -> void:
+	# 1. Non-ephemeral inline requirement/error banner inside active sheet corridor
+	var err_wrap := CenterContainer.new()
+	err_wrap.anchor_left = 0.16; err_wrap.anchor_right = 0.84
+	err_wrap.anchor_top = 0.892; err_wrap.anchor_bottom = 0.970
+	err_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sheets_safe_frame.add_child(err_wrap)
+
+	_inline_error_panel = PanelContainer.new()
+	_inline_error_panel.visible = false
+	_inline_error_panel.custom_minimum_size = Vector2(460, 0)
+	_inline_error_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.06, 0.02, 0.02, 0.94), DetourUITheme.C_DANGER_RED, 16, 7))
+	err_wrap.add_child(_inline_error_panel)
+
+	var err_hb := HBoxContainer.new()
+	err_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	err_hb.add_theme_constant_override("separation", 12)
+	_inline_error_panel.add_child(err_hb)
+
+	_inline_error_lbl = Label.new()
+	_inline_error_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_inline_error_lbl.custom_minimum_size = Vector2(420, 0)
+	_inline_error_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	DetourUITheme.style_label(_inline_error_lbl, DetourUITheme.FONT_MONO_BOLD, 12, DetourUITheme.C_CAUTION_AMBER)
+	err_hb.add_child(_inline_error_lbl)
+
+	var err_x := Button.new()
+	err_x.text = "OK"
+	DetourUITheme.style_clean_button(err_x, DetourUITheme.C_DANGER_RED, 10)
+	err_x.pressed.connect(func():
+		_hide_inline_error()
+	)
+	err_hb.add_child(err_x)
+
+	# 2. Modal Confirmation Dialog over entire overlay backdrop
+	_confirm_backdrop = ColorRect.new()
+	_confirm_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_confirm_backdrop.color = Color(0.008, 0.010, 0.014, 0.72)
+	_confirm_backdrop.visible = false
+	_confirm_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	_overlay_backdrop.add_child(_confirm_backdrop)
+
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_confirm_backdrop.add_child(cc)
+
+	_confirm_panel = PanelContainer.new()
+	_confirm_panel.custom_minimum_size = Vector2(460, 0)
+	_confirm_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.035, 0.042, 0.052, 0.96), DetourUITheme.C_CAUTION_AMBER, 24, 20))
+	cc.add_child(_confirm_panel)
+
+	var cvb := VBoxContainer.new()
+	cvb.add_theme_constant_override("separation", 12)
+	_confirm_panel.add_child(cvb)
+
+	_confirm_title_lbl = Label.new()
+	_confirm_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_confirm_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	DetourUITheme.style_label(_confirm_title_lbl, DetourUITheme.FONT_HEADER, 20, DetourUITheme.C_CAUTION_AMBER)
+	cvb.add_child(_confirm_title_lbl)
+
+	cvb.add_child(DetourUITheme.make_hairline(380.0, Color(0.94, 0.68, 0.22, 0.55)))
+
+	_confirm_body_lbl = Label.new()
+	_confirm_body_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_confirm_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_confirm_body_lbl.custom_minimum_size = Vector2(410, 0)
+	DetourUITheme.style_label(_confirm_body_lbl, DetourUITheme.FONT_MONO, 13, DetourUITheme.C_BONE)
+	cvb.add_child(_confirm_body_lbl)
+
+	var btn_hb := HBoxContainer.new()
+	btn_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_hb.add_theme_constant_override("separation", 16)
+	cvb.add_child(btn_hb)
+
+	_confirm_ok_btn = Button.new()
+	_confirm_ok_btn.text = "CONFIRM"
+	_confirm_ok_btn.custom_minimum_size = Vector2(150, 34)
+	_confirm_ok_btn.focus_mode = Control.FOCUS_ALL
+	_confirm_ok_btn.set_meta(&"_dt_sfx_hooked", true)
+	DetourUITheme.style_clean_button(_confirm_ok_btn, DetourUITheme.C_CAUTION_AMBER, 12)
+	_confirm_ok_btn.pressed.connect(func():
+		var cb := _confirm_callback
+		_close_confirm_dialog(false)
+		_play_ui_audio("ui_confirm", -3.0)
+		if cb.is_valid():
+			cb.call()
+	)
+	btn_hb.add_child(_confirm_ok_btn)
+
+	_confirm_cancel_btn = Button.new()
+	_confirm_cancel_btn.text = "CANCEL"
+	_confirm_cancel_btn.custom_minimum_size = Vector2(150, 34)
+	_confirm_cancel_btn.focus_mode = Control.FOCUS_ALL
+	_confirm_cancel_btn.set_meta(&"_dt_sfx_hooked", true)
+	DetourUITheme.style_clean_button(_confirm_cancel_btn, DetourUITheme.C_SILVER, 12)
+	_confirm_cancel_btn.pressed.connect(func():
+		_close_confirm_dialog(true)
+	)
+	btn_hb.add_child(_confirm_cancel_btn)
+
+	_confirm_ok_btn.focus_neighbor_right = _confirm_ok_btn.get_path_to(_confirm_cancel_btn)
+	_confirm_cancel_btn.focus_neighbor_left = _confirm_cancel_btn.get_path_to(_confirm_ok_btn)
+	_confirm_ok_btn.focus_entered.connect(func(): _play_ui_audio("ui_hover", -10.0))
+	_confirm_cancel_btn.focus_entered.connect(func(): _play_ui_audio("ui_hover", -10.0))
+
+
+func show_confirm_dialog(title: String, body_text: String, confirm_label: String, on_confirm: Callable) -> void:
+	if _confirm_backdrop == null:
+		if on_confirm.is_valid():
+			on_confirm.call()
+		return
+	var vp := get_viewport()
+	_confirm_restore_focus = vp.gui_get_focus_owner() if vp != null else null
+	_confirm_title_lbl.text = title
+	_confirm_body_lbl.text = body_text
+	_confirm_ok_btn.text = confirm_label
+	_confirm_callback = on_confirm
+	_confirm_backdrop.visible = true
+	_play_ui_audio("ui_open", -4.0)
+	_confirm_cancel_btn.call_deferred("grab_focus")
+
+
+func _close_confirm_dialog(play_cancel_sfx: bool) -> void:
+	if _confirm_backdrop == null:
+		return
+	var was_open: bool = _confirm_backdrop.visible
+	_confirm_backdrop.visible = false
+	_confirm_callback = Callable()
+	if was_open and play_cancel_sfx:
+		_play_ui_audio("ui_close", -5.0)
+	if was_open and _confirm_restore_focus != null and is_instance_valid(_confirm_restore_focus):
+		_confirm_restore_focus.call_deferred("grab_focus")
+	_confirm_restore_focus = null
 
 
 func _update_responsive_layout() -> void:
@@ -2391,6 +2838,10 @@ func apply_ui_accessibility() -> void:
 		_paper_sheet_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.86, 0.83, 0.78, 0.98), Color(0.32, 0.29, 0.25, 0.88), 0, 0))
 	if _radio_panel != null:
 		_radio_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.035, 0.040, 0.048, 0.94), Color(0.55, 0.58, 0.62, 0.65), 24, 20))
+	if _inline_error_panel != null:
+		_inline_error_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.06, 0.02, 0.02, 0.94), DetourUITheme.C_DANGER_RED, 16, 7))
+	if _confirm_panel != null:
+		_confirm_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.035, 0.042, 0.052, 0.96), DetourUITheme.C_CAUTION_AMBER, 24, 20))
 
 	DetourUITheme.refresh_subtree_accessibility(self)
 	_sync_header_tabs()
@@ -2677,3 +3128,20 @@ func _wire_sheet_focus_graphs() -> void:
 			tb.focus_neighbor_bottom = tb.get_path_to(_radio_toggle_btn)
 		if not _radio_tune_btns.is_empty():
 			_radio_toggle_btn.focus_neighbor_top = _radio_toggle_btn.get_path_to(_radio_tune_btns[0])
+
+	_hook_ui_buttons_in_subtree(self)
+
+
+func _hook_ui_buttons_in_subtree(root_n: Node) -> void:
+	var stack: Array[Node] = [root_n]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is Button:
+			var b := cur as Button
+			if not b.has_meta(&"_dt_sfx_hooked"):
+				b.set_meta(&"_dt_sfx_hooked", true)
+				b.mouse_entered.connect(func(): _play_ui_audio("ui_hover", -12.0))
+				b.focus_entered.connect(func(): _play_ui_audio("ui_hover", -11.0))
+				b.pressed.connect(func(): _play_ui_audio("ui_click", -7.0))
+		for ch in cur.get_children():
+			stack.append(ch)

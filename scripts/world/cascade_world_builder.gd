@@ -19,6 +19,7 @@ var clock_weather: WorldClockWeather
 var diegetic_ui: DiegeticUIOverlays
 var cold_open: ColdOpenSequence
 var interaction: WorldInteractionController
+var pause_menu: PauseMenuOverlay
 var dev_harness: DevPlaytestHarness
 var world_audio: WorldAudioController
 var sky3d: Node = null
@@ -27,10 +28,24 @@ var snow_particles: GPUParticles3D
 
 var _tracked_nodes: Array = []
 var _anim_elapsed: float = 0.0
+var session_playtime_sec: float = 0.0
 
 
 func _ready() -> void:
+	var launch := SaveSlotManager.pending_launch
+	if not launch.is_empty():
+		if launch.has("seed"):
+			world_seed = int(launch["seed"])
+		if launch.has("skip_cold_open"):
+			enable_cold_open = not bool(launch["skip_cold_open"])
 	build_world()
+	if not launch.is_empty():
+		var mode: String = String(launch.get("mode", "new"))
+		var slot_id: String = String(launch.get("slot_id", ""))
+		SaveSlotManager.pending_launch = {}
+		if (mode == "load" or mode == "continue") and slot_id != "":
+			var spath: String = SaveSlotManager.get_slot_path(slot_id)
+			load_world_snapshot(spath)
 
 
 func build_world() -> Dictionary:
@@ -101,10 +116,49 @@ func teleport_player_to_world(world_xz: Vector2) -> Vector3:
 	return target_world
 
 
+func save_world_snapshot(path: String = "user://detour_world_delta.json") -> Dictionary:
+	if delta_store == null or player == null:
+		return {"ok": false, "message": "World state unavailable."}
+	var wp: Vector3 = get_player_world_position()
+	delta_store.capture_runtime_state(wp, player.rotation.y, inventory, clock_weather, session_playtime_sec)
+	var err: Error = delta_store.save_to_disk(path)
+	if err == OK:
+		return {"ok": true, "message": "Saved field log & state at (%.0f, %.0f)." % [wp.x, wp.z]}
+	return {"ok": false, "message": "Save failed (error %d)." % err}
+
+
+func load_world_snapshot(path: String = "user://detour_world_delta.json") -> Dictionary:
+	if delta_store == null or player == null:
+		return {"ok": false, "message": "World state unavailable."}
+	if not delta_store.load_from_disk(path):
+		return {"ok": false, "message": "No compatible saved world state found."}
+	session_playtime_sec = delta_store.playtime_sec
+	var ps: Dictionary = delta_store.player_state
+	if ps.has("world_pos") and (ps["world_pos"] as Array).size() >= 3:
+		var pa: Array = ps["world_pos"]
+		teleport_player_to_world(Vector2(float(pa[0]), float(pa[2])))
+		player.set_initial_heading(float(ps.get("yaw", 0.0)))
+	if inventory != null and not ps.is_empty():
+		inventory.apply_save_dict(ps)
+	if cold_open != null and (delta_store.cold_open_completed or (ps.has("world_pos") and not ps.is_empty())):
+		cold_open.force_complete_immediately()
+	var cs: Dictionary = delta_store.clock_state
+	if clock_weather != null and not cs.is_empty():
+		clock_weather.day_index = int(cs.get("day_index", 0))
+		clock_weather.time_of_day_sec = float(cs.get("time_of_day_sec", 17.0 * 3600.0 + 42.0 * 60.0))
+		clock_weather.weather = int(cs.get("weather", WorldClockWeather.WeatherState.HEAVY_RAIN))
+		clock_weather.snow_cover = float(cs.get("snow_cover", 0.0))
+		clock_weather.advance(0.0, get_node_or_null("MoonlightKey") as DirectionalLight3D, get_node_or_null("CanopySkyRim") as DirectionalLight3D, get_node_or_null("CascadeAtmosphere") as WorldEnvironment, rain_particles, snow_particles)
+	if interaction != null:
+		interaction._sync_all_active_landmarks()
+	return {"ok": true, "message": "Loaded saved field state (Schema v%d)." % ChunkDeltaStore.SAVE_SCHEMA_VERSION}
+
+
 func _process(delta: float) -> void:
 	if chunk_streamer == null:
 		return
 	_anim_elapsed += delta
+	session_playtime_sec += delta
 	for lm in chunk_streamer.get_active_landmarks():
 		for b in lm["beacons"]:
 			var pulse: float = pow(maxf(0.0, sin(_anim_elapsed * 1.45 + float(lm["id"]))), 3.0)
@@ -221,6 +275,11 @@ func _setup_phase4_systems(spawn_world: Vector3) -> void:
 	var exit_local: Vector3 = floating_origin.world_to_local(spawn_world)
 	cold_open.setup(player, inventory, delta_store, crash_local, exit_local, skip_co, world_audio)
 
+	pause_menu = PauseMenuOverlay.new()
+	pause_menu.name = "PauseMenuOverlay"
+	add_child(pause_menu)
+	pause_menu.setup(self)
+
 	dev_harness = DevPlaytestHarness.new()
 	dev_harness.name = "DevPlaytestHarness"
 	add_child(dev_harness)
@@ -228,6 +287,23 @@ func _setup_phase4_systems(spawn_world: Vector3) -> void:
 
 	# Sync Sky3D, lights, fog, and weather particles immediately on frame 1
 	clock_weather.advance(0.0, get_node_or_null("MoonlightKey") as DirectionalLight3D, get_node_or_null("CanopySkyRim") as DirectionalLight3D, get_node_or_null("CascadeAtmosphere") as WorldEnvironment, rain_particles, snow_particles)
+	var gs := GameSettingsService.get_service()
+	gs.apply_audio_settings()
+	gs.apply_graphics_to_world(self)
+	if not gs.settings_changed.is_connected(_on_world_settings_changed):
+		gs.settings_changed.connect(_on_world_settings_changed)
+	if not tree_exiting.is_connected(_on_world_exiting):
+		tree_exiting.connect(_on_world_exiting)
+
+
+func _on_world_settings_changed() -> void:
+	GameSettingsService.get_service().apply_graphics_to_world(self)
+
+
+func _on_world_exiting() -> void:
+	var gs := GameSettingsService.get_service()
+	if gs.settings_changed.is_connected(_on_world_settings_changed):
+		gs.settings_changed.disconnect(_on_world_settings_changed)
 
 
 func _build_weather_particles() -> void:

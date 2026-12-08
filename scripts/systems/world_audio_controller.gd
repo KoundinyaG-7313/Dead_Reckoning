@@ -15,6 +15,7 @@ const FOOTSTEP_DIR: String = AUDIO_ROOT + "footsteps/"
 const WEATHER_DIR: String = AUDIO_ROOT + "weather/"
 const AMBIENCE_DIR: String = AUDIO_ROOT + "ambience/"
 const SFX_DIR: String = AUDIO_ROOT + "sfx/"
+const UI_DIR: String = AUDIO_ROOT + "ui/"
 const VOICE_DIR: String = AUDIO_ROOT + "voice/"
 const BODY_DIR: String = AUDIO_ROOT + "body/"
 
@@ -34,6 +35,7 @@ const SFX_CAPTIONS: Dictionary = {
 }
 
 var _caption_cooldowns: Dictionary = {}
+var _last_ui_hover_ms: int = -1000
 
 ## External tension/insanity hook (0.0 calm .. 1.0 panic) for Phase 9/10 encounters & relays
 var dread_level: float = 0.0
@@ -174,6 +176,16 @@ func _scan_audio_libraries() -> void:
 		if not clips.is_empty():
 			_sfx_banks[t_str] = clips
 
+	for uitag in ["ui_hover", "ui_click", "ui_confirm", "ui_error", "ui_tab", "ui_open", "ui_close", "ui_drop"]:
+		var u_str: String = String(uitag)
+		var uclips: Array = _load_dir_streams(UI_DIR + u_str)
+		if uclips.is_empty():
+			var usingle := _try_load_audio(UI_DIR + u_str)
+			if usingle != null:
+				uclips.append(usingle)
+		if not uclips.is_empty():
+			_sfx_banks[u_str] = uclips
+
 	for vtag in ["breath_normal", "breath_exertion", "breath_cold", "jump_effort", "land_pain", "cough", "gasp"]:
 		var v_str: String = String(vtag)
 		var vclips: Array = _load_dir_streams(VOICE_DIR + v_str)
@@ -223,7 +235,7 @@ func _build_players() -> void:
 
 	_heart_player = AudioStreamPlayer.new()
 	_heart_player.name = "HeartbeatPlayer"
-	_heart_player.bus = _safe_bus("Master")
+	_heart_player.bus = _safe_bus("Threats")
 	add_child(_heart_player)
 
 	_ui_player = AudioStreamPlayer.new()
@@ -369,12 +381,13 @@ func _step_breathing_and_heartbeat(delta: float) -> void:
 			if _inventory.warmth < 25.0:
 				stress = maxf(stress, clampf((25.0 - _inventory.warmth) / 25.0, 0.0, 0.85))
 		if stress > 0.08:
+			var dread_scale: float = GameSettingsService.get_service().dread_audio_scale
 			_heart_timer -= delta
 			if _heart_timer <= 0.0:
 				var bpm: float = lerpf(64.0, 134.0, stress)
 				_heart_timer = 60.0 / bpm
 				_heart_player.stream = _heartbeat_clip
-				_heart_player.volume_db = lerpf(-22.0, 1.0, stress)
+				_heart_player.volume_db = lerpf(-22.0, 1.0, stress * dread_scale)
 				_heart_player.pitch_scale = lerpf(0.92, 1.14, stress)
 				_heart_player.play()
 		else:
@@ -688,11 +701,16 @@ func _emit_sfx_caption(tag: String) -> void:
 
 
 func play_ui_sfx(tag: String, volume_db: float = -2.0) -> void:
+	if tag == "ui_hover":
+		var now_ms: int = Time.get_ticks_msec()
+		if now_ms - _last_ui_hover_ms < 55:
+			return
+		_last_ui_hover_ms = now_ms
 	var bank: Array = _sfx_banks.get(tag, [])
 	if bank.is_empty() or _ui_player == null:
 		return
 	_ui_player.stream = bank[randi() % bank.size()] as AudioStream
-	_ui_player.pitch_scale = randf_range(0.97, 1.03)
+	_ui_player.pitch_scale = randf_range(0.98, 1.02)
 	_ui_player.volume_db = volume_db
 	_ui_player.play()
 

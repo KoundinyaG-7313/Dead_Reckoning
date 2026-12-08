@@ -3,6 +3,7 @@ extends RefCounted
 
 signal vitals_changed()
 signal item_feedback(message: String)
+signal action_feedback(ok: bool, message: String)
 signal item_action_sfx(sfx_tag: String, success: bool)
 signal equipped_changed(item_id: String, slot_idx: int)
 signal hotbar_changed()
@@ -234,9 +235,10 @@ func get_flashlight_beam_params(time_elapsed: float) -> Dictionary:
 	var beam_col: Color = warm.lerp(cool, smoothstep(0.12, 0.58, batt_norm))
 	var energy_val: float = lerpf(1.9, 4.0, sqrt(batt_norm))
 	if batt_norm < 0.20:
+		var flk_scale: float = GameSettingsService.get_service().torch_flicker_scale
 		var flk: float = sin(time_elapsed * 29.0) * sin(time_elapsed * 11.7)
 		if flk > 0.52:
-			energy_val *= 0.28
+			energy_val *= lerpf(1.0, 0.28, flk_scale)
 	return {"on": true, "energy": energy_val, "color": beam_col}
 
 
@@ -261,8 +263,9 @@ func step_simulation(
 	if is_moving and slope_deg > 12.0:
 		slope_fatigue += clampf((slope_deg - 12.0) / 45.0, 0.0, 0.55) / maxf(1.0, traction)
 
-	hunger = maxf(0.0, hunger - clock_hours_delta * 6.8 * move_mul * load_mul * slope_fatigue)
-	thirst = maxf(0.0, thirst - clock_hours_delta * 10.5 * move_mul * slope_fatigue)
+	var tune := GameSettingsService.get_service()
+	hunger = maxf(0.0, hunger - clock_hours_delta * 6.8 * move_mul * load_mul * slope_fatigue * tune.hunger_thirst_mult)
+	thirst = maxf(0.0, thirst - clock_hours_delta * 10.5 * move_mul * slope_fatigue * tune.hunger_thirst_mult)
 	hours_awake += clock_hours_delta
 	var comfort_mul: float = 0.72 if comfort_bonus_hours > 0.05 else 1.0
 	if comfort_bonus_hours > 0.0:
@@ -341,14 +344,14 @@ func step_simulation(
 		var eff_cold: float = ambient_cold + wind_chill * 1.15
 		var protection_factor: float = clampf(total_warmth_c / 16.0, 0.38, 2.25)
 		var move_heat: float = 0.78 if is_sprinting else (0.92 if is_moving else 1.65)
-		var loss: float = clock_hours_delta * (eff_cold / protection_factor) * move_heat
+		var loss: float = clock_hours_delta * (eff_cold / protection_factor) * move_heat * tune.cold_drain_mult
 		if total_warmth_c >= 24.0 and ambient_cold <= 1.8 and wetness < 25.0 and is_moving:
 			warmth = minf(100.0, warmth + clock_hours_delta * 1.2)
 		else:
 			warmth = clampf(warmth - loss, 0.0, 100.0)
 
 	if flashlight_on and flashlight_battery > 0.0:
-		flashlight_battery = maxf(0.0, flashlight_battery - real_delta * 0.0062)
+		flashlight_battery = maxf(0.0, flashlight_battery - real_delta * 0.0062 * tune.battery_drain_mult)
 
 	if hunger <= 0.1 or thirst <= 0.1 or warmth <= 1.0:
 		health = maxf(0.0, health - clock_hours_delta * 4.5)
@@ -374,6 +377,7 @@ func apply_fall_damage(impact_speed: float) -> float:
 func _emit_result(ok: bool, msg: String, sfx_tag: String) -> bool:
 	if msg != "":
 		item_feedback.emit(msg)
+		action_feedback.emit(ok, msg)
 	if sfx_tag != "":
 		item_action_sfx.emit(sfx_tag, ok)
 	if ok:
@@ -1097,8 +1101,20 @@ func drop_item(item_id: String) -> Dictionary:
 				_emit_result(false, "No spark plugs to drop.", ItemRegistry.get_sfx("spark_plug", "fail"))
 				return {}
 			spark_plugs -= 1
-			_emit_result(true, "Dropped 1 Spare Spark Plug.", "pickup")
+			_emit_result(true, "Dropped 1 Spare Spark Plug.", "ui_drop")
 			return {"item_id": "spark_plug", "qty": 1.0}
+		"repair_kit":
+			if repair_kits <= 0:
+				_emit_result(false, "No Repair Kits to drop.", ItemRegistry.get_sfx("repair_kit", "fail"))
+				return {}
+			repair_kits -= 1
+			_emit_result(true, "Dropped 1 Field Patch Kit.", "ui_drop")
+			return {"item_id": "repair_kit", "qty": 1.0}
+	var spec := ItemRegistry.get_spec(item_id)
+	if not bool(spec.get("droppable", true)):
+		_emit_result(false, "%s is essential Forestry gear and cannot be dropped." % ItemRegistry.get_display_name(item_id), "ui_error")
+	else:
+		_emit_result(false, "Cannot drop %s individually here." % ItemRegistry.get_display_name(item_id), "ui_error")
 	return {}
 
 
@@ -1111,13 +1127,13 @@ func drop_bag(kind: String) -> bool:
 		_rucksack_items["rations"] = int(_rucksack_items["rations"]) - rations
 		_rucksack_items["batteries"] = int(_rucksack_items["batteries"]) - batteries
 		diesel_liters = 0.0
-		return _emit_result(true, "Set down Large Rucksack (%.1f kg lighter)." % (get_max_carry_weight_kg() * 0.25), "pickup")
+		return _emit_result(true, "Set down Large Rucksack (%.1f kg lighter)." % (get_max_carry_weight_kg() * 0.25), "ui_drop")
 	elif kind == "duffel" and has_duffel:
 		has_duffel = false
 		_duffel_items = {"flares": maxi(0, road_flares - 1), "spark_plugs": spark_plugs}
 		road_flares = mini(road_flares, 1)
 		spark_plugs = 0
-		return _emit_result(true, "Set down Duffel Bag (hands free for USGS Map [M]).", "pickup")
+		return _emit_result(true, "Set down Duffel Bag (hands free for USGS Map [M]).", "ui_drop")
 	return false
 
 
@@ -1244,3 +1260,129 @@ func grant_pickup(loot_kind: String, qty_override: float = -1.0) -> String:
 		vitals_changed.emit()
 		item_action_sfx.emit(ItemRegistry.get_sfx(loot_kind, "pickup"), true)
 	return msg
+
+
+func export_save_dict() -> Dictionary:
+	return {
+		"health": health,
+		"hunger": hunger,
+		"thirst": thirst,
+		"energy": energy,
+		"warmth": warmth,
+		"hours_awake": hours_awake,
+		"clothing_condition": clothing_condition,
+		"wetness": wetness,
+		"repair_kits": repair_kits,
+		"equipped_gear": equipped_gear.duplicate(true),
+		"owned_gear": owned_gear.duplicate(true),
+		"has_rucksack": has_rucksack,
+		"has_duffel": has_duffel,
+		"active_tool": active_tool,
+		"rations": rations,
+		"canned_stew": canned_stew,
+		"trail_mix": trail_mix,
+		"alpine_meals": alpine_meals,
+		"purification_tabs": purification_tabs,
+		"has_water_filter": has_water_filter,
+		"water_filter_uses": water_filter_uses,
+		"has_camp_stove": has_camp_stove,
+		"stove_fuel_burns": stove_fuel_burns,
+		"has_bivvy_sack": has_bivvy_sack,
+		"has_sleeping_bag": has_sleeping_bag,
+		"comfort_bonus_hours": comfort_bonus_hours,
+		"waterborne_illness_hours": waterborne_illness_hours,
+		"clean_water_liters": clean_water_liters,
+		"raw_water_liters": raw_water_liters,
+		"medkits": medkits,
+		"bandages": bandages,
+		"splints": splints,
+		"antibiotics": antibiotics,
+		"electrolytes": electrolytes,
+		"hand_warmers": hand_warmers,
+		"bleeding_severity": bleeding_severity,
+		"sprain_hours": sprain_hours,
+		"hypothermia_stage": hypothermia_stage,
+		"painkiller_hours": painkiller_hours,
+		"warmer_hours": warmer_hours,
+		"batteries": batteries,
+		"flashlight_battery": flashlight_battery,
+		"road_flares": road_flares,
+		"diesel_liters": diesel_liters,
+		"spark_plugs": spark_plugs,
+		"has_compass": has_compass,
+		"has_utility_knife": has_utility_knife,
+		"has_mechanic_tools": has_mechanic_tools,
+		"has_radio": has_radio,
+		"has_usgs_map": has_usgs_map,
+		"has_logbook": has_logbook,
+		"active_pencil_color": active_pencil_color,
+		"radio_freq_mhz": radio_freq_mhz,
+		"radio_enabled": radio_enabled,
+	}
+
+
+func apply_save_dict(ps: Dictionary) -> void:
+	if ps.is_empty():
+		return
+	health = float(ps.get("health", health))
+	hunger = float(ps.get("hunger", hunger))
+	thirst = float(ps.get("thirst", thirst))
+	energy = float(ps.get("energy", energy))
+	warmth = float(ps.get("warmth", warmth))
+	hours_awake = float(ps.get("hours_awake", hours_awake))
+	repair_kits = int(ps.get("repair_kits", repair_kits))
+	has_rucksack = bool(ps.get("has_rucksack", has_rucksack))
+	has_duffel = bool(ps.get("has_duffel", has_duffel))
+	active_tool = int(ps.get("active_tool", active_tool))
+	rations = int(ps.get("rations", rations))
+	canned_stew = int(ps.get("canned_stew", canned_stew))
+	trail_mix = int(ps.get("trail_mix", trail_mix))
+	alpine_meals = int(ps.get("alpine_meals", alpine_meals))
+	purification_tabs = int(ps.get("purification_tabs", purification_tabs))
+	has_water_filter = bool(ps.get("has_water_filter", has_water_filter))
+	water_filter_uses = int(ps.get("water_filter_uses", water_filter_uses))
+	has_camp_stove = bool(ps.get("has_camp_stove", has_camp_stove))
+	stove_fuel_burns = int(ps.get("stove_fuel_burns", stove_fuel_burns))
+	has_bivvy_sack = bool(ps.get("has_bivvy_sack", has_bivvy_sack))
+	has_sleeping_bag = bool(ps.get("has_sleeping_bag", has_sleeping_bag))
+	comfort_bonus_hours = float(ps.get("comfort_bonus_hours", comfort_bonus_hours))
+	waterborne_illness_hours = float(ps.get("waterborne_illness_hours", waterborne_illness_hours))
+	clean_water_liters = float(ps.get("clean_water_liters", clean_water_liters))
+	raw_water_liters = float(ps.get("raw_water_liters", raw_water_liters))
+	medkits = int(ps.get("medkits", medkits))
+	bandages = int(ps.get("bandages", bandages))
+	splints = int(ps.get("splints", splints))
+	antibiotics = int(ps.get("antibiotics", antibiotics))
+	electrolytes = int(ps.get("electrolytes", electrolytes))
+	hand_warmers = int(ps.get("hand_warmers", hand_warmers))
+	bleeding_severity = float(ps.get("bleeding_severity", bleeding_severity))
+	sprain_hours = float(ps.get("sprain_hours", sprain_hours))
+	hypothermia_stage = int(ps.get("hypothermia_stage", hypothermia_stage))
+	painkiller_hours = float(ps.get("painkiller_hours", painkiller_hours))
+	warmer_hours = float(ps.get("warmer_hours", warmer_hours))
+	batteries = int(ps.get("batteries", batteries))
+	flashlight_battery = float(ps.get("flashlight_battery", flashlight_battery))
+	road_flares = int(ps.get("road_flares", road_flares))
+	diesel_liters = float(ps.get("diesel_liters", diesel_liters))
+	spark_plugs = int(ps.get("spark_plugs", spark_plugs))
+	has_compass = bool(ps.get("has_compass", has_compass))
+	has_utility_knife = bool(ps.get("has_utility_knife", has_utility_knife))
+	has_mechanic_tools = bool(ps.get("has_mechanic_tools", has_mechanic_tools))
+	has_radio = bool(ps.get("has_radio", has_radio))
+	has_usgs_map = bool(ps.get("has_usgs_map", has_usgs_map))
+	has_logbook = bool(ps.get("has_logbook", has_logbook))
+	active_pencil_color = int(ps.get("active_pencil_color", active_pencil_color))
+	radio_freq_mhz = float(ps.get("radio_freq_mhz", radio_freq_mhz))
+	radio_enabled = bool(ps.get("radio_enabled", radio_enabled))
+
+	if ps.has("owned_gear") and ps["owned_gear"] is Dictionary:
+		owned_gear = (ps["owned_gear"] as Dictionary).duplicate(true)
+	if ps.has("equipped_gear") and ps["equipped_gear"] is Dictionary:
+		equipped_gear = (ps["equipped_gear"] as Dictionary).duplicate(true)
+	_sync_legacy_clothing_stats()
+	clothing_condition = float(ps.get("clothing_condition", clothing_condition))
+	wetness = float(ps.get("wetness", wetness))
+
+	vitals_changed.emit()
+	clothing_changed.emit()
+	hotbar_changed.emit()
