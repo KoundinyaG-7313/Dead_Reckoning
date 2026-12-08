@@ -108,12 +108,29 @@ func _ready() -> void:
 		camera_pivot.rotation = Vector3(_pitch, _yaw, 0.0)
 
 	_apply_camera_mode()
+	var gs := GameSettingsService.get_service()
+	if gs.default_perspective == "first_person" and not is_first_person:
+		toggle_first_person()
+	if not gs.settings_changed.is_connected(_on_game_settings_changed):
+		gs.settings_changed.connect(_on_game_settings_changed)
+	if not tree_exiting.is_connected(_on_player_exiting):
+		tree_exiting.connect(_on_player_exiting)
 	if flashlight != null:
 		flashlight.visible = flashlight_enabled
 
 	if capture_mouse_on_ready and not DisplayServer.get_name().contains("headless") and not OS.has_environment("NO_MOUSE_CAPTURE"):
 		_mouse_warp_skip = 4
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_player_exiting() -> void:
+	var gs := GameSettingsService.get_service()
+	if gs.settings_changed.is_connected(_on_game_settings_changed):
+		gs.settings_changed.disconnect(_on_game_settings_changed)
+
+
+func _on_game_settings_changed() -> void:
+	_apply_camera_mode()
 
 
 func set_initial_heading(yaw_rad: float) -> void:
@@ -189,20 +206,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		if mm.relative.length() > 140.0:
 			return
-		_yaw -= mm.relative.x * mouse_sensitivity
+		var gs := GameSettingsService.get_service()
+		var eff_sens: float = mouse_sensitivity * gs.mouse_sensitivity_mult
+		var y_sign: float = -1.0 if gs.invert_y else 1.0
+		_yaw -= mm.relative.x * eff_sens
 		var min_p: float = deg_to_rad(-82.0) if is_first_person else deg_to_rad(-58.0)
 		var max_p: float = deg_to_rad(80.0) if is_first_person else deg_to_rad(52.0)
-		_pitch = clampf(_pitch - mm.relative.y * mouse_sensitivity, min_p, max_p)
+		_pitch = clampf(_pitch - mm.relative.y * eff_sens * y_sign, min_p, max_p)
 
-	if event is InputEventKey:
-		var ek: InputEventKey = event as InputEventKey
-		if ek.pressed and not ek.echo and not mouse_look_locked:
-			if ek.keycode == KEY_ESCAPE:
-				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-				else:
-					_mouse_warp_skip = 3
-					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if not mouse_look_locked and not event.is_echo():
 		if event.is_action_pressed("crouch_toggle"):
 			_crouch_toggled = not _crouch_toggled
@@ -365,14 +376,16 @@ func _update_camera_and_flashlight(delta: float, horiz_speed: float, is_sprintin
 		var bob_rate: float = 11.8 if is_sprinting else (5.4 if is_crouching_now else 7.4)
 		_bob_phase += delta * bob_rate * clampf(horiz_speed / (sprint_speed if is_sprinting else walk_speed), 0.55, 1.25)
 
-	var bob_amp: float = (0.040 if is_sprinting else (0.012 if is_crouching_now else 0.022)) if is_first_person else (0.032 if is_sprinting else (0.010 if is_crouching_now else 0.018))
+	var gs_cam := GameSettingsService.get_service()
+	var bob_scale: float = gs_cam.camera_bob_scale
+	var bob_amp: float = ((0.040 if is_sprinting else (0.012 if is_crouching_now else 0.022)) if is_first_person else (0.032 if is_sprinting else (0.010 if is_crouching_now else 0.018))) * bob_scale
 	var cam_bob_y: float = absf(cos(_bob_phase)) * bob_amp if (horiz_speed > 0.25 and is_on_floor()) else 0.0
 
 	if camera_pivot != null:
 		var base_cam_y: float = lerpf(STAND_FP_EYE_Y, CROUCH_FP_EYE_Y, _crouch_blend) if is_first_person else lerpf(STAND_CAM_Y, CROUCH_CAM_Y, _crouch_blend)
 		# Forward eye offset in FP keeps looking straight down aligned cleanly over chest/boots without collar clipping
 		var fp_fwd: Vector3 = (Basis(Vector3.UP, _yaw) * Vector3(0.0, 0.0, -FP_EYE_FORWARD_M)) if is_first_person else Vector3.ZERO
-		var pivot_target: Vector3 = global_position + fp_fwd + Vector3(0.0, base_cam_y + cam_bob_y - _cam_land_dip, 0.0)
+		var pivot_target: Vector3 = global_position + fp_fwd + Vector3(0.0, base_cam_y + cam_bob_y - _cam_land_dip * bob_scale, 0.0)
 		var follow_spd: float = 28.0 if is_first_person else 16.0
 		camera_pivot.global_position = camera_pivot.global_position.lerp(pivot_target, minf(1.0, follow_spd * delta))
 		camera_pivot.rotation = Vector3(_pitch, _yaw, 0.0)
@@ -380,7 +393,7 @@ func _update_camera_and_flashlight(delta: float, horiz_speed: float, is_sprintin
 	if camera != null:
 		var cfg: Dictionary = CAMERA_MODES[_cam_mode_idx]
 		var fov_delta: float = 5.0 if (is_sprinting and horiz_speed > 2.5) else (-2.5 if is_crouching_now else 0.0)
-		camera.fov = lerpf(camera.fov, float(cfg["fov"]) + fov_delta, minf(1.0, 6.0 * delta))
+		camera.fov = lerpf(camera.fov, clampf(float(cfg["fov"]) + gs_cam.fov_offset_deg + fov_delta, 48.0, 105.0), minf(1.0, 6.0 * delta))
 
 	if _fp_item_anchor != null and _fp_item_anchor.visible:
 		var t_idle: float = Time.get_ticks_msec() * 0.0018
@@ -425,7 +438,7 @@ func _apply_camera_mode() -> void:
 		spring_arm.position = cfg["offset"]
 		spring_arm.spring_length = float(cfg["length"])
 	if camera != null:
-		camera.fov = float(cfg["fov"])
+		camera.fov = clampf(float(cfg["fov"]) + GameSettingsService.get_service().fov_offset_deg, 48.0, 105.0)
 	if is_first_person:
 		_pitch = clampf(_pitch, deg_to_rad(-82.0), deg_to_rad(80.0))
 	else:

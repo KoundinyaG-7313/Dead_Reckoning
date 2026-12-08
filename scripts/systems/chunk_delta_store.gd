@@ -3,12 +3,16 @@ extends RefCounted
 
 signal state_changed(kind: String, id: String)
 
-const SAVE_SCHEMA_VERSION: int = 1
+const SAVE_SCHEMA_VERSION: int = 2
 
 ## Persistent delta state across all 64km x 64km chunks and landmarks
 var world_seed: int = 4041994
 var world_size_m: float = WorldBlueprint.WORLD_SIZE
 var relay_escalation_tier: int = 0       # 0..3 shared across radio, mental strain & threats
+var playtime_sec: float = 0.0
+var saved_timestamp_iso: String = ""
+var finale_state: Dictionary = {"stage": "exploration", "hf_cache_triggered": false, "ending_id": ""}
+var settings_snapshot: Dictionary = {}
 
 var powered_sites: Dictionary = {}       # site_id(int) -> {"diesel": float, "spark_plug": bool, "active": bool}
 var activated_towers: Dictionary = {}    # site_id(int) -> {"pos": Vector3, "name": String, "freq_mhz": float}
@@ -151,37 +155,26 @@ func add_log_entry(date_str: String, time_str: String, weather_str: String, titl
 	state_changed.emit("logbook", title)
 
 
-func capture_runtime_state(world_pos: Vector3, yaw: float, inv: SurvivalInventory, clock: WorldClockWeather) -> void:
-	player_state = {
-		"world_pos": [world_pos.x, world_pos.y, world_pos.z],
-		"yaw": yaw,
+func capture_runtime_state(world_pos: Vector3, yaw: float, inv: SurvivalInventory, clock: WorldClockWeather, p_playtime_sec: float = -1.0) -> void:
+	player_state = inv.export_save_dict() if inv != null else {}
+	player_state["world_pos"] = [world_pos.x, world_pos.y, world_pos.z]
+	player_state["yaw"] = yaw
+	if p_playtime_sec >= 0.0:
+		playtime_sec = p_playtime_sec
+	saved_timestamp_iso = Time.get_datetime_string_from_system(false, true)
+	settings_snapshot = {
+		"game": GameSettingsService.get_service().to_dict(),
+		"accessibility": UISettingsState.get_state().to_dict(),
 	}
-	if inv != null:
-		player_state["health"] = inv.health
-		player_state["hunger"] = inv.hunger
-		player_state["thirst"] = inv.thirst
-		player_state["energy"] = inv.energy
-		player_state["warmth"] = inv.warmth
-		player_state["hours_awake"] = inv.hours_awake
-		player_state["flashlight_battery"] = inv.flashlight_battery
-		player_state["rations"] = inv.rations
-		player_state["clean_water_liters"] = inv.clean_water_liters
-		player_state["raw_water_liters"] = inv.raw_water_liters
-		player_state["medkits"] = inv.medkits
-		player_state["batteries"] = inv.batteries
-		player_state["road_flares"] = inv.road_flares
-		player_state["diesel_liters"] = inv.diesel_liters
-		player_state["spark_plugs"] = inv.spark_plugs
-		player_state["has_compass"] = inv.has_compass
-		player_state["has_rucksack"] = inv.has_rucksack
-		player_state["has_duffel"] = inv.has_duffel
-		player_state["radio_freq_mhz"] = inv.radio_freq_mhz
 	if clock != null:
 		clock_state = {
 			"day_index": clock.day_index,
 			"time_of_day_sec": clock.time_of_day_sec,
 			"weather": clock.weather,
 			"snow_cover": clock.snow_cover,
+			"date_str": clock.get_date_string(),
+			"time_str": clock.get_time_string(),
+			"weather_str": clock.get_weather_string(),
 		}
 
 
@@ -223,7 +216,11 @@ func save_to_disk(path: String = "user://detour_world_delta.json") -> Error:
 		"schema_version": SAVE_SCHEMA_VERSION,
 		"world_seed": world_seed,
 		"world_size_m": world_size_m,
+		"playtime_sec": playtime_sec,
+		"saved_timestamp_iso": saved_timestamp_iso,
 		"relay_escalation_tier": relay_escalation_tier,
+		"finale_state": finale_state,
+		"settings_snapshot": settings_snapshot,
 		"powered_sites": powered_sites,
 		"activated_towers": ser_towers,
 		"collected_pickups": collected_pickups,
@@ -237,6 +234,9 @@ func save_to_disk(path: String = "user://detour_world_delta.json") -> Error:
 		"player_state": player_state,
 		"clock_state": clock_state,
 	}
+	var base_dir := path.get_base_dir()
+	if base_dir != "" and not DirAccess.dir_exists_absolute(base_dir):
+		DirAccess.make_dir_recursive_absolute(base_dir)
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return FileAccess.get_open_error()
@@ -298,6 +298,12 @@ func load_from_disk(path: String = "user://detour_world_delta.json") -> bool:
 		map_strokes.append(entry)
 	if d.has("logbook_entries") and not d["logbook_entries"].is_empty():
 		logbook_entries = d["logbook_entries"]
+	playtime_sec = float(d.get("playtime_sec", 0.0))
+	saved_timestamp_iso = String(d.get("saved_timestamp_iso", ""))
+	if d.has("finale_state") and d["finale_state"] is Dictionary:
+		finale_state = (d["finale_state"] as Dictionary).duplicate(true)
+	if d.has("settings_snapshot") and d["settings_snapshot"] is Dictionary:
+		settings_snapshot = (d["settings_snapshot"] as Dictionary).duplicate(true)
 	cold_open_completed = bool(d.get("cold_open_completed", false))
 	cold_open_escape_sec = float(d.get("cold_open_escape_sec", 0.0))
 	discovered_clues = d.get("discovered_clues", {})

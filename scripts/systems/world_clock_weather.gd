@@ -488,37 +488,43 @@ func _apply_cinematic_forward_plus_lighting(env: Environment, day_factor: float,
 	env.glow_bloom = 0.16
 	env.glow_hdr_threshold = 1.08
 
+	var q: String = GameSettingsService.get_service().graphics_quality
+	var use_gi: bool = (q == "high" or q == "ultra")
+	var use_ssr: bool = (q == "high" or q == "ultra")
+	var use_ssao: bool = (q != "low")
+	var use_vol_fog: bool = (q != "low")
+
 	# REAL-TIME MULTI-BOUNCE RAY-MARCHED GI (SDFGI — 6 Cascades across the 64km world)
 	# Gives true dynamic bounce light from red flares, headlights, cabin stoves, and sky!
-	env.sdfgi_enabled = true
+	env.sdfgi_enabled = use_gi
 	env.sdfgi_use_occlusion = true
 	env.sdfgi_read_sky_light = true
 	env.sdfgi_bounce_feedback = 0.65
-	env.sdfgi_cascades = 6
+	env.sdfgi_cascades = 6 if q == "ultra" else 4
 	env.sdfgi_min_cell_size = 0.25
 	env.sdfgi_energy = 1.15
 	env.sdfgi_normal_bias = 1.10
 	env.sdfgi_probe_bias = 1.10
 
 	# Ultra Contact Shadows (SSAO) & Screen-Space Indirect Bounce (SSIL)
-	env.ssao_enabled = true
+	env.ssao_enabled = use_ssao
 	env.ssao_radius = 1.85
 	env.ssao_intensity = 2.15
 	env.ssao_power = 1.65
 	env.ssao_detail = 0.70
-	env.ssil_enabled = true
+	env.ssil_enabled = use_gi
 	env.ssil_radius = 5.5
 	env.ssil_intensity = 0.92
 
 	# Max-Quality Screen-Space Reflections (SSR) for mirror-sharp wet roads, metal & rivers
-	env.ssr_enabled = true
+	env.ssr_enabled = use_ssr
 	env.ssr_max_steps = 96
 	env.ssr_fade_in = 0.08
 	env.ssr_fade_out = 2.0
 	env.ssr_depth_tolerance = 0.16
 
 	# Ultra Forward+ Volumetric Fog with GI injection for true 3D light shafts
-	env.volumetric_fog_enabled = true
+	env.volumetric_fog_enabled = use_vol_fog
 	env.volumetric_fog_density = clampf(fog_density_target * 2.0, 0.0045, 0.036)
 	env.volumetric_fog_albedo = Color(0.56, 0.62, 0.68).lerp(Color(0.76, 0.81, 0.87), day_factor)
 	env.volumetric_fog_anisotropy = 0.68
