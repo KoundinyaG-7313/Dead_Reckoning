@@ -79,6 +79,7 @@ var current_slope_deg: float = 0.0
 
 
 func _ready() -> void:
+	InputRebindService.ensure_actions()
 	floor_max_angle = deg_to_rad(46.0)
 	floor_snap_length = 0.35
 
@@ -202,11 +203,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				else:
 					_mouse_warp_skip = 3
 					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-			elif ek.keycode == KEY_C:
-				_crouch_toggled = not _crouch_toggled
-			elif ek.keycode == KEY_F5:
-				toggle_first_person()
-				get_viewport().set_input_as_handled()
+	if not mouse_look_locked and not event.is_echo():
+		if event.is_action_pressed("crouch_toggle"):
+			_crouch_toggled = not _crouch_toggled
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("toggle_first_person"):
+			toggle_first_person()
+			get_viewport().set_input_as_handled()
 
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not mouse_look_locked:
 		if not DisplayServer.get_name().contains("headless") and not OS.has_environment("NO_MOUSE_CAPTURE"):
@@ -263,7 +266,7 @@ func _physics_process(delta: float) -> void:
 	var move_dir: Vector3 = (cam_basis * Vector3(input_vec.x, 0.0, input_vec.y)).normalized()
 
 	var sprint_pressed: bool = (not mouse_look_locked) and Input.is_action_pressed("sprint") and move_dir.length_squared() > 0.01
-	var ctrl_crouch: bool = (not mouse_look_locked) and Input.is_key_pressed(KEY_CTRL)
+	var ctrl_crouch: bool = (not mouse_look_locked) and Input.is_action_pressed("crouch_hold")
 	if sprint_pressed and _crouch_toggled and _has_headroom_to_stand():
 		_crouch_toggled = false
 

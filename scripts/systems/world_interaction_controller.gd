@@ -36,6 +36,7 @@ var _hovered_dist_m: float = 0.0
 
 
 func setup(p_world: CascadeWorldBuilder, p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_store: ChunkDeltaStore, p_clock: WorldClockWeather, p_ui: DiegeticUIOverlays, rain: GPUParticles3D, snow: GPUParticles3D) -> void:
+	InputRebindService.ensure_actions()
 	_world_root = p_world
 	_player = p_player
 	_inventory = p_inv
@@ -165,63 +166,50 @@ func _unhandled_input(event: InputEvent) -> void:
 				use_equipped_item()
 				get_viewport().set_input_as_handled()
 		return
-	if not (event is InputEventKey):
-		return
-	var ek: InputEventKey = event as InputEventKey
-	if not ek.pressed or ek.echo:
+	if event.is_echo() or not event.is_pressed():
 		return
 
-	match ek.keycode:
-		KEY_TAB:
-			_ui.open_sheet(DiegeticUIOverlays.ActiveSheet.BAG_INSPECT)
+	if event.is_action_pressed("toggle_inventory"):
+		_ui.open_sheet(DiegeticUIOverlays.ActiveSheet.BAG_INSPECT)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_map"):
+		_ui.open_sheet(DiegeticUIOverlays.ActiveSheet.USGS_MAP)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_logbook"):
+		_ui.open_sheet(DiegeticUIOverlays.ActiveSheet.LOGBOOK)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_radio"):
+		_ui.open_sheet(DiegeticUIOverlays.ActiveSheet.RADIO_FACE)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_compass"):
+		_ui.toggle_compass()
+		get_viewport().set_input_as_handled()
+	elif _ui == null or _ui.active_sheet == DiegeticUIOverlays.ActiveSheet.NONE:
+		if event.is_action_pressed("quick_slot_1"):
+			_inventory.use_quick_slot(0)
 			get_viewport().set_input_as_handled()
-		KEY_M:
-			_ui.open_sheet(DiegeticUIOverlays.ActiveSheet.USGS_MAP)
+		elif event.is_action_pressed("quick_slot_2"):
+			_inventory.use_quick_slot(1)
 			get_viewport().set_input_as_handled()
-		KEY_J, KEY_L:
-			_ui.open_sheet(DiegeticUIOverlays.ActiveSheet.LOGBOOK)
+		elif event.is_action_pressed("quick_slot_3"):
+			_inventory.use_quick_slot(2)
 			get_viewport().set_input_as_handled()
-		KEY_R:
-			_ui.open_sheet(DiegeticUIOverlays.ActiveSheet.RADIO_FACE)
+		elif event.is_action_pressed("quick_slot_4"):
+			_inventory.use_quick_slot(3)
 			get_viewport().set_input_as_handled()
-		KEY_B:
-			_ui.toggle_compass()
-			get_viewport().set_input_as_handled()
-		KEY_1:
-			if _ui == null or _ui.active_sheet == DiegeticUIOverlays.ActiveSheet.NONE:
-				_inventory.use_quick_slot(0)
-				get_viewport().set_input_as_handled()
-		KEY_2:
-			if _ui == null or _ui.active_sheet == DiegeticUIOverlays.ActiveSheet.NONE:
-				_inventory.use_quick_slot(1)
-				get_viewport().set_input_as_handled()
-		KEY_3:
-			if _ui == null or _ui.active_sheet == DiegeticUIOverlays.ActiveSheet.NONE:
-				_inventory.use_quick_slot(2)
-				get_viewport().set_input_as_handled()
-		KEY_4:
-			if _ui == null or _ui.active_sheet == DiegeticUIOverlays.ActiveSheet.NONE:
-				_inventory.use_quick_slot(3)
-				get_viewport().set_input_as_handled()
-		KEY_E:
-			if _ui != null and _ui.active_sheet != DiegeticUIOverlays.ActiveSheet.NONE:
-				return
+		elif event.is_action_pressed("interact"):
 			_try_interact_hovered()
 			get_viewport().set_input_as_handled()
-		KEY_Q:
-			if _ui != null and _ui.active_sheet != DiegeticUIOverlays.ActiveSheet.NONE:
-				return
+		elif event.is_action_pressed("throw_flare"):
 			throw_road_flare()
 			get_viewport().set_input_as_handled()
-		KEY_X:
-			if _ui != null and _ui.active_sheet != DiegeticUIOverlays.ActiveSheet.NONE:
-				return
+		elif event.is_action_pressed("carve_blaze"):
 			carve_tree_blaze()
 			get_viewport().set_input_as_handled()
-		KEY_G:
+		elif event.is_action_pressed("toggle_rucksack"):
 			toggle_drop_bag("rucksack")
 			get_viewport().set_input_as_handled()
-		KEY_H:
+		elif event.is_action_pressed("toggle_duffel"):
 			toggle_drop_bag("duffel")
 			get_viewport().set_input_as_handled()
 

@@ -53,7 +53,7 @@ var _luck_timer: float = 0.0
 var _vignette: ColorRect
 var _cab_strip: PanelContainer
 var _cab_header_lbl: Label
-var _cab_key_rect: TextureRect
+var _cab_key_badge: Control
 var _cab_prompt_lbl: Label
 var _cab_timer_lbl: Label
 var _smoke_bar: ProgressBar
@@ -154,15 +154,12 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_active or _door_animating:
 		return
-	if not (event is InputEventKey):
-		return
-	var ek: InputEventKey = event as InputEventKey
-	if not ek.pressed or ek.echo:
+	if event.is_echo() or not event.is_pressed():
 		return
 
 	match stage:
 		Stage.IMPACT_SEATBELT:
-			if ek.keycode == KEY_F:
+			if event.is_action_pressed("toggle_flashlight") or (event is InputEventKey and (event as InputEventKey).keycode == KEY_F):
 				if _audio != null:
 					_audio.play_gear_sfx("van_seatbelt", 1.0, 1.0)
 				stage = Stage.GRAB_BAGS
@@ -170,7 +167,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_refresh_stage_text()
 				get_viewport().set_input_as_handled()
 		Stage.GRAB_BAGS:
-			if ek.keycode == KEY_E:
+			if event.is_action_pressed("interact") or (event is InputEventKey and (event as InputEventKey).keycode == KEY_E):
 				if _audio != null:
 					_audio.play_gear_sfx("van_body_move", 0.5, 0.96)
 					_audio.play_gear_sfx("pickup", -2.0, 0.94)
@@ -179,7 +176,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_refresh_stage_text()
 				get_viewport().set_input_as_handled()
 		Stage.CROUCH_ACROSS:
-			if ek.keycode == KEY_C:
+			if event.is_action_pressed("crouch_toggle") or (event is InputEventKey and (event as InputEventKey).keycode == KEY_C):
 				if _audio != null:
 					_audio.play_gear_sfx("van_body_move", 1.0, 1.04)
 					_audio.play_voice_tag("breath_exertion", -6.0, 1.0)
@@ -188,7 +185,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_refresh_stage_text()
 				get_viewport().set_input_as_handled()
 		Stage.KICK_DOOR:
-			if ek.keycode == KEY_SPACE or ek.keycode == KEY_E:
+			if event.is_action_pressed("jump") or event.is_action_pressed("interact"):
 				_play_door_kick_and_exit()
 				get_viewport().set_input_as_handled()
 
@@ -333,24 +330,21 @@ func _refresh_stage_text() -> void:
 	match stage:
 		Stage.IMPACT_SEATBELT:
 			_cab_header_lbl.text = "CARGO VAN CAB · HIGHWAY 9 DETOUR DROPOFF"
-			_cab_key_rect.texture = DetourUITheme.key_tex("keyboard_f_outline")
-			_cab_key_rect.custom_minimum_size = Vector2(30, 30)
+			_cab_key_badge.set_meta(&"_dt_act_badge", "toggle_flashlight")
 			_cab_prompt_lbl.text = "UNBUCKLE JAMMED SEATBELT"
 		Stage.GRAB_BAGS:
 			_cab_header_lbl.text = "LIVE WIRE ARCING ON WET ASPHALT AHEAD"
-			_cab_key_rect.texture = DetourUITheme.key_tex("keyboard_e_outline")
-			_cab_key_rect.custom_minimum_size = Vector2(30, 30)
+			_cab_key_badge.set_meta(&"_dt_act_badge", "interact")
 			_cab_prompt_lbl.text = "GRAB RUCKSACK & DUFFEL FROM SEAT"
 		Stage.CROUCH_ACROSS:
 			_cab_header_lbl.text = "DRIVER COLUMN PINNED · SLIDE ACROSS FLOOR"
-			_cab_key_rect.texture = DetourUITheme.key_tex("keyboard_c_outline")
-			_cab_key_rect.custom_minimum_size = Vector2(30, 30)
+			_cab_key_badge.set_meta(&"_dt_act_badge", "crouch_toggle")
 			_cab_prompt_lbl.text = "DUCK PAST CENTER CONSOLE"
 		Stage.KICK_DOOR:
 			_cab_header_lbl.text = "PASSENGER LATCH BENT BY GUARDRAIL"
-			_cab_key_rect.texture = DetourUITheme.key_tex("keyboard_space_outline")
-			_cab_key_rect.custom_minimum_size = Vector2(58, 30)
+			_cab_key_badge.set_meta(&"_dt_act_badge", "jump")
 			_cab_prompt_lbl.text = "KICK OPEN PASSENGER DOOR"
+	DetourUITheme.update_action_badge(_cab_key_badge)
 
 
 func _build_ui() -> void:
@@ -389,10 +383,8 @@ func _build_ui() -> void:
 	action_hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	action_hb.add_theme_constant_override("separation", 10)
 	cvb.add_child(action_hb)
-	_cab_key_rect = TextureRect.new()
-	_cab_key_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_cab_key_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	action_hb.add_child(_cab_key_rect)
+	_cab_key_badge = DetourUITheme.make_action_badge("toggle_flashlight", 30.0)
+	action_hb.add_child(_cab_key_badge)
 	_cab_prompt_lbl = Label.new()
 	DetourUITheme.style_label(_cab_prompt_lbl, DetourUITheme.FONT_HEADER, 18, DetourUITheme.C_BONE)
 	action_hb.add_child(_cab_prompt_lbl)
@@ -445,6 +437,9 @@ func _build_ui() -> void:
 	var st := UISettingsState.get_state()
 	if not st.settings_changed.is_connected(_apply_ui_accessibility):
 		st.settings_changed.connect(_apply_ui_accessibility)
+	var inp := InputRebindService.get_service()
+	if not inp.bindings_changed.is_connected(_refresh_stage_text):
+		inp.bindings_changed.connect(_refresh_stage_text)
 	if not tree_exiting.is_connected(_on_cold_open_exiting):
 		tree_exiting.connect(_on_cold_open_exiting)
 
@@ -453,6 +448,9 @@ func _on_cold_open_exiting() -> void:
 	var st := UISettingsState.get_state()
 	if st.settings_changed.is_connected(_apply_ui_accessibility):
 		st.settings_changed.disconnect(_apply_ui_accessibility)
+	var inp := InputRebindService.get_service()
+	if inp.bindings_changed.is_connected(_refresh_stage_text):
+		inp.bindings_changed.disconnect(_refresh_stage_text)
 
 
 func _apply_ui_accessibility() -> void:

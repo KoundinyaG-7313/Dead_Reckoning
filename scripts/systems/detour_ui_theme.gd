@@ -258,6 +258,66 @@ static func refresh_subtree_accessibility(node: Node) -> void:
 			stack.append(ch)
 
 
+static func make_action_badge(action_name: String, key_px: float = 22.0) -> Control:
+	var wrap := CenterContainer.new()
+	wrap.set_meta(&"_dt_act_badge", action_name)
+	wrap.set_meta(&"_dt_act_px", key_px)
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	update_action_badge(wrap)
+	return wrap
+
+
+static func update_action_badge(wrap: Control) -> void:
+	var action_name: String = String(wrap.get_meta(&"_dt_act_badge", ""))
+	var key_px: float = float(wrap.get_meta(&"_dt_act_px", 22.0))
+	for ch in wrap.get_children():
+		ch.queue_free()
+	var svc := InputRebindService.get_service()
+	var gname: String = svc.get_action_glyph_name(action_name)
+	var kt: Texture2D = key_tex(gname) if gname != "" else null
+	if kt != null:
+		var kr := TextureRect.new()
+		kr.texture = kt
+		kr.custom_minimum_size = Vector2(key_px * (1.85 if "space" in gname else 1.0), key_px)
+		kr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		kr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		kr.modulate = Color.WHITE if is_high_contrast() else C_BONE
+		kr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wrap.add_child(kr)
+		return
+	var pc := PanelContainer.new()
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.add_theme_stylebox_override("panel", make_clean_panel_style(Color(0.08, 0.10, 0.12, 0.92), C_BONE, 5, 2))
+	var lbl := Label.new()
+	lbl.text = svc.get_action_key_label(action_name)
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	style_label(lbl, FONT_TECH, maxi(10, int(key_px * 0.52)), C_BONE)
+	pc.add_child(lbl)
+	wrap.add_child(pc)
+
+
+static func refresh_action_badges(node: Node) -> void:
+	var stack: Array[Node] = [node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is Control and cur.has_meta(&"_dt_act_badge"):
+			update_action_badge(cur as Control)
+		for ch in cur.get_children():
+			stack.append(ch)
+
+
+static func make_action_prompt(action_name: String, action_text: String, key_px: float = 22.0, text_col: Color = C_SILVER, fsize: int = 13) -> HBoxContainer:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 6)
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb.add_child(make_action_badge(action_name, key_px))
+	var lbl := Label.new()
+	lbl.text = action_text
+	style_label(lbl, FONT_MONO, fsize, text_col)
+	hb.add_child(lbl)
+	return hb
+
+
 static func make_key_prompt(key_asset: String, action_text: String, key_px: float = 24.0, text_col: Color = C_SILVER, fsize: int = 13) -> HBoxContainer:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 6)
