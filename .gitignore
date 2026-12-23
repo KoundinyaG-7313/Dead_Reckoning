@@ -8,6 +8,9 @@ builds/
 *.exe
 *.pck
 *.zip
+*.mp4
+*.avi
+playtest_captures/clips/
 
 # IDE & OS clutter
 .vs/
