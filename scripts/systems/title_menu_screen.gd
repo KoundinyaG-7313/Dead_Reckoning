@@ -55,6 +55,11 @@ var _modal_ok_btn: Button
 var _modal_cancel_btn: Button
 var _modal_cb: Callable
 
+# Boot content advisory splash
+var _advisory_layer: Control
+var _advisory_timer: float = 3.4
+var _advisory_active: bool = false
+
 
 func _ready() -> void:
 	get_tree().paused = false
@@ -86,6 +91,8 @@ func _ready() -> void:
 	_update_responsive_layout()
 	_apply_accessibility()
 	_refresh_continue_state()
+	if not OS.has_environment("SKIP_ADVISORY") and not DisplayServer.get_name().contains("headless"):
+		_build_content_advisory()
 
 
 func _on_exiting() -> void:
@@ -103,6 +110,69 @@ func _process(delta: float) -> void:
 	if _beacon_light != null and is_instance_valid(_beacon_light):
 		var pulse := 0.82 + 0.18 * sin(_elapsed * 7.3) * cos(_elapsed * 13.1)
 		_beacon_light.light_energy = 3.2 * pulse
+	if _advisory_active and _advisory_layer != null:
+		_advisory_timer -= delta
+		if _advisory_timer < 0.7:
+			_advisory_layer.modulate.a = clampf(_advisory_timer / 0.7, 0.0, 1.0)
+		if _advisory_timer <= 0.0:
+			dismiss_advisory()
+
+
+func dismiss_advisory() -> void:
+	_advisory_active = false
+	if _advisory_layer != null and is_instance_valid(_advisory_layer):
+		_advisory_layer.visible = false
+		_advisory_layer.queue_free()
+		_advisory_layer = null
+
+
+func _build_content_advisory() -> void:
+	_advisory_active = true
+	_advisory_timer = 3.4
+	var wrap := ColorRect.new()
+	wrap.name = "ContentAdvisorySplash"
+	wrap.set_anchors_preset(Control.PRESET_FULL_RECT)
+	wrap.color = Color(0.012, 0.015, 0.020, 0.98)
+	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
+	wrap.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
+			dismiss_advisory()
+	)
+	_ui_layer.add_child(wrap)
+
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	wrap.add_child(cc)
+
+	var vb := VBoxContainer.new()
+	vb.custom_minimum_size = Vector2(680, 0)
+	vb.add_theme_constant_override("separation", 14)
+	cc.add_child(vb)
+
+	var tag := Label.new()
+	tag.text = "CONTENT & ACCESSIBILITY ADVISORY"
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	DetourUITheme.style_label(tag, DetourUITheme.FONT_HEADER, 22, DetourUITheme.C_CAUTION_AMBER)
+	vb.add_child(tag)
+
+	var body := Label.new()
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.text = (
+		"Dead Reckoning contains atmospheric psychological horror, flickering flashlight effects, sudden radio static, "
+		+ "and depictions of backcountry injury and deceased personnel.\n\n"
+		+ "Headphones recommended. Photosensitivity (torch flicker), dread audio intensity, subtitles, text size, "
+		+ "high-contrast mode, and survival tuning can all be adjusted inside Settings."
+	)
+	DetourUITheme.style_label(body, DetourUITheme.FONT_MONO, 13, DetourUITheme.C_BONE)
+	vb.add_child(body)
+
+	var hint := Label.new()
+	hint.text = "PRESS ANY KEY OR CLICK TO CONTINUE"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	DetourUITheme.style_label(hint, DetourUITheme.FONT_TECH, 11, DetourUITheme.C_SILVER)
+	vb.add_child(hint)
+	_advisory_layer = wrap
 
 
 func _input(event: InputEvent) -> void:
@@ -110,6 +180,10 @@ func _input(event: InputEvent) -> void:
 		return
 	var ek := event as InputEventKey
 	if not ek.pressed or ek.echo:
+		return
+	if _advisory_active:
+		dismiss_advisory()
+		get_viewport().set_input_as_handled()
 		return
 	if active_page == RightPage.SETTINGS and _settings_panel != null and _settings_panel.is_listening_for_key():
 		if _settings_panel.handle_key_capture_input(ek):
