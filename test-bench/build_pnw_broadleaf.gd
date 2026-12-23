@@ -1,6 +1,6 @@
 extends SceneTree
 
-const SCRATCH := "/home/koundinyag/.gemini/antigravity/brain/57a3b2ee-c08f-4c17-9d3a-25b6aaeb1a10/scratch/ph_trees"
+const SCRATCH := "user://ph_trees"
 const OUT_DIR := "res://assets/models/trees_hd/baked"
 
 

@@ -116,7 +116,7 @@ DeadReckoning/
 - **Capture Test Bench comparison screenshots headless/offscreen:**
 
 ```bash
-NO_MOUSE_CAPTURE=1 godot --path /home/koundinyag/DeadReckoning -s res://test-bench/capture_bench.gd
+NO_MOUSE_CAPTURE=1 godot --path . -s res://test-bench/capture_bench.gd
 ```
 
 - **Rebuild baked PNW Douglas Fir `.res` meshes:** See [test-bench/build_pnw_firs.gd](test-bench/build_pnw_firs.gd).

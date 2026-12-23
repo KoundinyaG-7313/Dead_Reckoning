@@ -54,7 +54,7 @@ Dedicated sandbox scene & asset baking pipeline for upgrading stylized Quaterniu
 Open `res://test-bench/AssetTestBench.tscn` in Godot, or capture all comparison views from the command line:
 
 ```bash
-NO_MOUSE_CAPTURE=1 godot --path /home/koundinyag/DeadReckoning -s res://test-bench/capture_bench.gd
+NO_MOUSE_CAPTURE=1 godot --path . -s res://test-bench/capture_bench.gd
 ```
 
 Preview renders are saved to `test-bench/renders/`.

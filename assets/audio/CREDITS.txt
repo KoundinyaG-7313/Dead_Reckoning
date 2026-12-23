@@ -2,3 +2,12 @@ Kenney Impact Sounds (CC0): https://kenney.nl/assets/impact-sounds
 Kenney RPG Audio (CC0): https://kenney.nl/assets/rpg-audio
 Kenney Interface Sounds (CC0): https://kenney.nl/assets/interface-sounds
 Nox_Sound_Design Essentials Series (CC0): https://nox-sound-design.itch.io/essentials-series-sfx-nox-sound
+OpenGameArt Ambient Bird Sounds (isaiah658, CC0): https://opengameart.org/content/ambient-bird-sounds
+OpenGameArt Forest Ambience (TinyWorlds, CC0): https://opengameart.org/content/forest-ambience
+CC0 Creature SFX (lavenderdotpet/CC0-Public-Domain-Sounds, CC0): wolf_howl_distant, stag_grunt
+OpenGameArt Cathedral in the forest (ambient loop) (congusbongus, CC0): https://opengameart.org/content/cathedral-in-the-forest-ambient-loop -> calm_forest_cathedral.ogg
+OpenGameArt Dark Forest Theme (cynicmusic, CC0): https://opengameart.org/content/dark-forest-theme -> shelter_dark_forest.mp3
+OpenGameArt Dark Ambient Drone (Tsorthan Grove, CC0): https://opengameart.org/content/dark-ambient-drone -> tension_dark_drone.mp3
+OpenGameArt Ambient Horror Track 01 (CleytonKauffman, CC0): https://opengameart.org/content/ambient-horror-track-01 -> blight_ambient_horror.ogg
+OpenGameArt Dark Place (loop) (SkyleTheFrench, CC0): https://opengameart.org/content/dark-place-loop -> finale_dark_place.ogg
+OpenGameArt Eternal Sleep (The Oracle, CC0): https://opengameart.org/content/eternal-sleep -> ending_eternal_sleep.ogg

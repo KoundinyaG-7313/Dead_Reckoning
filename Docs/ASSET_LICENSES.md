@@ -2,9 +2,10 @@
 
 All third-party 3D models and PBR textures in `assets/` are released under **CC0 1.0 Universal (Public Domain)**:
 
-1. **Quaternius — Ultimate Stylized Nature Pack (Godot FBX + Textures)**
+1. **Quaternius — Ultimate Stylized Nature Pack & Ultimate Animated Animal Pack (CC0 1.0)**
    - Trees (`PineTree_1..5`, `DeadTree_1..6`, `NormalTree_1..3`, `BirchTree_1..2`) and associated bark/leaf textures under `assets/models/trees/`.
-   - License: CC0 1.0 Universal (`quaternius.com` / `walterpalladino/godot-quaternius-ultimate-stylized-nature`).
+   - Animated wildlife (`Stag.glb`, `Deer.glb`, `Fox.glb`, `Wolf.glb`) under `assets/models/wildlife/`.
+   - License: CC0 1.0 Universal (`quaternius.com` / `walterpalladino/godot-quaternius-ultimate-stylized-nature` / `trebeljahr/quaternius-showcase`).
 
 2. **Poly Haven — 1K Photogrammetry Models & PBR Surface Textures**
    - Pacific Northwest conifers, broadleaf trees, birches & saplings (`assets/models/trees_hd/`): `fir_tree_01`, `tree_small_02`, `island_tree_01`, `fir_sapling`, `pine_sapling_small` baked into LOD `ArrayMesh` variants (`pnw_fir_01..03.res`, `pnw_dead_01..03.res`, `pnw_broadleaf_01..03.res`, `pnw_birch_01..02.res`, `pnw_sapling_01..03.res`).
@@ -20,3 +21,11 @@ All third-party 3D models and PBR textures in `assets/` are released under **CC0
 4. **MakeHuman System Assets / CharacterCreator Pipeline — High-Poly Rigged Human & Clothing**
    - `assets/characters/`: `base_body_anim.glb`, `clothing_shirt.glb`, `clothing_jacket.glb`, `clothing_jeans.glb`, `clothing_boots.glb`, `hair_short04.glb` (`asset_licenses.json`, `clothing.json`).
    - License: CC0 1.0 Universal (MakeHuman community assets via `kblood/CharacterCreator`, dequantized & `_CCZONE`-culled for Godot 4 Forward+).
+
+5. **OpenGameArt — CC0 Ambient & Horror Music Score (`assets/audio/music/`)**
+   - `calm_forest_cathedral.ogg`: *Cathedral in the forest (ambient loop)* by **congusbongus** (CC0 1.0)
+   - `shelter_dark_forest.mp3`: *Dark Forest Theme* by **cynicmusic** (CC0 1.0)
+   - `tension_dark_drone.mp3`: *Dark Ambient Drone* by **Tsorthan Grove** (CC0 1.0)
+   - `blight_ambient_horror.ogg`: *Ambient Horror Track 01* by **CleytonKauffman** (CC0 1.0)
+   - `finale_dark_place.ogg`: *Dark Place (loop)* by **SkyleTheFrench** (CC0 1.0)
+   - `ending_eternal_sleep.ogg`: *Eternal Sleep* by **The Oracle** (CC0 1.0)
