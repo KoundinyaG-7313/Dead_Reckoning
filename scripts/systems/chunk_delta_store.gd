@@ -11,7 +11,18 @@ var world_size_m: float = WorldBlueprint.WORLD_SIZE
 var relay_escalation_tier: int = 0       # 0..3 shared across radio, mental strain & threats
 var playtime_sec: float = 0.0
 var saved_timestamp_iso: String = ""
-var finale_state: Dictionary = {"stage": "exploration", "hf_cache_triggered": false, "ending_id": ""}
+var world_radio_states: Dictionary = {}  # radio_id(String) -> {"on": bool, "freq": float, "picked": bool}
+var finale_state: Dictionary = {
+	"stage": "exploration",
+	"hf_cache_triggered": false,
+	"ending_id": "",
+	"mental_strain": 6.0,
+	"radio_calls_answered": 0,
+	"blight_hits": 0,
+	"being_sightings": 0,
+	"being_hits": 0,
+	"hf_hatch_inspected": false,
+}
 var settings_snapshot: Dictionary = {}
 
 var powered_sites: Dictionary = {}       # site_id(int) -> {"diesel": float, "spark_plug": bool, "active": bool}
@@ -34,11 +45,11 @@ func _init(p_seed: int = 4041994, p_world_size: float = WorldBlueprint.WORLD_SIZ
 	world_seed = p_seed
 	world_size_m = p_world_size
 	logbook_entries.append({
-		"date": "OCT 24, 1998",
+		"date": "SAT, OCT 24, 1998",
 		"time": "17:42",
 		"weather": "HEAVY RAIN",
 		"title": "DETOUR SHORTCUT CRASH — KM 0",
-		"body": "Forestry shortcut barriers were smashed before the drop. Downed power line caught the hood. Storm coming in fast—need to recover bearings, get shelter power running, and find a clean HF relay out of this valley."
+		"body": "Watch crystal cracked at 17:42. Wooden detour barriers at Km 0 were smashed from the valley side outward before my van hit the downed line.\n\nDispatched solo on Work Order #98-412 to clear culvert grates. Radio broke open on 148.42 MHz after one dull click — voice claimed Highway 9 dropped past the North Switchback, never asked if I was hurt.\n\nNeed to grab the spilled clipboard, check bearings, get shelter heat running, and verify three valley relays toward Station HF-01."
 	})
 
 
@@ -220,6 +231,7 @@ func save_to_disk(path: String = "user://detour_world_delta.json") -> Error:
 		"saved_timestamp_iso": saved_timestamp_iso,
 		"relay_escalation_tier": relay_escalation_tier,
 		"finale_state": finale_state,
+		"world_radio_states": world_radio_states,
 		"settings_snapshot": settings_snapshot,
 		"powered_sites": powered_sites,
 		"activated_towers": ser_towers,
@@ -302,6 +314,20 @@ func load_from_disk(path: String = "user://detour_world_delta.json") -> bool:
 	saved_timestamp_iso = String(d.get("saved_timestamp_iso", ""))
 	if d.has("finale_state") and d["finale_state"] is Dictionary:
 		finale_state = (d["finale_state"] as Dictionary).duplicate(true)
+	if not finale_state.has("mental_strain"):
+		finale_state["mental_strain"] = 6.0
+	if not finale_state.has("radio_calls_answered"):
+		finale_state["radio_calls_answered"] = 0
+	if not finale_state.has("blight_hits"):
+		finale_state["blight_hits"] = 0
+	if not finale_state.has("being_sightings"):
+		finale_state["being_sightings"] = 0
+	if not finale_state.has("being_hits"):
+		finale_state["being_hits"] = 0
+	if not finale_state.has("hf_hatch_inspected"):
+		finale_state["hf_hatch_inspected"] = false
+	if d.has("world_radio_states") and d["world_radio_states"] is Dictionary:
+		world_radio_states = (d["world_radio_states"] as Dictionary).duplicate(true)
 	if d.has("settings_snapshot") and d["settings_snapshot"] is Dictionary:
 		settings_snapshot = (d["settings_snapshot"] as Dictionary).duplicate(true)
 	cold_open_completed = bool(d.get("cold_open_completed", false))

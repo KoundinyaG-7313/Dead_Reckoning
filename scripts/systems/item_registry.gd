@@ -1,7 +1,7 @@
 class_name ItemRegistry
 extends RefCounted
 
-## Phase 4A/5B Unified Data-Driven Item & Clothing/Alpine Gear Catalog for Dead Reckoning.
+## Unified Data-Driven Item & Clothing/Alpine Gear Catalog for Dead Reckoning.
 ## Single source of truth for item names, weights, stack/container rules,
 ## hand restrictions, 6-slot + peak accessory gear stats, examine text,
 ## required resources, contextual controls, SFX tags, and 3D studio render specs.

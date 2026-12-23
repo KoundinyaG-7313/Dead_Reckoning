@@ -1,7 +1,7 @@
 class_name WorldInteractionController
 extends Node
 
-## Phase 3 Core Interaction & Item Loop Controller.
+## Core Interaction & Item Loop Controller.
 ## - Standardized look/proximity prompts with object name, distance (m), action, and missing requirements
 ## - Quick-access item hotkeys [1..4] (Ration, Water, Medkit, Battery)
 ## - Individual dropped-item spawning & recovery (alongside Rucksack [G] and Duffel [H])
@@ -20,6 +20,9 @@ var _origin: FloatingOrigin
 var _streamer: ChunkStreamer
 var _world_root: Node3D
 var _audio: WorldAudioController
+var _radio_music: RadioMusicSystem
+var _strain_system: MentalStrainSystem
+var _finale_director: FinaleDirector
 var _moon: DirectionalLight3D
 var _rim: DirectionalLight3D
 var _env: WorldEnvironment
@@ -293,6 +296,18 @@ func _format_interact_prompt(target: Node, dist_m: float) -> String:
 			if _inventory != null and _inventory.alpine_meals > 0 and _inventory.clean_water_liters >= 0.35:
 				return "[E] Warm Up & Cook Freeze-Dried Alpine Meal (%s)" % dist_str
 			return "[E] %s (%s)" % [base_lbl, dist_str]
+		"field_note":
+			var ckey: String = String(target.get_meta("clue_key", ""))
+			var seen: bool = _delta_store != null and _delta_store.discovered_clues.has(ckey)
+			return "[E] %s (%s)" % [("Re-read Filed Document" if seen else base_lbl), dist_str]
+		"body_inspect":
+			var pid_b: String = String(target.get_meta("pickup_id", ""))
+			var searched: bool = _delta_store != null and _delta_store.is_pickup_collected(pid_b)
+			return "[E] %s (%s)" % [("Inspect Remains (Searched)" if searched else base_lbl), dist_str]
+		"carcass_inspect":
+			var pid_c: String = String(target.get_meta("pickup_id", ""))
+			var exam: bool = _delta_store != null and _delta_store.discovered_clues.has(pid_c)
+			return "[E] %s (%s)" % [("Examine Carcass (Logged)" if exam else base_lbl), dist_str]
 		_:
 			return "[E] %s (%s)" % [base_lbl, dist_str]
 
@@ -309,6 +324,12 @@ func _check_creek_water_proximity() -> String:
 	if _clock != null and _clock.snow_cover >= 0.25 and _inventory != null and (_inventory.clean_water_liters + _inventory.raw_water_liters) < 4.8:
 		return "[E] Pack Snow into Canteen (Needs Boiling / Purifying)"
 	return ""
+
+
+func bind_late_systems(p_radio: RadioMusicSystem, p_strain: MentalStrainSystem, p_finale: FinaleDirector) -> void:
+	_radio_music = p_radio
+	_strain_system = p_strain
+	_finale_director = p_finale
 
 
 func _try_interact_hovered() -> void:
@@ -358,7 +379,7 @@ func _try_interact_hovered() -> void:
 				if _audio != null:
 					_audio.play_world_sfx_3d("generator_start", target_pos, 3.0)
 				_ui._show_toast("Generator roared to life! Sanctuary power & lights restored.")
-				_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), "POWER RESTORED", "Repaired diesel generator at Site #%d." % sid)
+				_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), "POWER RESTORED", "Diesel primed and plug seated at Site #%d. Heater coils and mast bulbs holding steady voltage." % sid)
 				_apply_site_power_visuals(sid)
 			else:
 				if _audio != null:
@@ -380,17 +401,29 @@ func _try_interact_hovered() -> void:
 					_audio.play_world_sfx_3d("breaker_throw", target_pos, 3.0)
 				var freq: float = _delta_store.activated_towers[sid]["freq_mhz"]
 				_ui._show_toast("BREAKER LOCKED! %s transmitting at %.2f MHz — valley hum echoing!" % [tname, freq])
-				_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), "RELAY BREAKER THROWN", "%s active on %.2f MHz. Triangulate on USGS Map!" % [tname, freq])
+				var tier_now: int = _delta_store.relay_escalation_tier
+				var relay_obs: String = "%s energized on %.2f MHz. Receiver speaker carried a dry hum in my back teeth for six seconds before settling flat." % [tname, freq]
+				if tier_now == 2:
+					relay_obs = "%s energized on %.2f MHz (Relay 2/3). Portable radio jumped straight to 148.42 MHz on its own — single dull click, then dead air." % [tname, freq]
+				elif tier_now >= 3:
+					relay_obs = "%s energized on %.2f MHz (Relay 3/3). Steel lattice vibrates without wind; compass needle spun twice before locking north toward HF-01." % [tname, freq]
+				_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), "RELAY BREAKER LOCKED (%d/3)" % tier_now, relay_obs)
+				if _strain_system != null:
+					_strain_system.add_strain(10.0 * float(tier_now))
 				_apply_tower_visuals(sid)
 		"cot":
 			_inventory.rest_sleep(7.0)
 			if _clock != null:
 				_clock.skip_hours(7.0, _moon, _rim, _env, _rain_fx, _snow_fx)
-			_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), "RESTED ON COT", "Woke rested at cabin shelter.")
+			if _strain_system != null:
+				_strain_system.apply_recovery(28.0)
+			_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), "RESTED ON COT", "Slept seven hours with stove banked and latch dropped. Boots dried stiff beside the hearth.")
 		"stove":
 			var _stove_site: int = int(_hovered_target.get_meta("site_id", -1))
 			_inventory.warmth = 100.0
 			_inventory.vitals_changed.emit()
+			if _strain_system != null:
+				_strain_system.apply_recovery(12.0)
 			if not _inventory.boil_raw_water():
 				if _audio != null:
 					_audio.play_gear_sfx("pickup", -6.0)
@@ -401,6 +434,117 @@ func _try_interact_hovered() -> void:
 				_delta_store.clear_dropped_bag(bkind)
 				_hovered_target.queue_free()
 				_dropped_bag_nodes.erase(bkind)
+		"field_note":
+			_handle_field_note_interact(_hovered_target, target_pos)
+		"body_inspect":
+			_handle_body_inspect(_hovered_target, target_pos)
+		"carcass_inspect":
+			_handle_carcass_inspect(_hovered_target, target_pos)
+		"radio_box":
+			var rid: String = String(_hovered_target.get_meta("radio_id", "box_0"))
+			var rlbl: String = String(_hovered_target.get_meta("radio_label", "Field Radio Box"))
+			if _radio_music != null:
+				var now_on: bool = _radio_music.toggle_world_radio_box(rid, _hovered_target as Node3D)
+				_ui._show_toast("%s — %s (148.42 MHz carrier hiss)." % [rlbl, "POWERED ON" if now_on else "SWITCHED OFF"])
+		"radio_box_take":
+			var rid2: String = String(_hovered_target.get_meta("radio_id", "deck_0"))
+			if _radio_music != null:
+				if _radio_music.pickup_world_radio_box(rid2, _hovered_target as Node3D):
+					_ui._show_toast("Picked up Portable Field Radio Box (+reception; deploy from [R]).")
+				else:
+					_ui._show_toast("Already carrying a portable radio box (deploy it from [R]).")
+		"hf_hatch":
+			if _finale_director != null:
+				_finale_director.inspect_hf01_hatch()
+		"hf_console":
+			if _finale_director != null:
+				_finale_director.trigger_console_interaction()
+
+
+func _handle_field_note_interact(target: Node, target_pos: Vector3) -> void:
+	var ckey: String = String(target.get_meta("clue_key", ""))
+	var doc_id: String = String(target.get_meta("doc_id", ""))
+	var doc: Dictionary = StoryLoreRegistry.get_document(doc_id)
+	if doc.is_empty() or _delta_store == null:
+		return
+	var wp: Vector3 = _origin.local_to_world(target_pos) if _origin != null else target_pos
+	var already: bool = _delta_store.discovered_clues.has(ckey)
+	if _audio != null:
+		_audio.play_world_sfx_3d("paper_turn", target_pos, -1.0)
+	if not already:
+		_delta_store.discovered_clues[ckey] = {
+			"clue_key": ckey,
+			"doc_id": doc_id,
+			"title": String(doc.get("title", "")),
+			"pin_label": String(doc.get("pin_label", "CLUE")),
+			"category": String(doc.get("category", "log")),
+			"reveals_hf": bool(doc.get("reveals_hf", false)),
+			"world_pos": [wp.x, wp.y, wp.z],
+		}
+		var doc_body: String = (
+			"[color=#5c4b3b][b]MEDIUM:[/b] %s  ·  [b]FILED BY:[/b] %s (%s)[/color]\n\n" % [
+				String(doc.get("medium", "FIELD NOTE")),
+				String(doc.get("author", "UNKNOWN")),
+				String(doc.get("date", "UNDATED")),
+			]
+			+ String(doc.get("body", ""))
+			+ "\n\n[color=#3b4f3a][b]UNIT-4 OBSERVATION:[/b] %s[/color]" % String(doc.get("unit4_obs", ""))
+		)
+		_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), String(doc.get("title", "RECOVERED NOTE")), doc_body)
+		_delta_store.state_changed.emit("clue", ckey)
+		_ui._show_toast("Archived Document & Marked USGS Map: %s" % String(doc.get("pin_label", "CLUE")))
+	if _ui != null:
+		_ui.open_latest_logbook_entry()
+
+
+func _handle_body_inspect(target: Node, target_pos: Vector3) -> void:
+	if _delta_store == null:
+		return
+	var pid: String = String(target.get_meta("pickup_id", ""))
+	var lkind: String = String(target.get_meta("loot_kind", "ration"))
+	var obs_txt: String = String(target.get_meta("obs_text", "Unresponsive field personnel."))
+	var btitle: String = String(target.get_meta("body_title", "REMAINS FOUND"))
+	var wp: Vector3 = _origin.local_to_world(target_pos) if _origin != null else target_pos
+
+	if not _delta_store.is_pickup_collected(pid):
+		var loot_msg: String = _inventory.grant_pickup(lkind)
+		_delta_store.mark_pickup_collected(pid)
+		_delta_store.discovered_clues[pid] = {
+			"clue_key": pid,
+			"title": btitle,
+			"pin_label": "REMAINS",
+			"category": "body",
+			"reveals_hf": false,
+			"world_pos": [wp.x, wp.y, wp.z],
+		}
+		_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), btitle, obs_txt)
+		_delta_store.state_changed.emit("clue", pid)
+		_ui._show_toast("%s%s" % [obs_txt.left(68) + ("..." if obs_txt.length() > 68 else ""), (" | " + loot_msg) if loot_msg != "" else ""])
+	else:
+		_ui._show_toast(obs_txt)
+
+
+func _handle_carcass_inspect(target: Node, target_pos: Vector3) -> void:
+	if _delta_store == null:
+		return
+	var cid: String = String(target.get_meta("pickup_id", ""))
+	var obs_txt: String = String(target.get_meta("obs_text", "Untouched animal carcass."))
+	var ctitle: String = String(target.get_meta("carcass_title", "ANIMAL CARCASS"))
+	var wp: Vector3 = _origin.local_to_world(target_pos) if _origin != null else target_pos
+	if _audio != null:
+		_audio.play_gear_sfx("pickup", -8.0)
+	if not _delta_store.discovered_clues.has(cid):
+		_delta_store.discovered_clues[cid] = {
+			"clue_key": cid,
+			"title": ctitle,
+			"pin_label": "UNTOUCHED KILL",
+			"category": "warning",
+			"reveals_hf": false,
+			"world_pos": [wp.x, wp.y, wp.z],
+		}
+		_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), ctitle, obs_txt)
+		_delta_store.state_changed.emit("clue", cid)
+	_ui._show_toast(obs_txt)
 
 
 func drop_inventory_item(item_id: String) -> bool:
@@ -668,7 +812,9 @@ func rest_at_outdoor_camp(hours: float) -> bool:
 	if _inventory.rest_outdoor_camp(hours, cold_rate, is_precip):
 		if _clock != null:
 			_clock.skip_hours(hours, _moon, _rim, _env, _rain_fx, _snow_fx)
+		if _strain_system != null:
+			_strain_system.apply_recovery(14.0)
 		if _delta_store != null and _clock != null:
-			_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), "FIELD BIVVY REST", "Rested %.0fh outdoors." % hours)
+			_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), "FIELD BIVVY REST", "Shivered through %.0fh inside the bivvy shell. Rain ticked unevenly on nylon before going quiet before dawn." % hours)
 		return true
 	return false

@@ -1,7 +1,7 @@
 class_name UsgsMapController
 extends Control
 
-## Phase 2 High-Resolution, Multi-Tile Zoomable 64x64 km USGS Topographic Map.
+## High-Resolution, Multi-Tile Zoomable 64x64 km USGS Topographic Map.
 ## - Fast PackedByteArray async 512x512 base overview (pre-rendered in background on boot)
 ## - On-demand 256x256 detail tiles (8x8 grid -> 2048x2048 relief) when zoomed >= 2.2x
 ## - Infinitely sharp native vector roads, rivers, UTM grid, pre-printed survey landmarks,
@@ -684,10 +684,46 @@ func _draw_public_survey_landmarks() -> void:
 		draw_string(font, crash_sp + Vector2(10, 4), "CRASH KM 0", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.55, 0.10, 0.08, 0.95))
 
 	if _delta_store != null and not _delta_store.discovered_clues.is_empty():
-		var fin_sp: Vector2 = world_to_screen(Vector2(_blueprint.finale_cache_pos.x, _blueprint.finale_cache_pos.z))
-		if view_rect.has_point(fin_sp):
-			draw_arc(fin_sp, 9.0, 0.0, TAU, 24, Color(0.08, 0.62, 0.68, 0.95), 2.2)
-			draw_string(font, fin_sp + Vector2(11, 4), "HF EXTRACTION", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.06, 0.44, 0.50, 0.95))
+		var show_hf_sector: bool = _delta_store.get_activated_tower_count() >= 3
+		var placed_labels: Array[Vector2] = []
+		for ckey in _delta_store.discovered_clues.keys():
+			var clue: Variant = _delta_store.discovered_clues[ckey]
+			if not (clue is Dictionary):
+				continue
+			var cd: Dictionary = clue as Dictionary
+			if bool(cd.get("reveals_hf", false)):
+				show_hf_sector = true
+			if cd.has("world_pos") and (cd["world_pos"] is Array) and (cd["world_pos"] as Array).size() >= 3:
+				var cwp: Array = cd["world_pos"]
+				var csp: Vector2 = world_to_screen(Vector2(float(cwp[0]), float(cwp[2])))
+				if not view_rect.has_point(csp):
+					continue
+				var cat: String = String(cd.get("category", "log"))
+				var plbl: String = String(cd.get("pin_label", "CLUE"))
+				if cat == "body":
+					draw_line(csp + Vector2(-4, -4), csp + Vector2(4, 4), Color(0.72, 0.14, 0.14, 0.92), 2.0)
+					draw_line(csp + Vector2(-4, 4), csp + Vector2(4, -4), Color(0.72, 0.14, 0.14, 0.92), 2.0)
+				elif cat == "triangulation":
+					var dpts := PackedVector2Array([csp + Vector2(0, -6), csp + Vector2(6, 0), csp + Vector2(0, 6), csp + Vector2(-6, 0)])
+					draw_colored_polygon(dpts, Color(0.08, 0.54, 0.58, 0.92))
+				elif cat == "warning":
+					var wtri := PackedVector2Array([csp + Vector2(0, -5), csp + Vector2(-5, 4), csp + Vector2(5, 4)])
+					draw_colored_polygon(wtri, Color(0.84, 0.52, 0.12, 0.94))
+				else:
+					draw_rect(Rect2(csp - Vector2(3.5, 3.5), Vector2(7, 7)), Color(0.24, 0.44, 0.22, 0.92), true)
+				if zoom >= 1.65:
+					var lpos := csp + Vector2(8, 4)
+					for prev_lp in placed_labels:
+						if absf(lpos.x - prev_lp.x) < 110.0 and absf(lpos.y - prev_lp.y) < 12.0:
+							lpos.y = prev_lp.y + 12.0
+					placed_labels.append(lpos)
+					draw_string(font, lpos, plbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.16, 0.12, 0.10, 0.92))
+
+		if show_hf_sector:
+			var fin_sp: Vector2 = world_to_screen(Vector2(_blueprint.finale_cache_pos.x, _blueprint.finale_cache_pos.z))
+			if view_rect.has_point(fin_sp):
+				draw_arc(fin_sp, 9.5, 0.0, TAU, 24, Color(0.08, 0.62, 0.68, 0.95), 2.2)
+				draw_string(font, fin_sp + Vector2(11, 4), "HF CACHE (DECOMM. '96?)", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.06, 0.44, 0.50, 0.95))
 
 
 func _stroke_pt_to_screen(pt, space_str: String) -> Vector2:

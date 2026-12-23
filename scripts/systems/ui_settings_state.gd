@@ -1,9 +1,9 @@
 class_name UISettingsState
 extends RefCounted
 
-## Runtime accessibility & display-scale settings state for Dead Reckoning (Phase 5A).
+## Runtime accessibility & display-scale settings state for Dead Reckoning.
 ## Exposes text scaling, high-contrast tokens, subtitles/audio-cue captions,
-## plus serialization hooks ready for Phase 6 full persistent menus.
+## plus serialization hooks for persistent settings.
 
 signal settings_changed()
 signal caption_emitted(speaker: String, text: String, category: String, duration: float)

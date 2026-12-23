@@ -30,7 +30,7 @@ var energy: float = 94.0        # 0..100
 var warmth: float = 86.0        # 0..100
 var hours_awake: float = 2.0    # >= 20h triggers visual blur / tunnel hallucinations
 
-# Clothing / wetness baseline (expanded in Phase 4)
+# Clothing / wetness baseline (clothing & wetness baseline)
 var clothing_condition: float = 100.0
 var wetness: float = 0.0
 var repair_kits: int = 1
@@ -93,6 +93,10 @@ var has_logbook: bool = true
 var active_pencil_color: int = 0      # 0=Red, 1=Blue, 2=Yellow
 var radio_freq_mhz: float = 148.42    # Portable cassette frequency
 var radio_enabled: bool = false
+var radio_battery: float = 100.0      # 0..100, drained when powered
+var radio_volume: float = 0.72        # 0.0..1.0 (higher masks threat audio)
+var radio_muted: bool = false
+var has_portable_radio_box: bool = false
 
 # Quick-access slots (keys 1-4)
 var quick_slots: Array[String] = ["flashlight", "knife", "ration", "water"]
@@ -355,6 +359,43 @@ func step_simulation(
 
 	if hunger <= 0.1 or thirst <= 0.1 or warmth <= 1.0:
 		health = maxf(0.0, health - clock_hours_delta * 4.5)
+
+
+func apply_hazard_damage(hp_loss: float, add_bleed: float = 0.0, add_sprain_h: float = 0.0, source_label: String = "HAZARD") -> void:
+	if hp_loss > 0.0:
+		health = maxf(0.0, health - hp_loss)
+	if add_bleed > 0.0:
+		bleeding_severity = minf(100.0, bleeding_severity + add_bleed)
+	if add_sprain_h > 0.0:
+		sprain_hours = maxf(sprain_hours, add_sprain_h)
+	vitals_changed.emit()
+	if source_label != "":
+		action_feedback.emit(true, "%s — Injury sustained (check [Tab])." % source_label)
+
+
+func swap_radio_battery() -> bool:
+	if batteries <= 0:
+		return _emit_result(false, "No spare 6V Battery in pack for the radio.", "compass_click")
+	if radio_battery >= 92.0:
+		return _emit_result(false, "Radio cell is already nearly full (%.0f%%)." % radio_battery, "compass_click")
+	batteries -= 1
+	radio_battery = 100.0
+	vitals_changed.emit()
+	return _emit_result(true, "Replaced radio battery cell — 100%% charge (%d spare left)." % batteries, "pickup")
+
+
+func step_radio_battery(real_delta: float) -> void:
+	if not radio_enabled or not has_radio:
+		return
+	var drain_mult: float = GameSettingsService.get_service().battery_drain_mult
+	# Higher volume draws slightly more battery from the portable receiver
+	var rate: float = (0.045 + radio_volume * 0.055) * drain_mult
+	radio_battery = maxf(0.0, radio_battery - rate * real_delta)
+	if radio_battery <= 0.05:
+		radio_battery = 0.0
+		radio_enabled = false
+		action_feedback.emit(false, "Radio battery dead — swap a fresh cell inside [R].")
+		vitals_changed.emit()
 
 
 func apply_fall_damage(impact_speed: float) -> float:
@@ -1318,6 +1359,10 @@ func export_save_dict() -> Dictionary:
 		"active_pencil_color": active_pencil_color,
 		"radio_freq_mhz": radio_freq_mhz,
 		"radio_enabled": radio_enabled,
+		"radio_battery": radio_battery,
+		"radio_volume": radio_volume,
+		"radio_muted": radio_muted,
+		"has_portable_radio_box": has_portable_radio_box,
 	}
 
 
@@ -1374,6 +1419,10 @@ func apply_save_dict(ps: Dictionary) -> void:
 	active_pencil_color = int(ps.get("active_pencil_color", active_pencil_color))
 	radio_freq_mhz = float(ps.get("radio_freq_mhz", radio_freq_mhz))
 	radio_enabled = bool(ps.get("radio_enabled", radio_enabled))
+	radio_battery = float(ps.get("radio_battery", radio_battery))
+	radio_volume = float(ps.get("radio_volume", radio_volume))
+	radio_muted = bool(ps.get("radio_muted", radio_muted))
+	has_portable_radio_box = bool(ps.get("has_portable_radio_box", has_portable_radio_box))
 
 	if ps.has("owned_gear") and ps["owned_gear"] is Dictionary:
 		owned_gear = (ps["owned_gear"] as Dictionary).duplicate(true)

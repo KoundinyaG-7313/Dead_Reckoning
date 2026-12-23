@@ -14,17 +14,19 @@ enum Stage {
 }
 
 # Single non-repeating Dispatch Radio Narration after stepping onto highway in the rain.
+# Note the subtle single handset click (*click*) and Monday's stale phrasing ("Highway 9 just dropped")
+# — reads as storm-night urgency on playthrough #1, flips cold once District 4 files are read.
 const DISPATCH_BEATS: Array[Dictionary] = [
 	{
-		"dur": 6.8,
-		"line": "DISPATCH [148.42 MHz]: \"Forestry Unit-4, do you copy? Highway 9 just dropped past the North Switchback... whole Detour Shortcut grid went dark.\""
+		"dur": 7.0,
+		"line": "DISPATCH [148.42 MHz]: \"*click* — Forestry Unit-4, do you copy? Highway 9 just dropped past the North Switchback... whole Detour Shortcut grid went dark.\""
 	},
 	{
 		"dur": 7.2,
 		"line": "DISPATCH: \"Grab your halogen torch [F] and check your pack [Tab]. Drop that heavy duffel [H] whenever you need two hands for your paper quad map [M].\""
 	},
 	{
-		"dur": 6.5,
+		"dur": 6.8,
 		"line": "DISPATCH: \"Follow the highway north or bushwhack to a Safe House stove before hypothermia sets in. Power three valley relays to call chopper extraction... Good luck.\""
 	},
 ]

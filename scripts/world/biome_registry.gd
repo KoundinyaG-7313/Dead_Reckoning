@@ -31,7 +31,7 @@ enum Id {
 	TELEMETRY_SWATH = 17,
 	CULVERT_DRAIN = 18,
 	GREEN_ISLAND = 19,
-	# Phase 1 expansion: 12 new biomes (indices 20..31)
+	# Expanded biome definitions (indices 20..31)
 	OLD_GROWTH_CATHEDRAL = 20,
 	BEAVER_BACKWATER = 21,
 	COBBLE_GRAVEL_BAR = 22,
@@ -151,7 +151,7 @@ static func _ensure_init() -> void:
 		_make_spec(Id.COBBLE_GRAVEL_BAR, Family.SUNKEN_TIMBER, "cobble_gravel_bar", "Braided River Gravel Bar", Color(0.46, 0.48, 0.47), 0.14, 0.26, 0.18, 0.06, 0.16, 0.76, 0.08, [0.18, 0.05, 0.56, 0.62, 0.0, 0.0, 0.0, 0.82], _TREES_SLOUGH, 0.62, 0.22, false, 0.25, "gravel"),
 		_make_spec(Id.FERN_RAVINE, Family.SUNKEN_TIMBER, "fern_ravine", "Wet Sword-Fern Ravine", Color(0.10, 0.33, 0.16), 0.86, 0.24, 1.0, 0.12, 0.28, 0.84, 0.14, [0.34, 0.68, 0.18, 0.74, 0.0, 0.0, 0.0, 0.0], _TREES_DEFAULT, 0.38, 0.28, false, -0.10, "forest"),
 
-		# 24..26: New Dry Blight & Fault Barrens (Primary Phase 10 Tendril Habitats)
+		# 24..26: New Dry Blight & Fault Barrens (Primary Tendril Habitats)
 		_make_spec(Id.ASH_DUST_FLATS, Family.ASH_DEADWOOD, "ash_dust_flats", "Desiccated Ash Flats", Color(0.32, 0.30, 0.29), 0.16, 0.98, 0.04, 0.82, 0.36, 0.16, 0.92, [0.18, 0.04, 0.14, 0.06, 0.96, 0.08, 0.0, 0.18], _TREES_ASH_FLATS, 0.26, 0.54, true, -0.18, "ash"),
 		_make_spec(Id.PETRIFIED_TIMBER_STAND, Family.ASH_DEADWOOD, "petrified_timber_stand", "Brittle Petrified Stand", Color(0.52, 0.50, 0.45), 0.74, 0.96, 0.08, 0.78, 0.48, 0.22, 0.86, [0.16, 0.10, 0.28, 0.08, 0.84, 0.06, 0.0, 0.14], _TREES_PETRIFIED, 0.32, 0.34, true, -0.15, "ash"),
 		_make_spec(Id.FISSURE_SCAR, Family.ASH_DEADWOOD, "fissure_scar", "Geothermic Fault Fissure", Color(0.28, 0.18, 0.22), 0.18, 0.95, 0.08, 0.96, 0.42, 0.40, 0.98, [0.32, 0.04, 0.68, 0.36, 0.72, 0.65, 0.0, 0.0], _TREES_ROT, 0.58, 0.24, false, -0.35, "rock"),

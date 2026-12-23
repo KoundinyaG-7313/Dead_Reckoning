@@ -1,7 +1,7 @@
 class_name TitleMenuScreen
 extends Node3D
 
-## Phase 6 Main Title Screen, Continue / New Deployment / Load Slots / Unified Settings / Credits.
+## Main Title Screen, Continue / New Deployment / Load Slots / Unified Settings / Credits.
 ## Renders an atmospheric 1998 Cascade rainstorm night vignette with live ember flare beacon,
 ## plays sourced CC0 UI & Ambience audio, and launches cleanly into CascadeWorld.tscn.
 
@@ -379,9 +379,9 @@ func _build_briefing_page(parent: Control) -> Control:
 	rtl.visible = false
 	DetourUITheme.style_rich_text(rtl, DetourUITheme.FONT_MONO, 13, DetourUITheme.C_BONE)
 	rtl.text = (
-		"[color=#f0ad38][b]INCIDENT LOG · OCT 24, 1998 — 17:42 PDT[/b][/color]\n"
-		+ "Heavy Cascade storm front rolling east across Highway 9. Detour Shortcut barriers found smashed ahead of Milepost 0; live transmission line brought down the Forestry cargo van.\n\n"
-		+ "• [b]OBJECTIVE:[/b] Survive hypothermia and dehydration across the 64 × 64 km Exclusion Zone, power three valley RF relay towers with Diesel and Spark Plugs, and reach the Emergency HF Survey Cache.\n\n"
+		"[color=#f0ad38][b]INCIDENT LOG · SAT, OCT 24, 1998 — 17:42 PDT[/b][/color]\n"
+		+ "Heavy Cascade storm front rolling east across Highway 9. Detour Shortcut barriers found smashed ahead of Milepost 0; live transmission line brought down the Forestry Unit-4 cargo van.\n\n"
+		+ "• [b]OBJECTIVE:[/b] Survive hypothermia and dehydration across the 64 × 64 km Exclusion Zone, power three valley RF relay towers with Diesel and Spark Plugs, and follow 148.42 MHz routing north to USGS Station HF-01.\n\n"
 		+ "• [b]NAVIGATION:[/b] Use your paper USGS 1:24,000 quad map [M], grease pencils, carved tree blazes, and lensatic compass [B] (mind geomagnetic fault anomalies).\n\n"
 		+ "• [b]DIEGETIC INTERFACE:[/b] No passive health or warmth bars. Inspect vitals, clothing layers, wet conditions, and campcraft directly in your pack [TAB]."
 	)

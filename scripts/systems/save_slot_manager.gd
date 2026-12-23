@@ -1,7 +1,7 @@
 class_name SaveSlotManager
 extends RefCounted
 
-## Phase 6 Versioned Save Slot Manager & Title -> World launch handoff.
+## Versioned Save Slot Manager & Title -> World launch handoff.
 ## Supports Autosave + 3 Manual Slots under user://saves/, plus legacy
 ## user://detour_world_delta.json Continue detection.
 

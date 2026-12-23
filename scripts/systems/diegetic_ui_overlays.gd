@@ -116,7 +116,7 @@ var _map_undo_btn: Button
 var _map_clr_btn: Button
 var _map_coord_lbl: Label
 
-# Phase 5D Inline Error Banner & Scarce-Action Confirm Modal
+# Inline Error Banner & Scarce-Action Confirm Modal
 var _inline_error_panel: PanelContainer
 var _inline_error_lbl: Label
 var _confirm_backdrop: ColorRect
@@ -141,9 +141,21 @@ var _selected_log_idx: int = 0
 var _radio_panel: PanelContainer
 var _radio_tune_btns: Array[Button] = []
 var _radio_toggle_btn: Button
+var _radio_battery_btn: Button
+var _radio_vol_slider: HSlider
+var _radio_vol_lbl: Label
+var _radio_cell_lbl: Label
 var _radio_freq_lbl: Label
 var _radio_status_lbl: Label
 var _radio_lock_bar: ProgressBar
+
+var _radio_music_ref: RadioMusicSystem = null
+var _strain_ref: MentalStrainSystem = null
+var _threats_ref: ThreatsSystem = null
+var _caption_box: PanelContainer
+var _caption_speaker_lbl: Label
+var _caption_text_lbl: Label
+var _caption_hide_timer: float = 0.0
 
 var _compass_panel: Control
 var _compass_dial: _RECompassDial
@@ -515,9 +527,16 @@ func _process(delta: float) -> void:
 		if anom > 0.25:
 			var t: float = Time.get_ticks_msec() * 0.001
 			glitch = anom * (0.45 * sin(t * 2.9) + 0.28 * cos(t * 6.3))
-		_compass_dial.needle_rad = true_north_bearing + glitch
-		_compass_dial.glitch_amount = anom
+		var strain_jitter: float = _strain_ref.compass_jitter_rad if _strain_ref != null else 0.0
+		_compass_dial.needle_rad = true_north_bearing + glitch + strain_jitter
+		_compass_dial.glitch_amount = maxf(anom, 0.35 if (_strain_ref != null and _strain_ref.perception_tier >= 2) else 0.0)
 		_compass_dial.queue_redraw()
+	if _caption_hide_timer > 0.0:
+		_caption_hide_timer -= delta
+		if _caption_hide_timer <= 0.0 and _caption_box != null:
+			_caption_box.visible = false
+	if active_sheet == ActiveSheet.RADIO_FACE:
+		_refresh_radio_panel()
 
 	if active_sheet == ActiveSheet.BAG_INSPECT and _ecg_panel is _ConditionECG:
 		var ecg := _ecg_panel as _ConditionECG
@@ -736,6 +755,77 @@ func _build_all_overlays() -> void:
 	_build_inline_error_and_confirm_modal()
 	_build_compass_widget(_hud_safe_frame)
 	_build_hotbar_strip(_hud_safe_frame)
+	_build_broadcast_caption_box(self)
+
+
+func bind_late_systems(p_radio: RadioMusicSystem, p_strain: MentalStrainSystem, p_threats: ThreatsSystem) -> void:
+	_radio_music_ref = p_radio
+	_strain_ref = p_strain
+	_threats_ref = p_threats
+	if _radio_music_ref != null:
+		if not _radio_music_ref.broadcast_started.is_connected(_on_radio_broadcast_started):
+			_radio_music_ref.broadcast_started.connect(_on_radio_broadcast_started)
+		if not _radio_music_ref.broadcast_ended.is_connected(_on_radio_broadcast_ended):
+			_radio_music_ref.broadcast_ended.connect(_on_radio_broadcast_ended)
+	if _threats_ref != null and not _threats_ref.threat_caption.is_connected(_on_threat_caption):
+		_threats_ref.threat_caption.connect(_on_threat_caption)
+
+
+func _build_broadcast_caption_box(parent: Node) -> void:
+	_caption_box = PanelContainer.new()
+	_caption_box.anchor_left = 0.24; _caption_box.anchor_right = 0.76
+	_caption_box.anchor_top = 0.865; _caption_box.anchor_bottom = 0.865
+	_caption_box.offset_top = -64; _caption_box.offset_bottom = 0
+	_caption_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_caption_box.visible = false
+	_caption_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_caption_box.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.02, 0.025, 0.032, 0.90), DetourUITheme.C_CAUTION_AMBER, 16, 10))
+	parent.add_child(_caption_box)
+
+	var cvb := VBoxContainer.new()
+	cvb.add_theme_constant_override("separation", 4)
+	cvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_caption_box.add_child(cvb)
+
+	_caption_speaker_lbl = Label.new()
+	DetourUITheme.style_label(_caption_speaker_lbl, DetourUITheme.FONT_HEADER, 11, DetourUITheme.C_CAUTION_AMBER)
+	cvb.add_child(_caption_speaker_lbl)
+
+	_caption_text_lbl = Label.new()
+	_caption_text_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	DetourUITheme.style_label(_caption_text_lbl, DetourUITheme.FONT_MONO, 13, DetourUITheme.C_BONE)
+	cvb.add_child(_caption_text_lbl)
+
+
+func _on_radio_broadcast_started(_freq: float, speaker: String, text: String, is_anomaly: bool) -> void:
+	if _caption_box == null or not UISettingsState.get_state().subtitles_enabled:
+		return
+	_caption_speaker_lbl.text = speaker
+	_caption_speaker_lbl.add_theme_color_override("font_color", Color(0.88, 0.36, 0.30) if is_anomaly else DetourUITheme.C_FINE_GREEN)
+	_caption_text_lbl.text = text
+	_caption_box.visible = true
+	_caption_hide_timer = 7.5
+
+
+func hide_broadcast_caption() -> void:
+	_caption_hide_timer = 0.0
+	if _caption_box != null:
+		_caption_box.visible = false
+
+
+func _on_radio_broadcast_ended() -> void:
+	if _caption_box != null and _caption_hide_timer > 0.5:
+		_caption_hide_timer = 0.5
+
+
+func _on_threat_caption(speaker: String, text: String) -> void:
+	if _caption_box == null or not UISettingsState.get_state().subtitles_enabled:
+		return
+	_caption_speaker_lbl.text = speaker
+	_caption_speaker_lbl.add_theme_color_override("font_color", DetourUITheme.C_CAUTION_AMBER)
+	_caption_text_lbl.text = text
+	_caption_box.visible = true
+	_caption_hide_timer = 4.2
 
 
 func _build_re3_inventory_view() -> void:
@@ -1276,7 +1366,7 @@ func _refresh_inventory_view() -> void:
 		for st in _delta_store.powered_sites.values():
 			if bool(st.get("active", false)):
 				pwr_cnt += 1
-	_obj_sub_lbl.text = "RF Relays Online: %d / 3\nPowered Shelters: %d\nHead North past Quarantine." % [tow_cnt, pwr_cnt]
+	_obj_sub_lbl.text = "RF Relays Online: %d / 3\nPowered Shelters: %d\nRoute: Dispatch -> HF-01 (North)" % [tow_cnt, pwr_cnt]
 	var inp_svc := InputRebindService.get_service()
 	var q1 := inp_svc.get_action_key_label("quick_slot_1")
 	var q4 := inp_svc.get_action_key_label("quick_slot_4")
@@ -2382,9 +2472,19 @@ func _build_files_panel() -> void:
 	doc_vb.add_child(DetourUITheme.make_hairline(360.0, Color(0.25, 0.22, 0.18, 0.45)))
 
 	_file_detail_body = RichTextLabel.new()
+	_file_detail_body.bbcode_enabled = true
 	_file_detail_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	DetourUITheme.style_rich_text(_file_detail_body, DetourUITheme.FONT_MONO, 14, Color(0.18, 0.16, 0.14))
 	doc_vb.add_child(_file_detail_body)
+
+
+func open_latest_logbook_entry() -> void:
+	if _delta_store != null and not _delta_store.logbook_entries.is_empty():
+		_selected_log_idx = _delta_store.logbook_entries.size() - 1
+	if active_sheet == ActiveSheet.LOGBOOK:
+		_refresh_files_view()
+	else:
+		open_sheet(ActiveSheet.LOGBOOK)
 
 
 func _refresh_files_view() -> void:
@@ -2403,6 +2503,8 @@ func _refresh_files_view() -> void:
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.focus_mode = Control.FOCUS_ALL
 		btn.text = "%02d · %s" % [i + 1, String(ent.get("title", "LOG"))]
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		btn.clip_text = true
 		DetourUITheme.style_clean_button(btn, DetourUITheme.C_BONE if i == _selected_log_idx else DetourUITheme.C_BORDER_SUBTLE, 12)
 		var idx: int = i
 		btn.pressed.connect(func():
@@ -2438,7 +2540,7 @@ func _refresh_files_view() -> void:
 func _build_radio_panel() -> void:
 	_radio_panel = PanelContainer.new()
 	_radio_panel.anchor_left = 0.20; _radio_panel.anchor_right = 0.80
-	_radio_panel.anchor_top = 0.20; _radio_panel.anchor_bottom = 0.80
+	_radio_panel.anchor_top = 0.14; _radio_panel.anchor_bottom = 0.75
 	_radio_panel.visible = false
 	_radio_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.035, 0.040, 0.048, 0.94), Color(0.55, 0.58, 0.62, 0.65), 24, 20))
 	_sheets_safe_frame.add_child(_radio_panel)
@@ -2459,17 +2561,18 @@ func _build_radio_panel() -> void:
 
 	var tune_hb := HBoxContainer.new()
 	tune_hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	tune_hb.add_theme_constant_override("separation", 12)
+	tune_hb.add_theme_constant_override("separation", 6)
 	vb.add_child(tune_hb)
 	_radio_tune_btns.clear()
-	for step_val in [-0.25, -0.05, 0.05, 0.25]:
+	for step_val in [-0.25, -0.05, -0.01, 0.01, 0.05, 0.25]:
 		var btn := Button.new()
-		btn.text = "%+.2f MHz" % step_val
-		DetourUITheme.style_clean_button(btn, DetourUITheme.C_BONE, 12)
+		btn.text = "%+.2f" % step_val
+		btn.tooltip_text = "%+.2f MHz VFO tune step" % step_val
+		DetourUITheme.style_clean_button(btn, DetourUITheme.C_BONE, 11)
 		var dv: float = step_val
 		btn.pressed.connect(func():
 			if _inventory != null:
-				_inventory.radio_freq_mhz = clampf(_inventory.radio_freq_mhz + dv, 146.00, 152.00)
+				_inventory.radio_freq_mhz = snappedf(clampf(_inventory.radio_freq_mhz + dv, 146.00, 152.00), 0.01)
 				_refresh_radio_panel()
 		)
 		tune_hb.add_child(btn)
@@ -2484,6 +2587,62 @@ func _build_radio_panel() -> void:
 	_radio_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	DetourUITheme.style_label(_radio_status_lbl, DetourUITheme.FONT_MONO, 13, DetourUITheme.C_SILVER)
 	vb.add_child(_radio_status_lbl)
+
+	var cell_hb := HBoxContainer.new()
+	cell_hb.add_theme_constant_override("separation", 10)
+	vb.add_child(cell_hb)
+	_radio_cell_lbl = Label.new()
+	_radio_cell_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	DetourUITheme.style_label(_radio_cell_lbl, DetourUITheme.FONT_MONO, 12, DetourUITheme.C_BONE)
+	cell_hb.add_child(_radio_cell_lbl)
+	_radio_battery_btn = Button.new(); _radio_battery_btn.text = "SWAP 6V CELL"
+	DetourUITheme.style_clean_button(_radio_battery_btn, DetourUITheme.C_BONE, 11)
+	_radio_battery_btn.pressed.connect(func():
+		if _inventory != null:
+			_inventory.swap_radio_battery()
+			_refresh_radio_panel()
+	)
+	cell_hb.add_child(_radio_battery_btn)
+
+	var vol_hb := HBoxContainer.new()
+	vol_hb.add_theme_constant_override("separation", 10)
+	vb.add_child(vol_hb)
+	_radio_vol_lbl = Label.new()
+	_radio_vol_lbl.custom_minimum_size = Vector2(180, 0)
+	DetourUITheme.style_label(_radio_vol_lbl, DetourUITheme.FONT_MONO, 11, DetourUITheme.C_SILVER)
+	vol_hb.add_child(_radio_vol_lbl)
+	_radio_vol_slider = HSlider.new()
+	_radio_vol_slider.min_value = 0.0; _radio_vol_slider.max_value = 1.0; _radio_vol_slider.step = 0.05
+	_radio_vol_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_radio_vol_slider.value_changed.connect(func(v: float):
+		if _inventory != null:
+			_inventory.radio_volume = v
+			_refresh_radio_panel()
+	)
+	vol_hb.add_child(_radio_vol_slider)
+
+	var mask_hint := Label.new()
+	mask_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mask_hint.text = "Tactical tradeoff: higher speaker gain eases dread but masks nearby footsteps, clicks, and blight rustling."
+	DetourUITheme.style_label(mask_hint, DetourUITheme.FONT_MONO, 11, DetourUITheme.C_DIM)
+	vb.add_child(mask_hint)
+
+	var _radio_deploy_btn := Button.new()
+	_radio_deploy_btn.text = "DEPLOY PORTABLE RADIO BOX"
+	_radio_deploy_btn.name = "RadioDeployBtn"
+	DetourUITheme.style_clean_button(_radio_deploy_btn, DetourUITheme.C_SILVER, 11)
+	_radio_deploy_btn.pressed.connect(func():
+		if _inventory != null and _radio_music_ref != null and _player != null:
+			if _inventory.has_portable_radio_box:
+				_inventory.has_portable_radio_box = false
+				var drop_p := _player.global_position - Basis(Vector3.UP, _player.rotation.y).z * 1.1
+				_radio_music_ref.deploy_portable_radio_box(drop_p)
+				_show_toast("Deployed Portable Field Radio Box — running local carrier static.")
+				_refresh_radio_panel()
+			else:
+				_show_toast("No portable radio box carried — pick one up at an Outpost or Relay shack.")
+	)
+	vb.add_child(_radio_deploy_btn)
 
 	_radio_toggle_btn = Button.new(); _radio_toggle_btn.text = "TOGGLE AUDIO CARRIER"
 	DetourUITheme.style_clean_button(_radio_toggle_btn, DetourUITheme.C_CAUTION_AMBER, 12)
@@ -2500,18 +2659,46 @@ func _refresh_radio_panel() -> void:
 		return
 	var f: float = _inventory.radio_freq_mhz
 	_radio_freq_lbl.text = "%.2f MHz" % f
-	var match_txt: String = "STATIC CARRIER — Sweep 148.20..150.90 MHz for powered relay locks."
+	var match_txt: String = "STATIC CARRIER — Sweep 148.20..151.85 MHz (50 kHz grid) for powered relay locks."
 	var sig_val: float = 12.0
-	if _delta_store != null:
-		for tid in _delta_store.activated_towers.keys():
-			var t: Dictionary = _delta_store.activated_towers[tid]
-			var tf: float = float(t["freq_mhz"])
-			if absf(tf - f) < 0.09:
-				sig_val = 96.0
-				match_txt = "SIGNAL LOCKED: %s · Automated emergency beacon active." % t["name"]
-				break
+	if _radio_music_ref != null:
+		var rec := _radio_music_ref.compute_reception()
+		sig_val = float(rec["signal"])
+		match_txt = String(rec["status"])
+	else:
+		var tier_now: int = _delta_store.relay_escalation_tier if _delta_store != null else 0
+		if absf(f - 148.42) < 0.025:
+			sig_val = 42.0 if tier_now == 0 else minf(92.0, 42.0 + float(tier_now) * 16.0)
+			if tier_now == 0:
+				match_txt = "OFF-GRID SPLIT CARRIER (148.42 MHz) · +20 kHz above Ch. 5 · Faint single-click pulse, no voice."
+			elif tier_now == 1:
+				match_txt = "OFF-GRID SPLIT CARRIER (148.42 MHz) · Dry static click followed by clipped unmodulated hum."
+			elif tier_now == 2:
+				match_txt = "OFF-GRID SPLIT CARRIER (148.42 MHz) · Intermittent breathless carrier echo across ridge steel."
+			else:
+				match_txt = "OFF-GRID SPLIT CARRIER (148.42 MHz) · Continuous resonant lock converging north on Station HF-01."
+		if _delta_store != null:
+			for tid in _delta_store.activated_towers.keys():
+				var t: Dictionary = _delta_store.activated_towers[tid]
+				var tf: float = float(t["freq_mhz"])
+				if absf(tf - f) < 0.024:
+					sig_val = 96.0
+					match_txt = "SIGNAL LOCKED: %s · Automated emergency beacon active." % t["name"]
+					break
 	_radio_lock_bar.value = sig_val
 	_radio_status_lbl.text = match_txt
+	if _radio_cell_lbl != null:
+		_radio_cell_lbl.text = "RADIO CELL: %.0f%%  ·  SPARE 6V: %d  ·  %s" % [_inventory.radio_battery, _inventory.batteries, "ON" if _inventory.radio_enabled else "STANDBY"]
+	if _radio_vol_lbl != null:
+		_radio_vol_lbl.text = "SPEAKER GAIN: %.0f%%" % (_inventory.radio_volume * 100.0)
+	if _radio_vol_slider != null and absf(_radio_vol_slider.value - _inventory.radio_volume) > 0.01:
+		_radio_vol_slider.set_value_no_signal(_inventory.radio_volume)
+	if _radio_toggle_btn != null:
+		_radio_toggle_btn.text = "POWER OFF RECEIVER" if _inventory.radio_enabled else "POWER ON RECEIVER"
+	var dep_btn := _radio_panel.find_child("RadioDeployBtn", true, false) as Button
+	if dep_btn != null:
+		dep_btn.disabled = not _inventory.has_portable_radio_box
+		dep_btn.text = "DEPLOY PORTABLE RADIO BOX (CARRIED)" if _inventory.has_portable_radio_box else "NO PORTABLE RADIO BOX CARRIED"
 
 
 func _build_compass_widget(root: Control) -> void:

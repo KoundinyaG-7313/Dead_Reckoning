@@ -20,7 +20,7 @@ enum StructureKind {
 	CAMPSITE_OR_DECOY = 6,
 	FINALE_CACHE = 7,
 	BRIDGE = 8,
-	# Phase 1 expansion
+	# Expanded structures
 	RANGER_OUTPOST = 9,
 	FORESTRY_WORKSITE = 10,
 	ABANDONED_VEHICLE = 11,

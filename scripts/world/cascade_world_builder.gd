@@ -12,7 +12,7 @@ var chunk_streamer: ChunkStreamer
 var player: ThirdPersonPlayer
 var last_preload_stats: Dictionary = {}
 
-# Phase 1-4 Core World, Survival, Clock, Persistence, Audio & Diegetic Systems
+# Core World, Survival, Clock, Persistence, Audio & Diegetic Systems
 var delta_store: ChunkDeltaStore
 var inventory: SurvivalInventory
 var clock_weather: WorldClockWeather
@@ -22,6 +22,11 @@ var interaction: WorldInteractionController
 var pause_menu: PauseMenuOverlay
 var dev_harness: DevPlaytestHarness
 var world_audio: WorldAudioController
+var wildlife_system: WildlifeSystem
+var radio_music: RadioMusicSystem
+var strain_system: MentalStrainSystem
+var threats_system: ThreatsSystem
+var finale_director: FinaleDirector
 var sky3d: Node = null
 var rain_particles: GPUParticles3D
 var snow_particles: GPUParticles3D
@@ -151,6 +156,8 @@ func load_world_snapshot(path: String = "user://detour_world_delta.json") -> Dic
 		clock_weather.advance(0.0, get_node_or_null("MoonlightKey") as DirectionalLight3D, get_node_or_null("CanopySkyRim") as DirectionalLight3D, get_node_or_null("CascadeAtmosphere") as WorldEnvironment, rain_particles, snow_particles)
 	if interaction != null:
 		interaction._sync_all_active_landmarks()
+	if strain_system != null:
+		strain_system.strain = clampf(float(delta_store.finale_state.get("mental_strain", 6.0)), 0.0, 100.0)
 	return {"ok": true, "message": "Loaded saved field state (Schema v%d)." % ChunkDeltaStore.SAVE_SCHEMA_VERSION}
 
 
@@ -260,6 +267,36 @@ func _setup_phase4_systems(spawn_world: Vector3) -> void:
 	world_audio.name = "WorldAudioController"
 	add_child(world_audio)
 	world_audio.setup(player, sampler, floating_origin, clock_weather, inventory, delta_store)
+
+	wildlife_system = WildlifeSystem.new()
+	wildlife_system.name = "WildlifeSystem"
+	add_child(wildlife_system)
+	wildlife_system.setup(self, sampler, floating_origin, blueprint, world_audio)
+	_tracked_nodes.append(wildlife_system)
+
+	radio_music = RadioMusicSystem.new()
+	radio_music.name = "RadioMusicSystem"
+	add_child(radio_music)
+	radio_music.setup(player, inventory, delta_store, clock_weather, sampler, floating_origin, world_audio)
+
+	strain_system = MentalStrainSystem.new()
+	strain_system.name = "MentalStrainSystem"
+	add_child(strain_system)
+	strain_system.setup(player, inventory, delta_store, clock_weather, sampler, floating_origin, world_audio, radio_music)
+	radio_music.set_strain_system(strain_system)
+
+	threats_system = ThreatsSystem.new()
+	threats_system.name = "ThreatsSystem"
+	add_child(threats_system)
+	threats_system.setup(player, inventory, delta_store, sampler, floating_origin, strain_system, world_audio, radio_music)
+
+	finale_director = FinaleDirector.new()
+	finale_director.name = "FinaleDirector"
+	add_child(finale_director)
+	finale_director.setup(self, player, inventory, delta_store, clock_weather, radio_music, strain_system, threats_system, diegetic_ui, get_node_or_null("CascadeAtmosphere") as WorldEnvironment)
+
+	diegetic_ui.bind_late_systems(radio_music, strain_system, threats_system)
+	interaction.bind_late_systems(radio_music, strain_system, finale_director)
 
 	player.landed_heavy.connect(func(spd: float):
 		inventory.apply_fall_damage(spd)

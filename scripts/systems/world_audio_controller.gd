@@ -1,7 +1,7 @@
 class_name WorldAudioController
 extends Node
 
-## Phase 1 Rich Spatial Audio, Locomotion Foley & Physiological Audio Controller.
+## Rich Spatial Audio, Locomotion Foley & Physiological Audio Controller.
 ## Drives:
 ## - Separate Walk / Run / Jump / Land surface-aware footsteps (3D collider + terrain)
 ## - Dynamic male protagonist breathing (exertion/stamina, hypothermia shivering, gasps)
@@ -32,12 +32,17 @@ const SFX_CAPTIONS: Dictionary = {
 	"compass_click": "Compass brass housing clicks shut",
 	"radio_squelch": "VHF carrier static bursts",
 	"van_door_kick": "Cargo van door latch breaks open",
+	"stag_call": "Bull elk grunts in distant timber",
+	"wolf_howl": "Distant wolf howls across the ridge",
+	"wildlife_birds": "Forest birds scatter in healthy canopy",
+	"wildlife_breeze": "Woodland birds call softly in breeze",
 }
 
 var _caption_cooldowns: Dictionary = {}
 var _last_ui_hover_ms: int = -1000
+var _bird_timer: float = 12.0
 
-## External tension/insanity hook (0.0 calm .. 1.0 panic) for Phase 9/10 encounters & relays
+## External tension/insanity hook (0.0 calm .. 1.0 panic) for late-game encounters & relays
 var dread_level: float = 0.0
 ## Forced indoor/cab shelter state (e.g., while trapped inside the wrecked van during Cold Open)
 var force_sheltered: bool = false
@@ -186,6 +191,19 @@ func _scan_audio_libraries() -> void:
 		if not uclips.is_empty():
 			_sfx_banks[u_str] = uclips
 
+	for wmap in [
+		["wildlife_birds", AUDIO_ROOT + "wildlife/birds_forest.ogg"],
+		["wildlife_breeze", AUDIO_ROOT + "wildlife/woodland_breeze_birds.ogg"],
+		["wolf_howl", AUDIO_ROOT + "wildlife/wolf_howl_distant.ogg"],
+		["stag_call", AUDIO_ROOT + "wildlife/stag_grunt.ogg"],
+	]:
+		var wtag: String = String(wmap[0])
+		var wp: String = String(wmap[1])
+		if ResourceLoader.exists(wp):
+			var ws := ResourceLoader.load(wp) as AudioStream
+			if ws != null:
+				_sfx_banks[wtag] = [ws]
+
 	for vtag in ["breath_normal", "breath_exertion", "breath_cold", "jump_effort", "land_pain", "cough", "gasp"]:
 		var v_str: String = String(vtag)
 		var vclips: Array = _load_dir_streams(VOICE_DIR + v_str)
@@ -301,6 +319,27 @@ func _physics_process(delta: float) -> void:
 	_step_footsteps_and_gear()
 	_step_breathing_and_heartbeat(delta)
 	_step_weather_and_ambience(delta)
+	_step_healthy_canopy_wildlife_sfx(delta)
+
+
+func _step_healthy_canopy_wildlife_sfx(delta: float) -> void:
+	if _sampler == null or _origin == null or _player == null:
+		return
+	_bird_timer -= delta
+	if _bird_timer > 0.0:
+		return
+	_bird_timer = randf_range(20.0, 36.0)
+	var wpos := _origin.local_to_world(_player.global_position)
+	var sp := _sampler.sample_point(wpos.x, wpos.z)
+	if float(sp.get("blight", 1.0)) >= 0.28:
+		return # Blighted Chalk Stands & Burn Scars remain eerily silent
+	if _clock != null and _clock._wind_speed_cur > 11.5:
+		return
+	var btag := "wildlife_birds" if randf() < 0.55 else "wildlife_breeze"
+	if _sfx_banks.has(btag):
+		var ang := randf_range(0.0, TAU)
+		var pos3 := _player.global_position + Vector3(cos(ang) * 28.0, 8.0, sin(ang) * 28.0)
+		play_world_sfx_3d(btag, pos3, -10.0)
 
 
 func _step_shelter_and_critical_muffle(delta: float) -> void:

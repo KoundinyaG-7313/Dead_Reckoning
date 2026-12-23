@@ -1,7 +1,7 @@
 class_name PauseMenuOverlay
 extends CanvasLayer
 
-## Phase 5E/6D Field Pause Menu & Unified Session / Save Slots / Settings / Field Guide UI.
+## Field Pause Menu & Unified Session / Save Slots / Settings / Field Guide UI.
 ## Runs in PROCESS_MODE_ALWAYS, freezes simulation on [ESC], hides diegetic HUD prompts,
 ## integrates SaveSlotManager + shared SettingsPanel + Restart / Return to Title / Quit flows,
 ## and keeps DevPlaytestHarness (F8 freecam) cleanly separated.
@@ -190,7 +190,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 
-	if ek.keycode == KEY_ESCAPE or ek.is_action_pressed("pause_menu"):
+	if ek.keycode == KEY_ESCAPE:
 		if _world != null and _world.cold_open != null and _world.cold_open.is_active and not is_open:
 			return
 		if not is_open and _world != null and _world.diegetic_ui != null and _world.diegetic_ui.active_sheet != DiegeticUIOverlays.ActiveSheet.NONE:
@@ -598,7 +598,7 @@ func _sync_guide_or_credits_view() -> void:
 			+ "• [b]PACKS & TWO-HANDED RULE:[/b] Carrying your Duffel Bag occupies one hand and blocks unfolding the USGS Map [M]. Set it down [H] when plotting routes or scavenging heavy tools. Drop your Rucksack [G] for emergency sprint endurance.\n\n"
 			+ "• [b]WATER SAFETY:[/b] Creek water and melted snowpack are untreated. Boil at a lit cabin stove or Pocket Camp Stove, pump-filter, or treat with Iodine Tablets before drinking.\n\n"
 			+ "• [b]CLOTHING & EXPOSURE:[/b] Check gear Warmth, Windproof, Waterproof, and Wetness inside [TAB]. Wet garments lose warmth rapidly — dry near lit woodstoves and patch wear with Field Repair Kits.\n\n"
-			+ "• [b]COMPASS & RELAYS:[/b] Geomagnetic fault veins deflect compass needles unpredictably. Power Relay generators with Diesel + Spark Plugs, throw the main breaker, and tune [R] (148.20–151.85 MHz) to confirm carrier lock."
+			+ "• [b]COMPASS & RELAYS:[/b] Geomagnetic fault veins deflect compass needles unpredictably. Power Relay generators with Diesel + Spark Plugs, throw the main breaker, and tune [R] (148.20–151.85 MHz, 50 kHz grid) to confirm carrier lock toward Station HF-01."
 		)
 
 

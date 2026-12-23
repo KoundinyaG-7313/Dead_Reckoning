@@ -66,8 +66,8 @@ static func build_landmark(site: Dictionary, sampler: TerrainSampler, assets: Ca
 		WorldBlueprint.StructureKind.RELAY_TOWER:
 			_build_relay_tower_site(root, int(site["id"]), String(site["name"]), assets, beacons, swaying, flickers)
 		WorldBlueprint.StructureKind.SAFE_HOUSE:
-			var elev_norm: float = clampf(base_y / 260.0, 0.0, 1.0)
-			_build_safehouse_cabin(root, int(site["id"]), assets, elev_norm > 0.56, swaying, flickers)
+			var sub_sh: String = String(site.get("subtype", ""))
+			_build_safehouse_cabin(root, int(site["id"]), assets, sub_sh == "fire_lookout", swaying, flickers)
 		WorldBlueprint.StructureKind.INDUSTRIAL_HUB:
 			_build_industrial_hub(root, site, assets, flickers)
 		WorldBlueprint.StructureKind.QUARANTINE_GATE:
@@ -88,6 +88,8 @@ static func build_landmark(site: Dictionary, sampler: TerrainSampler, assets: Ca
 			_build_road_barricade(root, site, assets, flickers)
 		WorldBlueprint.StructureKind.ISOLATED_DISCOVERY:
 			_build_isolated_discovery(root, site, assets, flickers)
+
+	_build_storytelling_vignettes(root, site, anchor_world, sampler, assets)
 
 	return {
 		"id": int(site["id"]),
@@ -465,7 +467,9 @@ static func _build_relay_tower_site(root: Node3D, site_id: int, site_name: Strin
 	_place_gltf(PROPS_BASE + "WoodenTable_01/WoodenTable_01.gltf", shack, "Desk", Vector3(0.85, 0.10, 0.1), Vector3.ZERO, Vector3.ONE * 1.22)
 	var desk_top_y: float = 0.77
 	_place_gltf(PROPS_HD_BASE + "vintage_radio_transceiver/vintage_radio_transceiver.gltf", shack, "RelayTransceiver", Vector3(0.42, desk_top_y, 0.08), Vector3(0.0, -0.35, 0.0), Vector3.ONE * 1.05)
+	_tag_interactable(shack, Vector3(0.42, desk_top_y + 0.14, 0.08), Vector3(0.65, 0.42, 0.55), "radio_box", "Toggle Relay Radio Box", {"radio_id": "relay_rad_%d" % site_id, "radio_label": "Relay VHF Transceiver"})
 	_place_gltf(PROPS_BASE + "cassette_player/cassette_player.gltf", shack, "RadioDeck", Vector3(1.08, desk_top_y, 0.16), Vector3(0.0, 0.35, 0.0), Vector3.ONE * 1.3)
+	_tag_interactable(shack, Vector3(1.08, desk_top_y + 0.14, 0.16), Vector3(0.52, 0.36, 0.45), "radio_box_take", "Pick Up Portable Radio Box", {"radio_id": "relay_deck_%d" % site_id, "radio_label": "Portable Cassette Radio"})
 	_place_gltf(PROPS_HD_BASE + "vintage_oil_lamp/vintage_oil_lamp.gltf", shack, "DeskOilLamp", Vector3(0.18, desk_top_y, -0.14), Vector3.ZERO, Vector3.ONE * 0.65)
 	_place_gltf(PROPS_BASE + "ammo_box/ammo_box.gltf", shack, "ToolCase", Vector3(1.48, desk_top_y, 0.0), Vector3(0.0, -0.4, 0.0), Vector3.ONE * 1.3)
 	_place_gltf(PROPS_BASE + "WoodenChair_01/WoodenChair_01.gltf", shack, "OperatorChair", Vector3(0.82, 0.10, -0.58), Vector3(0.0, 0.25, 0.0), Vector3.ONE * 0.36)
@@ -558,6 +562,7 @@ static func _build_safehouse_cabin(root: Node3D, site_id: int, assets: CascadeAs
 	var cab_top: float = 0.759
 	_place_gltf(PROPS_HD_BASE + "vintage_oil_lamp/vintage_oil_lamp.gltf", deck, "CabinOilLamp", Vector3(1.25, cab_top, -0.42), Vector3.ZERO, Vector3.ONE * 0.65)
 	_place_gltf(PROPS_BASE + "cassette_player/cassette_player.gltf", deck, "CabinTape", Vector3(0.68, cab_top, -0.35), Vector3(0.0, 0.35, 0.0), Vector3.ONE * 1.25)
+	_tag_interactable(deck, Vector3(0.68, cab_top + 0.12, -0.35), Vector3(0.50, 0.36, 0.45), "radio_box", "Toggle Cabin Cassette Radio", {"radio_id": "cabin_rad_%d" % site_id, "radio_label": "Cabin Cassette Box"})
 	_place_gltf(PROPS_HD_BASE + "medical_box/medical_box.gltf", deck, "CabinFirstAid", Vector3(1.42, cab_top, -0.35), Vector3(0.0, 0.4, 0.0), Vector3.ONE)
 	_tag_interactable(deck, Vector3(1.42, cab_top + 0.08, -0.35), Vector3(0.55, 0.3, 0.4), "pickup", "Take Cabin Medkit", {"pickup_id": "sh_med_%d" % site_id, "loot_kind": "medkit"})
 	_place_gltf(PROPS_HD_BASE + "russian_food_cans_01/russian_food_cans_01.gltf", deck, "CabinCans", Vector3(0.95, cab_top, -0.62), Vector3(0.0, -0.5, 0.0), Vector3.ONE)
@@ -874,12 +879,14 @@ static func _build_finale_cache(root: Node3D, assets: CascadeAssetBank, beacons:
 	_place_gltf(PROPS_BASE + "WoodenTable_01/WoodenTable_01.gltf", root, "HFConsoleDesk", Vector3(0.0, 0.175, -0.8), Vector3.ZERO, Vector3.ONE * 1.4)
 	var hf_top: float = 0.944
 	_place_gltf(PROPS_HD_BASE + "vintage_radio_transceiver/vintage_radio_transceiver.gltf", root, "HFTransceiver", Vector3(-0.35, hf_top, -0.8), Vector3.ZERO, Vector3.ONE * 1.35)
+	_tag_interactable(root, Vector3(-0.35, hf_top + 0.22, -0.8), Vector3(0.85, 0.55, 0.68), "hf_console", "Key Station HF-01 Transceiver", {"site_id": 9999})
 	_place_gltf(PROPS_BASE + "cassette_player/cassette_player.gltf", root, "HFRecorder", Vector3(0.55, hf_top, -0.78), Vector3(0.0, -0.35, 0.0), Vector3.ONE * 1.4)
 	_place_gltf(PROPS_HD_BASE + "vintage_oil_lamp/vintage_oil_lamp.gltf", root, "HFLamp", Vector3(-1.05, hf_top, -0.88), Vector3.ZERO, Vector3.ONE * 0.72)
 	_place_gltf(PROPS_HD_BASE + "portable_generator/portable_generator.gltf", root, "CacheGen", Vector3(-2.4, 0.175, 2.2), Vector3(0.0, 0.4, 0.0), Vector3.ONE * 1.3)
 	_place_gltf(PROPS_HD_BASE + "old_military_compressor/old_military_compressor.gltf", root, "CacheCompressor", Vector3(-2.6, 0.175, -0.6), Vector3(0.0, 0.8, 0.0), Vector3.ONE)
 	_place_gltf(PROPS_HD_BASE + "worn_metal_rack/worn_metal_rack.gltf", root, "CacheRack", Vector3(2.2, 0.175, -0.2), Vector3(0.0, -PI * 0.5, 0.0), Vector3.ONE)
 	_place_gltf(PROPS_HD_BASE + "water_manhole_cover/water_manhole_cover.gltf", root, "CacheHatch", Vector3(0.0, 0.19, 1.8), Vector3.ZERO, Vector3.ONE * 1.3)
+	_tag_interactable(root, Vector3(0.0, 0.28, 1.8), Vector3(1.15, 0.45, 1.15), "hf_hatch", "Inspect 1962 Hatch & Bolts", {"site_id": 9999})
 	_place_gltf(PROPS_HD_BASE + "power_box_01/power_box_01.gltf", root, "CachePowerBox", Vector3(2.68, 1.45, -2.6), Vector3(0.0, -PI * 0.5, 0.0), Vector3.ONE * 1.2)
 	_place_gltf(PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "CacheMilCrate", Vector3(2.1, 0.175, -1.6), Vector3(0.0, 0.35, 0.0), Vector3.ONE)
 	_place_gltf(PROPS_HD_BASE + "medical_box/medical_box.gltf", root, "CacheMedKit", Vector3(2.2, 0.64, -1.6), Vector3(0.0, -0.4, 0.0), Vector3.ONE)
@@ -920,7 +927,9 @@ static func _build_ranger_outpost(root: Node3D, site: Dictionary, assets: Cascad
 	# Interior timber desk, log clipboard, medkit & stove matching rustic PNW station
 	_place_gltf(PROPS_BASE + "WoodenTable_01/WoodenTable_01.gltf", main_cab, "OutpostDesk", Vector3(1.1, 0.10, -0.5), Vector3.ZERO, Vector3.ONE * 1.25)
 	_place_gltf(PROPS_HD_BASE + "vintage_radio_transceiver/vintage_radio_transceiver.gltf", main_cab, "OutpostRadio", Vector3(0.75, 0.78, -0.5), Vector3(0.0, -0.3, 0.0), Vector3.ONE * 1.1)
+	_tag_interactable(main_cab, Vector3(0.75, 0.92, -0.5), Vector3(0.65, 0.42, 0.55), "radio_box", "Toggle Outpost Desk Radio", {"radio_id": "outpost_rad_%d" % sid, "radio_label": "Outpost VHF Desk Radio"})
 	_place_gltf(PROPS_BASE + "cassette_player/cassette_player.gltf", main_cab, "OutpostTape", Vector3(1.38, 0.78, -0.45), Vector3(0.0, 0.35, 0.0), Vector3.ONE * 1.3)
+	_tag_interactable(main_cab, Vector3(1.38, 0.92, -0.45), Vector3(0.52, 0.36, 0.45), "radio_box_take", "Pick Up Portable Radio Box", {"radio_id": "outpost_deck_%d" % sid, "radio_label": "Portable Cassette Radio"})
 	_place_gltf(PROPS_HD_BASE + "clipboard/clipboard.gltf", main_cab, "OutpostLogClipboard", Vector3(1.05, 0.78, -0.24), Vector3(0.0, 0.4, 0.0), Vector3.ONE)
 	_place_gltf(PROPS_HD_BASE + "television_02/television_02.gltf", main_cab, "OutpostCRT", Vector3(0.45, 0.78, -0.64), Vector3(0.0, 0.45, 0.0), Vector3.ONE * 0.88)
 	_place_gltf(PROPS_HD_BASE + "service_pistol/service_pistol.gltf", main_cab, "OutpostSidearm", Vector3(1.22, 0.80, -0.26), Vector3(0.0, 0.65, PI * 0.5), Vector3.ONE * 1.1)
@@ -1137,6 +1146,7 @@ static func _build_isolated_discovery(root: Node3D, site: Dictionary, assets: Ca
 			# burned_radio_crate
 			_place_gltf(PROPS_HD_BASE + "stone_fire_pit/stone_fire_pit.gltf", root, "BurnedPit", Vector3(0.0, 0.14, 0.0), Vector3.ZERO, Vector3.ONE)
 			_place_gltf(PROPS_HD_BASE + "vintage_radio_transceiver/vintage_radio_transceiver.gltf", root, "BurnedRadio", Vector3(1.1, 0.04, 0.4), Vector3(0.15, 0.8, 0.2), Vector3.ONE)
+			_tag_interactable(root, Vector3(1.1, 0.20, 0.4), Vector3(0.65, 0.42, 0.55), "radio_box", "Toggle Scorched Field Radio", {"radio_id": "burned_rad_%d" % sid, "radio_label": "Scorched Field Transceiver"})
 			_place_gltf(PROPS_BASE + "ammo_box/ammo_box.gltf", root, "BurnedBattBox", Vector3(-0.9, 0.04, 0.6), Vector3(0.0, 0.3, 0.0), Vector3.ONE * 1.2)
 			_tag_interactable(root, Vector3(-0.9, 0.16, 0.6), Vector3(0.55, 0.35, 0.45), "pickup", "Salvage Spare Battery", {"pickup_id": "iso_batt_%d" % sid, "loot_kind": "battery"})
 			var emb := OmniLight3D.new()
@@ -1858,4 +1868,262 @@ static func _dress_clearing_perimeter(root: Node3D, inner_r: float, outer_r: flo
 		var path: String = flora[rng.randi_range(0, flora.size() - 1)]
 		var sc: float = rng.randf_range(0.85, 1.55)
 		_place_gltf(path, root, "PermFlora_%d" % i, Vector3(px, -0.05, pz), Vector3(0.0, rng.randf_range(0.0, TAU), 0.0), Vector3.ONE * sc)
+
+
+static func _local_ground_y(site: Dictionary, anchor_world: Vector3, sampler: TerrainSampler, local_xz: Vector2) -> float:
+	var yaw: float = float(site.get("yaw", 0.0))
+	var w_off: Vector3 = Basis(Vector3.UP, yaw) * Vector3(local_xz.x, 0.0, local_xz.y)
+	var wx: float = float(site["pos"].x) + w_off.x
+	var wz: float = float(site["pos"].z) + w_off.z
+	return sampler.get_height(wx, wz) - anchor_world.y
+
+
+static func _build_storytelling_vignettes(root: Node3D, site: Dictionary, anchor_world: Vector3, sampler: TerrainSampler, _assets: CascadeAssetBank) -> void:
+	var sid: int = int(site.get("id", -1))
+	var kind: int = int(site.get("kind", -1))
+	var sub: String = String(site.get("subtype", ""))
+
+	# 1. Authored Field Note / Clipboard / Binder linked cleanly to StoryLoreRegistry (radial Act I/II/III tiering)
+	var crash_p: Vector3 = sampler.blueprint.crash_site_pos if sampler != null and sampler.blueprint != null else Vector3.ZERO
+	var doc: Dictionary = StoryLoreRegistry.get_document_for_site(site, crash_p)
+	if not doc.is_empty():
+		var note_parent: Node3D = root
+		var note_pos: Vector3 = Vector3.ZERO
+		var use_binder: bool = (sid % 2 == 0)
+		var spawn_prop: bool = true
+
+		match kind:
+			WorldBlueprint.StructureKind.CRASH_SITE:
+				note_pos = Vector3(4.0, 0.06, -2.5)
+				spawn_prop = false # Attaches cleanly onto existing CrashRouteLog clipboard
+			WorldBlueprint.StructureKind.RANGER_OUTPOST:
+				var cab := root.get_node_or_null("OutpostMainCabin") as Node3D
+				if cab != null:
+					note_parent = cab
+					note_pos = Vector3(1.05, 0.80, -0.24)
+					spawn_prop = false # Attaches cleanly onto existing OutpostLogClipboard
+			WorldBlueprint.StructureKind.RELAY_TOWER:
+				var shack := _find_direct_child_containing(root, "RelayGenerator")
+				if shack != null:
+					note_parent = shack
+					note_pos = Vector3(0.76, 0.78, 0.28)
+			WorldBlueprint.StructureKind.SAFE_HOUSE:
+				var deck := root.get_node_or_null("DeckFloor") as Node3D
+				if deck != null:
+					note_parent = deck
+					note_pos = Vector3(1.12, 0.765, -0.18)
+			WorldBlueprint.StructureKind.FINALE_CACHE:
+				note_pos = Vector3(0.25, 0.948, -0.82)
+			WorldBlueprint.StructureKind.QUARANTINE_GATE:
+				var booth := root.get_node_or_null("GateGuardBooth") as Node3D
+				if booth != null:
+					note_parent = booth
+					_place_gltf(PROPS_HD_BASE + "wooden_crate_01/wooden_crate_01.gltf", booth, "BoothNoteCrate", Vector3(0.55, 0.10, -0.45), Vector3(0.0, 0.3, 0.0), Vector3(0.55, 0.45, 0.45))
+					note_pos = Vector3(0.55, 0.56, -0.45)
+			WorldBlueprint.StructureKind.CAMPSITE_OR_DECOY:
+				note_pos = Vector3(-0.18, 0.725, -2.55)
+			WorldBlueprint.StructureKind.INDUSTRIAL_HUB:
+				_place_gltf(PROPS_HD_BASE + "wooden_crate_01/wooden_crate_01.gltf", root, "SiteNoteCrate_%d" % sid, Vector3(1.25, 0.15, 1.65), Vector3(0.0, 0.45, 0.0), Vector3(0.52, 0.38, 0.44))
+				note_pos = Vector3(1.25, 0.54, 1.65)
+			WorldBlueprint.StructureKind.FORESTRY_WORKSITE:
+				var gy_fw: float = _local_ground_y(site, anchor_world, sampler, Vector2(2.15, 2.55))
+				_place_gltf(PROPS_HD_BASE + "wooden_crate_01/wooden_crate_01.gltf", root, "SiteNoteCrate_%d" % sid, Vector3(2.15, gy_fw, 2.55), Vector3(0.0, 0.35, 0.0), Vector3(0.52, 0.38, 0.44))
+				note_pos = Vector3(2.15, gy_fw + 0.39, 2.55)
+			_:
+				var lx: float = -0.85 if kind == WorldBlueprint.StructureKind.TUNNEL_PORTAL else 1.25
+				var lz: float = 1.95 if kind == WorldBlueprint.StructureKind.TUNNEL_PORTAL else 1.65
+				var gy: float = _local_ground_y(site, anchor_world, sampler, Vector2(lx, lz))
+				if kind == WorldBlueprint.StructureKind.TUNNEL_PORTAL:
+					gy = maxf(0.05, gy)
+				_place_gltf(PROPS_HD_BASE + "wooden_crate_01/wooden_crate_01.gltf", root, "SiteNoteCrate_%d" % sid, Vector3(lx, gy, lz), Vector3(0.0, 0.45, 0.0), Vector3(0.52, 0.38, 0.44))
+				note_pos = Vector3(lx, gy + 0.39, lz)
+
+		if spawn_prop:
+			var model_rel: String = "binder_notebook/binder_notebook.gltf" if use_binder else "clipboard/clipboard.gltf"
+			_place_gltf(PROPS_HD_BASE + model_rel, note_parent, "LoreNoteProp_%d" % sid, note_pos, Vector3(0.0, 0.38, 0.0), Vector3.ONE * 1.15)
+		_tag_interactable(note_parent, note_pos + Vector3(0.0, 0.08, 0.0), Vector3(0.58, 0.42, 0.58), "field_note", "Read " + String(doc.get("medium", "Field Note")), {
+			"clue_key": String(doc["clue_key"]),
+			"doc_id": String(doc["doc_id"]),
+			"site_id": sid,
+		})
+
+	# 2. Sparingly composed CC0 Posed Bodies + Damaged Gear
+	var bv: Dictionary = StoryLoreRegistry.get_body_vignette_for_site(site)
+	if not bv.is_empty():
+		var body_parent: Node3D = root
+		var body_pos: Vector3 = Vector3.ZERO
+		var body_yaw: float = 0.0
+		match kind:
+			WorldBlueprint.StructureKind.RANGER_OUTPOST:
+				var cab := root.get_node_or_null("OutpostMainCabin") as Node3D
+				if cab != null:
+					body_parent = cab
+					body_pos = Vector3(1.05, 0.12, 0.14)
+					body_yaw = PI # slumped facing desk (-Z)
+					_place_gltf(PROPS_HD_BASE + "vintage_flashlight/vintage_flashlight.gltf", cab, "FallenTorch_%d" % sid, Vector3(0.62, 0.12, 0.25), Vector3(0.0, 0.85, PI * 0.5), Vector3.ONE)
+			WorldBlueprint.StructureKind.RELAY_TOWER:
+				var gy := _local_ground_y(site, anchor_world, sampler, Vector2(-1.95, -4.25))
+				body_pos = Vector3(-1.95, gy, -4.25)
+				body_yaw = 0.15
+				_place_gltf(PROPS_HD_BASE + "adjustable_wrench/adjustable_wrench.gltf", root, "LinemanWrench_%d" % sid, Vector3(-1.55, gy + 0.04, -3.95), Vector3(0.0, 0.5, 0.0), Vector3.ONE)
+			WorldBlueprint.StructureKind.ABANDONED_VEHICLE:
+				var v_off := Vector2(-1.55, 2.35) if sub == "forestry_pickup" else Vector2(-1.65, 0.45)
+				var gy := _local_ground_y(site, anchor_world, sampler, v_off)
+				body_pos = Vector3(v_off.x, gy, v_off.y)
+				body_yaw = -1.2
+				_place_gltf(PROPS_HD_BASE + "vintage_flashlight/vintage_flashlight.gltf", root, "DriverTorch_%d" % sid, Vector3(v_off.x - 0.35, gy + 0.03, v_off.y + 0.30), Vector3(0.0, 0.4, PI * 0.5), Vector3.ONE)
+			WorldBlueprint.StructureKind.SAFE_HOUSE:
+				var gy := _local_ground_y(site, anchor_world, sampler, Vector2(2.35, 3.85))
+				body_pos = Vector3(2.35, gy, 3.85)
+				body_yaw = 0.25
+			WorldBlueprint.StructureKind.FORESTRY_WORKSITE:
+				var gy := _local_ground_y(site, anchor_world, sampler, Vector2(-1.55, 1.35))
+				body_pos = Vector3(-1.55, gy, 1.35)
+				body_yaw = 0.85
+				_place_gltf(PROPS_HD_BASE + "clipboard/clipboard.gltf", root, "SurveyorClip_%d" % sid, Vector3(-1.25, gy + 0.03, 1.05), Vector3(0.0, 0.45, 0.0), Vector3.ONE)
+			WorldBlueprint.StructureKind.TUNNEL_PORTAL:
+				var gy := maxf(0.05, _local_ground_y(site, anchor_world, sampler, Vector2(-2.0, 3.35)))
+				body_pos = Vector3(-2.0, gy, 3.35)
+				body_yaw = -0.35
+				_place_gltf(PROPS_HD_BASE + "vintage_flashlight/vintage_flashlight.gltf", root, "SurveyorTorch_%d" % sid, Vector3(-1.62, gy + 0.03, 3.05), Vector3(0.0, 1.1, PI * 0.5), Vector3.ONE)
+			_:
+				var gy := _local_ground_y(site, anchor_world, sampler, Vector2(1.75, 2.35))
+				body_pos = Vector3(1.75, gy, 2.35)
+				body_yaw = 2.45 # facing away into dark timber
+				_place_gltf(PROPS_HD_BASE + "seadogs_compass/seadogs_compass.gltf", root, "SmashedCompass_%d" % sid, Vector3(1.45, gy + 0.03, 2.05), Vector3(0.18, 1.2, 0.0), Vector3.ONE * 1.2)
+		_spawn_posed_body_vignette(body_parent, body_pos, body_yaw, bv, sid)
+
+
+static func _find_direct_child_containing(root: Node3D, grand_name: String) -> Node3D:
+	for ch in root.get_children():
+		if ch is Node3D and ch.get_node_or_null(grand_name) != null:
+			return ch as Node3D
+	return null
+
+
+static func _spawn_posed_body_vignette(parent: Node3D, pos: Vector3, yaw_rad: float, bv: Dictionary, sid: int) -> void:
+	var body_ps: PackedScene = _load_scene("res://assets/characters/base_body_anim.glb")
+	if body_ps == null:
+		return
+	var holder := Node3D.new()
+	holder.name = "FallenBody_%s_%d" % [String(bv["id"]), sid]
+	holder.position = pos
+	holder.rotation.y = yaw_rad
+	parent.add_child(holder)
+
+	var inst: Node3D = body_ps.instantiate() as Node3D
+	inst.rotation.y = PI
+	holder.add_child(inst)
+
+	# Sample natural relaxed human 'idle' stance first so arms hang beside ribs, then remove AnimationPlayer
+	for ap_node in inst.find_children("*", "AnimationPlayer", true, false):
+		var ap := ap_node as AnimationPlayer
+		if ap.has_animation("idle"):
+			ap.play("idle")
+			ap.seek(0.1, true)
+			ap.stop(true)
+		else:
+			ap.stop(true)
+		ap.free()
+
+	var skel_arr := inst.find_children("*", "Skeleton3D", true, false)
+	if not skel_arr.is_empty():
+		var skel := skel_arr[0] as Skeleton3D
+		for pf in ["clothing_shirt.glb", "clothing_jeans.glb", "clothing_boots.glb", "clothing_jacket.glb", "hair_short04.glb"]:
+			var cps: PackedScene = _load_scene("res://assets/characters/" + pf)
+			if cps == null:
+				continue
+			var ci := cps.instantiate()
+			for mi in ci.find_children("*", "MeshInstance3D", true, false):
+				var dup := (mi as MeshInstance3D).duplicate() as MeshInstance3D
+				dup.skin = (mi as MeshInstance3D).skin
+				dup.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				skel.add_child(dup)
+				dup.skeleton = NodePath("..")
+			ci.free()
+
+		# Weather-worn frost/olive outfit palette per role
+		var outfit: String = String(bv.get("outfit", "camper"))
+		var coat_col := Color(0.20, 0.25, 0.19) if outfit == "ranger" else (Color(0.42, 0.34, 0.16) if outfit == "lineman" else (Color(0.26, 0.30, 0.35) if outfit == "soils" else Color(0.32, 0.20, 0.18)))
+		for mi_node in skel.find_children("*", "MeshInstance3D", true, false):
+			var mi := mi_node as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			for s in range(mi.mesh.get_surface_count()):
+				var src := mi.get_active_material(s)
+				if not (src is StandardMaterial3D):
+					continue
+				var mat := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+				var mn := String(mi.name)
+				if mn == "Cloth_jacket":
+					mat.albedo_color = coat_col; mat.roughness = 0.72
+				elif mn == "Cloth_jeans":
+					mat.albedo_color = Color(0.18, 0.21, 0.26); mat.roughness = 0.85
+				elif mn == "Cloth_boots":
+					mat.albedo_color = Color(0.14, 0.11, 0.09); mat.roughness = 0.65
+				elif String(mat.resource_name).begins_with("Skin"):
+					mat.albedo_color = Color(0.62, 0.59, 0.56); mat.roughness = 0.78
+				mi.set_surface_override_material(s, mat)
+
+		_pose_corpse_skeleton(inst, skel, String(bv.get("pose", "collapsed_wall")))
+
+	_tag_interactable(holder, Vector3(0.0, 0.45, 0.0), Vector3(0.95, 0.95, 0.95), "body_inspect", String(bv.get("tag", "Inspect Body")), {
+		"pickup_id": String(bv["pickup_id"]),
+		"loot_kind": String(bv["loot"]),
+		"obs_text": String(bv["obs"]),
+		"body_title": String(bv["tag"]).to_upper(),
+	})
+
+
+static func _pose_corpse_skeleton(inst: Node3D, skel: Skeleton3D, pose_kind: String) -> void:
+	var add_delta := func(bname: String, axis: Vector3, deg: float) -> void:
+		var bi := skel.find_bone(bname)
+		if bi >= 0:
+			var cur := skel.get_bone_pose_rotation(bi)
+			skel.set_bone_pose_rotation(bi, cur * Quaternion(axis.normalized(), deg_to_rad(deg)))
+
+	match pose_kind:
+		"seated_slump":
+			inst.position.y = -0.36
+			add_delta.call("thigh_l", Vector3.LEFT, 78.0)
+			add_delta.call("thigh_r", Vector3.LEFT, 78.0)
+			add_delta.call("calf_l", Vector3.RIGHT, 74.0)
+			add_delta.call("calf_r", Vector3.RIGHT, 74.0)
+			add_delta.call("spine_01", Vector3.LEFT, 26.0)
+			add_delta.call("spine_02", Vector3.LEFT, 18.0)
+			add_delta.call("head", Vector3.LEFT, 30.0)
+			add_delta.call("upperarm_l", Vector3.LEFT, 28.0)
+			add_delta.call("upperarm_r", Vector3.LEFT, 34.0)
+			add_delta.call("lowerarm_l", Vector3.LEFT, 35.0)
+			add_delta.call("lowerarm_r", Vector3.LEFT, 42.0)
+		"curled_ground":
+			inst.position.y = 0.16
+			inst.rotation.z = deg_to_rad(86.0)
+			add_delta.call("thigh_l", Vector3.LEFT, 70.0)
+			add_delta.call("thigh_r", Vector3.LEFT, 62.0)
+			add_delta.call("calf_l", Vector3.RIGHT, 88.0)
+			add_delta.call("calf_r", Vector3.RIGHT, 82.0)
+			add_delta.call("spine_01", Vector3.LEFT, 22.0)
+			add_delta.call("head", Vector3.LEFT, 24.0)
+			add_delta.call("upperarm_l", Vector3.LEFT, 38.0)
+			add_delta.call("upperarm_r", Vector3.LEFT, 30.0)
+			add_delta.call("lowerarm_l", Vector3.LEFT, 58.0)
+			add_delta.call("lowerarm_r", Vector3.LEFT, 48.0)
+		_:
+			# collapsed_wall (hips flush on ground, back slumped, legs outstretched forward)
+			inst.position.y = -0.72
+			add_delta.call("thigh_l", Vector3.LEFT, 82.0)
+			add_delta.call("thigh_r", Vector3.LEFT, 78.0)
+			add_delta.call("calf_l", Vector3.RIGHT, 14.0)
+			add_delta.call("calf_r", Vector3.RIGHT, 22.0)
+			add_delta.call("spine_01", Vector3.RIGHT, 14.0)
+			add_delta.call("spine_03", Vector3.LEFT, 16.0)
+			add_delta.call("head", Vector3.LEFT, 28.0)
+			add_delta.call("head", Vector3.FORWARD, 18.0)
+			add_delta.call("upperarm_l", Vector3.LEFT, 16.0)
+			add_delta.call("upperarm_r", Vector3.LEFT, 18.0)
+			add_delta.call("lowerarm_l", Vector3.LEFT, 22.0)
+			add_delta.call("lowerarm_r", Vector3.LEFT, 18.0)
+	skel.force_update_all_bone_transforms()
+
 

@@ -1,7 +1,7 @@
 class_name InputRebindService
 extends RefCounted
 
-## Phase 5C Unified InputMap Registry, Key-Glyph Mapper & Persistent Rebinding Service.
+## Unified InputMap Registry, Key-Glyph Mapper & Persistent Rebinding Service.
 ## Replaces hardcoded KEY_* checks across gameplay and diegetic UI sheets with
 ## remappable InputMap actions, same-scope collision checks, and live UI glyph resolution.
 

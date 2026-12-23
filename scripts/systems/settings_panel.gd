@@ -1,7 +1,7 @@
 class_name SettingsPanel
 extends VBoxContainer
 
-## Phase 6 Unified Settings Panel shared by TitleScreen and PauseMenuOverlay.
+## Unified Settings Panel shared by TitleScreen and PauseMenuOverlay.
 ## Covers Audio Buses, Display & Forward+ Quality, Controls & Key Remapping,
 ## and Accessibility & Survival/Horror Tuning.
 

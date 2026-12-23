@@ -1,7 +1,7 @@
 class_name AssetLedgerParser
 extends RefCounted
 
-## Phase 6 Ledger-Driven Credits & Asset Attribution Builder.
+## Ledger-Driven Credits & Asset Attribution Builder.
 ## Reads Docs/ASSET_LICENSES.md, assets/audio/CREDITS.txt, assets/audio/ui/LICENSE.txt,
 ## and assets/characters/asset_licenses.json directly so legal attribution stays accurate.
 
@@ -11,9 +11,9 @@ static func build_credits_bbcode() -> String:
 	lines.append("[b]DEAD RECKONING — THE DETOUR: CASCADE EXCLUSION ZONE[/b]")
 	lines.append("[color=#b7bec7]Analog 1998 Pacific Northwest Backcountry Survival Horror[/color]\n")
 
-	lines.append("[color=#f0ad38][b]DESIGN, SYSTEMS & ORIGINAL SCORE[/b][/color]")
+	lines.append("[color=#f0ad38][b]DESIGN, SYSTEMS & SCORE[/b][/color]")
 	lines.append("  • Protagonist & Tone: Forestry Unit-4 · 64 × 64 km Cascade Basin · 1:1 Real-Time Simulation")
-	lines.append("  • Original Music Score: Project Original Composition (Phase 8 Radio & Music Bus Integration)")
+	lines.append("  • Music Score: Sourced CC0 Ambient & Horror Tracks (CC0 Ambient & Horror Score — see assets/audio/CREDITS.txt)")
 	lines.append("  • Diegetic World Engine: Godot 4.7 Forward+ · Sky3D · Planar Mirrors · Spatial Audio\n")
 
 	lines.append("[color=#f0ad38][b]3D MODELS, TERRAIN & TEXTURES (FROM DOCS/ASSET_LICENSES.MD)[/b][/color]")

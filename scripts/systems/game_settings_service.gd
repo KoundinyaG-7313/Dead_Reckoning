@@ -1,7 +1,7 @@
 class_name GameSettingsService
 extends RefCounted
 
-## Phase 6 Persistent Engine, Audio, Graphics, Camera & Survival Accessibility Settings.
+## Persistent Engine, Audio, Graphics, Camera & Survival Accessibility Settings.
 ## Persists to user://detour_game_settings.cfg and applies live across Title, Pause,
 ## AudioServer, DisplayServer, Forward+ WorldEnvironment, Player Camera, and SurvivalInventory.
 

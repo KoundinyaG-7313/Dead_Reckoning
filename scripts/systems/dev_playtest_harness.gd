@@ -1,8 +1,8 @@
 class_name DevPlaytestHarness
 extends CanvasLayer
 
-## Minimal Phase 1 dev/playtest pause, quick-save/load, volume, skybox tester & dev-only freecam.
-## Remove or replace with full menus and settings in Phase 6.
+## Dev/playtest pause, quick-save/load, volume, skybox tester & dev-only freecam.
+## Dev-only utility harness (strip before release builds).
 
 var is_open: bool = false
 var freecam_active: bool = false
