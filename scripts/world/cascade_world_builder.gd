@@ -195,6 +195,15 @@ func _process(delta: float) -> void:
 func _physics_process(_delta: float) -> void:
 	if player == null or floating_origin == null or chunk_streamer == null:
 		return
+	# Keep player inside the 64 km Cascade mountain rim so nobody falls off the terrain mesh
+	var border_lim: float = WorldBlueprint.HALF_WORLD - 450.0
+	var p_abs: Vector3 = floating_origin.local_to_world(player.global_position)
+	if absf(p_abs.x) > border_lim or absf(p_abs.z) > border_lim:
+		p_abs.x = clampf(p_abs.x, -border_lim, border_lim)
+		p_abs.z = clampf(p_abs.z, -border_lim, border_lim)
+		p_abs.y = maxf(p_abs.y, sampler.get_height(p_abs.x, p_abs.z) + 0.15)
+		player.global_position = floating_origin.world_to_local(p_abs)
+		player.velocity = Vector3.ZERO
 	floating_origin.check_and_shift(player.global_position, _tracked_nodes)
 	chunk_streamer.step_streaming(floating_origin.local_to_world(player.global_position))
 
@@ -215,6 +224,8 @@ func _physics_process(_delta: float) -> void:
 		player.max_climb_angle_deg = float(csum.get("max_climb_angle_deg", 46.0))
 		var fl := inventory.get_flashlight_beam_params(_anim_elapsed)
 		player.set_flashlight_diegetic(bool(fl["on"]), float(fl["energy"]), fl["color"])
+		if inventory.health <= 0.0 and finale_director != null:
+			finale_director.trigger_game_over()
 		if player.rig != null:
 			player.rig.set_bag_visuals(inventory.has_rucksack, inventory.has_duffel)
 			player.rig.apply_clothing_visuals(inventory.equipped_gear, inventory.wetness)
@@ -311,16 +322,20 @@ func _setup_phase4_systems(spawn_world: Vector3) -> void:
 	var crash_local: Vector3 = floating_origin.world_to_local(blueprint.crash_site_pos)
 	var exit_local: Vector3 = floating_origin.world_to_local(spawn_world)
 	cold_open.setup(player, inventory, delta_store, crash_local, exit_local, skip_co, world_audio)
+	cold_open.cold_open_finished.connect(func(_sec: float, _hp: float):
+		SaveSlotManager.save_to_slot("autosave", self)
+	)
 
 	pause_menu = PauseMenuOverlay.new()
 	pause_menu.name = "PauseMenuOverlay"
 	add_child(pause_menu)
 	pause_menu.setup(self)
 
-	dev_harness = DevPlaytestHarness.new()
-	dev_harness.name = "DevPlaytestHarness"
-	add_child(dev_harness)
-	dev_harness.setup(self)
+	if OS.is_debug_build():
+		dev_harness = DevPlaytestHarness.new()
+		dev_harness.name = "DevPlaytestHarness"
+		add_child(dev_harness)
+		dev_harness.setup(self)
 
 	# Sync Sky3D, lights, fog, and weather particles immediately on frame 1
 	clock_weather.advance(0.0, get_node_or_null("MoonlightKey") as DirectionalLight3D, get_node_or_null("CanopySkyRim") as DirectionalLight3D, get_node_or_null("CascadeAtmosphere") as WorldEnvironment, rain_particles, snow_particles)

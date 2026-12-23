@@ -103,6 +103,7 @@ var quick_slots: Array[String] = ["flashlight", "knife", "ration", "water"]
 var equipped_item_id: String = "flashlight"
 var active_hotbar_slot: int = 0
 var collected_documents: Array[String] = []
+var last_damage_source: String = ""
 
 # World rucksack/duffel stash contents when dropped
 var _rucksack_items: Dictionary = {}
@@ -364,6 +365,8 @@ func step_simulation(
 func apply_hazard_damage(hp_loss: float, add_bleed: float = 0.0, add_sprain_h: float = 0.0, source_label: String = "HAZARD") -> void:
 	if hp_loss > 0.0:
 		health = maxf(0.0, health - hp_loss)
+		if source_label != "":
+			last_damage_source = source_label
 	if add_bleed > 0.0:
 		bleeding_severity = minf(100.0, bleeding_severity + add_bleed)
 	if add_sprain_h > 0.0:

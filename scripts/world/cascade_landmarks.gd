@@ -71,7 +71,7 @@ static func build_landmark(site: Dictionary, sampler: TerrainSampler, assets: Ca
 		WorldBlueprint.StructureKind.INDUSTRIAL_HUB:
 			_build_industrial_hub(root, site, assets, flickers)
 		WorldBlueprint.StructureKind.QUARANTINE_GATE:
-			_build_quarantine_gate(root, int(site["id"]), assets, flickers)
+			_build_quarantine_gate(root, int(site["id"]), assets, flickers, bool(site.get("is_mountain_exit", false)))
 		WorldBlueprint.StructureKind.TUNNEL_PORTAL:
 			_build_tunnel_portal(root, int(site["id"]), assets, flickers)
 		WorldBlueprint.StructureKind.CAMPSITE_OR_DECOY:
@@ -702,7 +702,7 @@ static func _build_industrial_hub(root: Node3D, site: Dictionary, assets: Cascad
 	_spawn_clothing_cache(root, Vector3(1.2, 0.0, 3.8), "hub_rep_%d" % h_sid, "repair_kit", assets, 0.1)
 
 
-static func _build_quarantine_gate(root: Node3D, site_id: int, assets: CascadeAssetBank, flickers: Array) -> void:
+static func _build_quarantine_gate(root: Node3D, site_id: int, assets: CascadeAssetBank, flickers: Array, is_mountain_exit: bool = false) -> void:
 	# Highway-aligned Quarantine Checkpoint: open 2-lane tarmac runs CLEANLY under checkpoint_barrier.glb gantry!
 	# Centered checkpoint_barrier.glb gantry straddling the highway lanes
 	var gate_holder := Node3D.new()
@@ -748,6 +748,17 @@ static func _build_quarantine_gate(root: Node3D, site_id: int, assets: CascadeAs
 
 	_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "GateRockL1", Vector3(-9.5, -0.38, -3.5), Vector3(0.05, 0.65, 0.0), Vector3.ONE * 2.5)
 	_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "GateRockL2", Vector3(-10.8, -0.45, -1.6), Vector3(-0.06, 2.1, 0.04), Vector3.ONE * 1.9)
+	if is_mountain_exit:
+		# Subtle visual marker distinguishing the one outer mountain-pass exit gate from internal forest gates
+		_place_gltf(KENNEY_BASE + "sign.glb", root, "OuterPassTrailSign", Vector3(3.4, 0.0, -4.6), Vector3(0.0, PI, 0.0), Vector3.ONE * 1.45)
+		var pass_lt := OmniLight3D.new()
+		pass_lt.position = Vector3(3.4, 1.85, -4.6)
+		pass_lt.light_color = Color(0.56, 0.92, 0.72)
+		pass_lt.light_energy = 1.9
+		pass_lt.omni_range = 14.0
+		pass_lt.shadow_enabled = false
+		root.add_child(pass_lt)
+		_tag_interactable(root, Vector3(3.4, 1.15, -4.6), Vector3(1.1, 2.1, 1.1), "mountain_exit_gate", "Follow Outer Mountain Pass Out of Basin", {"site_id": site_id})
 	_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "GateRockR1", Vector3(10.6, -0.38, -3.2), Vector3(0.04, -1.85, -0.05), Vector3.ONE * 2.4)
 	_place_gltf(FOREST_BASE + "boulder_01/boulder_01.gltf", root, "GateRockR2", Vector3(11.4, -0.45, -1.2), Vector3(0.08, 0.9, 0.06), Vector3.ONE * 1.85)
 	_place_gltf(PROPS_HD_BASE + "security_light/security_light.gltf", booth, "BoothSecLight", Vector3(-1.45, 2.45, 0.4), Vector3(0.0, -PI * 0.5, 0.0), Vector3.ONE * 1.2)

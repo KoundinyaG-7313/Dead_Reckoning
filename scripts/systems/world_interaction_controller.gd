@@ -411,6 +411,8 @@ func _try_interact_hovered() -> void:
 				if _strain_system != null:
 					_strain_system.add_strain(10.0 * float(tier_now))
 				_apply_tower_visuals(sid)
+				if _world_root is CascadeWorldBuilder:
+					SaveSlotManager.save_to_slot("autosave", _world_root as CascadeWorldBuilder)
 		"cot":
 			_inventory.rest_sleep(7.0)
 			if _clock != null:
@@ -459,6 +461,9 @@ func _try_interact_hovered() -> void:
 		"hf_console":
 			if _finale_director != null:
 				_finale_director.trigger_console_interaction()
+		"mountain_exit_gate":
+			if _finale_director != null:
+				_finale_director.trigger_mountain_escape_ending()
 
 
 func _handle_field_note_interact(target: Node, target_pos: Vector3) -> void:

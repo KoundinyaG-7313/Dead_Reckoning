@@ -13,6 +13,8 @@ enum ClimaxStage {
 	APPROACH_BOWL,
 	CONSOLE_EXCHANGE,
 	BLACKOUT_SILENCE,
+	ESCAPE_FADE,
+	GAME_OVER,
 	DEBRIEF_SHOWN,
 }
 
@@ -41,6 +43,9 @@ const FINALE_BEATS: Array[Dictionary] = [
 
 var stage: int = ClimaxStage.NONE
 var finale_world_pos: Vector3 = Vector3.ZERO
+var secret_exit_world_pos: Vector3 = Vector3.ZERO
+var secret_exit_outward_dir: Vector2 = Vector2(0.0, -1.0)
+var _escape_triggered: bool = false
 var _beat_idx: int = 0
 var _beat_timer: float = 0.0
 var _blackout_timer: float = 0.0
@@ -94,7 +99,11 @@ func setup(
 		for st in _world.blueprint.structures:
 			if int(st["kind"]) == WorldBlueprint.StructureKind.FINALE_CACHE:
 				finale_world_pos = st["pos"]
-				break
+			elif bool(st.get("is_mountain_exit", false)):
+				secret_exit_world_pos = st["pos"]
+				var v := Vector2(secret_exit_world_pos.x, secret_exit_world_pos.z)
+				if v.length_squared() > 1.0:
+					secret_exit_outward_dir = v.normalized()
 
 	_build_rotor_audio()
 	_build_debrief_overlay()
@@ -257,6 +266,151 @@ func _begin_blackout() -> void:
 		_player.controls_locked = true
 
 
+func trigger_mountain_escape_ending() -> bool:
+	if _delta_store == null:
+		return false
+	if stage in [ClimaxStage.CONSOLE_EXCHANGE, ClimaxStage.BLACKOUT_SILENCE, ClimaxStage.ESCAPE_FADE, ClimaxStage.DEBRIEF_SHOWN]:
+		return false
+	_escape_triggered = true
+	stage = ClimaxStage.ESCAPE_FADE
+	_blackout_timer = 2.4
+	_blackout_layer.visible = true
+	_debrief_panel.visible = false
+	_blackout_rect.color = Color(0.032, 0.042, 0.052, 0.0)
+	if _radio_music != null:
+		_radio_music.clear_external_broadcast()
+		_radio_music.set_music_override("shelter")
+	if _rotor_player != null:
+		_rotor_player.stop()
+	if _player != null:
+		_player.controls_locked = true
+	if _ui != null:
+		_ui.hide_broadcast_caption()
+		_ui._show_toast("You step past the outer pass marker toward the Yakima ridge road...")
+	return true
+
+
+func show_escape_debrief_now() -> void:
+	stage = ClimaxStage.DEBRIEF_SHOWN
+	_delta_store.finale_state["stage"] = "completed"
+	_delta_store.finale_state["ending_id"] = "escaped_mountain_pass"
+	_blackout_layer.visible = true
+	_blackout_rect.color = Color(0.032, 0.042, 0.052, 0.94)
+	_debrief_panel.visible = true
+	if _ui != null:
+		_ui.hide_broadcast_caption()
+	if _player != null:
+		_player.mouse_look_locked = true
+		if not DisplayServer.get_name().contains("headless") and not OS.has_environment("NO_MOUSE_CAPTURE"):
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+	var days := (_clock.day_index + 1) if _clock != null else 1
+	var relays := _delta_store.get_activated_tower_count()
+	var clues := _delta_store.discovered_clues.size()
+	var calls := int(_delta_store.finale_state.get("radio_calls_answered", 0))
+	var b_hits := int(_delta_store.finale_state.get("blight_hits", 0))
+	var sightings := int(_delta_store.finale_state.get("being_sightings", 0))
+	var ptime := SaveSlotManager.format_playtime(_world.session_playtime_sec if _world != null else 0.0)
+
+	var ending_header := "STATUS: UNIT-4 RECOVERED ALIVE — OUTER PASS WALKOUT"
+	var ending_note := ""
+	if relays == 0:
+		ending_note = (
+			"Picked up on a Forest Service gravel switchback west of Yakima at first light, carrying an intact duffel and three dry flares. "
+			+ "Refused to comment on Work Order #98-412 or why he bypassed every relay tower in District 4.\n\n"
+			+ "All three valley horns remain cold. Yet when the patrol sergeant shut off his truck ignition, the dash receiver clicked once on [b]148.42 MHz[/b]."
+		)
+	elif relays < 3:
+		ending_note = (
+			"Walked out over the north pass before lighting the full array, leaving %d valley repeater(s) humming into the fog behind him. "
+			+ "Medical checked him for frostbite; he refused a second assignment east of Highway 9.\n\n"
+			+ "County dispatch logged an intermittent off-grid carrier pulsing between dusk and 04:00 every night since."
+		) % relays
+	else:
+		ending_header = "STATUS: UNIT-4 RECOVERED ALIVE — TOO LATE"
+		ending_note = (
+			"Reached the Yakima ridge road shaking and soaked, hours after throwing all three relay breakers. "
+			+ "He swore nobody answered the desk when he left — yet every truck in the District 4 lot heard steady rotor-like resonance drifting west over the crest.\n\n"
+			+ "He survived. Whatever waited down in Station HF-01 still has the bowl humming."
+		)
+
+	_debrief_rtl.text = (
+		"[color=#79c993][b]%s[/b][/color]\n\n" % ending_header
+		+ "[b]SECRET ENDING · OUTER MOUNTAIN PASS[/b]\n"
+		+ "• Days Logged in Basin: [b]%d[/b]  ·  Real Time: [b]%s[/b]\n" % [days, ptime]
+		+ "• RF Relays Energized: [b]%d / 3[/b]\n" % relays
+		+ "• Field Clues Archived: [b]%d[/b]  ·  148.42 MHz Calls Logged: [b]%d[/b]\n" % [clues, calls]
+		+ "• Blight Contacts: [b]%d[/b]  ·  Treeline Sightings: [b]%d[/b]\n\n" % [b_hits, sightings]
+		+ "[i]Yakima Sector Recovery Note, Oct 1998:[/i]\n"
+		+ ending_note
+	)
+	debrief_opened.emit()
+
+
+func trigger_game_over(cause_text: String = "") -> void:
+	if stage in [ClimaxStage.GAME_OVER, ClimaxStage.DEBRIEF_SHOWN, ClimaxStage.ESCAPE_FADE, ClimaxStage.CONSOLE_EXCHANGE, ClimaxStage.BLACKOUT_SILENCE]:
+		return
+	stage = ClimaxStage.GAME_OVER
+	if _rotor_player != null:
+		_rotor_player.stop()
+	if _radio_music != null:
+		_radio_music.clear_external_broadcast()
+		_radio_music.set_music_override("ending")
+	if _ui != null:
+		_ui.hide_broadcast_caption()
+	if _player != null:
+		_player.controls_locked = true
+		_player.mouse_look_locked = true
+		if not DisplayServer.get_name().contains("headless") and not OS.has_environment("NO_MOUSE_CAPTURE"):
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+	_blackout_layer.visible = true
+	_blackout_rect.color = Color(0.032, 0.010, 0.010, 0.92)
+	_debrief_panel.visible = true
+
+	var cause := cause_text
+	if cause == "":
+		if _inventory != null and _inventory.last_damage_source != "":
+			cause = _inventory.last_damage_source
+		elif _inventory != null and _inventory.hypothermia_stage >= 2:
+			cause = "Severe Hypothermia"
+		elif _inventory != null and _inventory.bleeding_severity > 10.0:
+			cause = "Untreated Blood Loss"
+		elif _inventory != null and (_inventory.hunger <= 1.0 or _inventory.thirst <= 1.0):
+			cause = "Exposure & Dehydration"
+		else:
+			cause = "Critical Trauma in Exclusion Zone"
+
+	var days := (_clock.day_index + 1) if _clock != null else 1
+	var relays := _delta_store.get_activated_tower_count() if _delta_store != null else 0
+	var clues := _delta_store.discovered_clues.size() if _delta_store != null else 0
+	var ptime := SaveSlotManager.format_playtime(_world.session_playtime_sec if _world != null else 0.0)
+	_debrief_rtl.text = (
+		"[color=#d94b3d][b]SIGNAL LOST — FORESTRY UNIT-4 DOWN[/b][/color]\n\n"
+		+ "[b]CAUSE:[/b] %s\n" % cause
+		+ "• Days Survived: [b]%d[/b]  ·  Real Time: [b]%s[/b]\n" % [days, ptime]
+		+ "• RF Relays Online: [b]%d / 3[/b]  ·  Clues Archived: [b]%d[/b]\n\n" % [relays, clues]
+		+ "[i]Carrier on 148.42 MHz dropped back to flat static. Load your latest field save or start a new deployment.[/i]"
+	)
+	var parent_hb := _debrief_panel.find_children("*", "HBoxContainer", true, false)
+	if not parent_hb.is_empty():
+		var hb := parent_hb[0] as HBoxContainer
+		if hb.get_node_or_null("LoadLastSaveBtn") == null:
+			var load_b := Button.new()
+			load_b.name = "LoadLastSaveBtn"
+			load_b.text = "LOAD LAST SAVE"
+			DetourUITheme.style_clean_button(load_b, DetourUITheme.C_CAUTION_AMBER, 12)
+			load_b.pressed.connect(func():
+				var recent := SaveSlotManager.get_most_recent_slot()
+				if bool(recent.get("exists", false)):
+					SaveSlotManager.pending_launch = {"mode": "load", "slot_id": String(recent["slot_id"]), "seed": int(recent.get("world_seed", 4041994)), "skip_cold_open": true}
+					get_tree().change_scene_to_file("res://scenes/CascadeWorld.tscn")
+			)
+			hb.add_child(load_b)
+			hb.move_child(load_b, 0)
+	debrief_opened.emit()
+
+
 func show_debrief_now() -> void:
 	stage = ClimaxStage.DEBRIEF_SHOWN
 	_delta_store.finale_state["stage"] = "completed"
@@ -315,6 +469,13 @@ func _physics_process(delta: float) -> void:
 			if _ui != null:
 				_ui._show_toast("Station HF-01 concrete bowl humming beneath your boots...")
 
+	# Secret ending: physically hiking outward past the ONE mountain-facing Quarantine Gate
+	if (not _escape_triggered) and stage in [ClimaxStage.NONE, ClimaxStage.APPROACH_BOWL] and secret_exit_world_pos != Vector3.ZERO and _player != null and _world != null and _world.floating_origin != null:
+		var wp_e := _world.floating_origin.local_to_world(_player.global_position)
+		var delta_e := Vector2(wp_e.x - secret_exit_world_pos.x, wp_e.z - secret_exit_world_pos.z)
+		if delta_e.length() < 65.0 and delta_e.dot(secret_exit_outward_dir) > 12.0:
+			trigger_mountain_escape_ending()
+
 	if stage == ClimaxStage.APPROACH_BOWL or stage == ClimaxStage.CONSOLE_EXCHANGE:
 		_rotor_phase += delta * 1.15
 		if _rotor_player != null and _player != null:
@@ -332,3 +493,8 @@ func _physics_process(delta: float) -> void:
 		_blackout_rect.color.a = clampf(1.0 - (_blackout_timer / 3.2), 0.0, 0.96)
 		if _blackout_timer <= 0.0:
 			show_debrief_now()
+	elif stage == ClimaxStage.ESCAPE_FADE:
+		_blackout_timer -= delta
+		_blackout_rect.color.a = clampf(1.0 - (_blackout_timer / 2.4), 0.0, 0.95)
+		if _blackout_timer <= 0.0:
+			show_escape_debrief_now()

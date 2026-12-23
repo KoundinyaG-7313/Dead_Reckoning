@@ -70,6 +70,8 @@ var river_buckets: Dictionary = {}
 
 var crash_site_pos: Vector3 = Vector3.ZERO
 var finale_cache_pos: Vector3 = Vector3.ZERO
+var secret_exit_gate_id: int = -1
+var secret_exit_gate_pos: Vector3 = Vector3.ZERO
 var _rng := RandomNumberGenerator.new()
 var _astar_g := PackedFloat32Array()
 var _astar_came := PackedInt32Array()
@@ -284,11 +286,30 @@ func _place_structures() -> void:
 	crash_site_pos = _add_structure(StructureKind.CRASH_SITE, "Kilometer0_CrashSite", Vector2(crash_x, crash_z), 28.0, 1.0, -1, -1, "van_wreck", SiteTier.MAJOR)
 
 	# 2. 10 Outer Quarantine Perimeter Gates around the 64km basin rim
+	# Exactly one mountain-facing northern pass gate serves as the true exit out of the basin.
 	var gate_subtypes: Array[String] = ["highway_gantry", "rail_blockade", "mountain_pass"]
+	var gate_indices: Array[int] = []
 	for i in range(10):
 		var a: float = (float(i) / 10.0) * TAU + _rng.randf_range(-0.16, 0.16)
 		var r: float = _rng.randf_range(HALF_WORLD * 0.76, HALF_WORLD * 0.84)
 		_add_structure(StructureKind.QUARANTINE_GATE, "QuarantineGate_%02d" % (i + 1), Vector2(cos(a) * r, sin(a) * r), 34.0, 1.0, -1, -1, gate_subtypes[i % gate_subtypes.size()], SiteTier.MAJOR)
+		gate_indices.append(structures.size() - 1)
+	var best_exit_idx: int = -1
+	var best_exit_score: float = -1e12
+	for g_idx in gate_indices:
+		var gs: Dictionary = structures[g_idx]
+		gs["is_mountain_exit"] = false
+		if String(gs.get("subtype", "")) == "mountain_pass":
+			var gp: Vector3 = gs["pos"]
+			var rim_dist: float = maxf(absf(gp.x), absf(gp.z))
+			var score: float = -gp.z + rim_dist * 0.25 # Favor northernmost outer mountain pass
+			if score > best_exit_score:
+				best_exit_score = score
+				best_exit_idx = g_idx
+	if best_exit_idx >= 0:
+		structures[best_exit_idx]["is_mountain_exit"] = true
+		secret_exit_gate_id = int(structures[best_exit_idx]["id"])
+		secret_exit_gate_pos = structures[best_exit_idx]["pos"]
 
 	# 3. 8 Major Industrial Hubs
 	var hub_specs: Array[Dictionary] = [
@@ -673,6 +694,8 @@ func _align_structures_to_terrain_and_roads() -> void:
 			crash_site_pos = site["pos"]
 		elif skind == StructureKind.FINALE_CACHE:
 			finale_cache_pos = site["pos"]
+		elif skind == StructureKind.QUARANTINE_GATE and bool(site.get("is_mountain_exit", false)):
+			secret_exit_gate_pos = site["pos"]
 
 
 func _carve_route(a: Vector2, b: Vector2, kind: int, half_w: float, costs: PackedFloat32Array, cell_size: float) -> void:
