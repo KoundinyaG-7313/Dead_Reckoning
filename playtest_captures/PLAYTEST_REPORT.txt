@@ -1,0 +1,29 @@
+=== DEAD RECKONING — AUTOMATED FORWARD+ PLAYTEST REPORT ===
+Engine: 4.8-stable (arch_linux)
+GPU/Adapter: NVIDIA GeForce MX450
+Renderer: forward_plus
+SHOT: 01_title_screen.png (1894x1054)
+PERF: TitleMenu boot=5191ms
+PERF: CascadeWorld total_load=62815ms blueprint=4307ms preload=5342ms chunks=121 foliage=23796
+PERF: FPS=1.0 draw_calls=1770 mem_static_mb=344.0 vram_mb=2638.6
+PASS: All 6 CC0 music score tracks loaded into RadioMusicSystem
+PASS: All core gameplay systems active
+SHOT: 02_km0_cold_open_van.png (1894x1054)
+SHOT: 03_km0_exterior_crash.png (1894x1054)
+PASS: Km 0 CrashRouteLog wired to doc_unit4_workorder
+SHOT: 06_logbook_workorder.png (1894x1054)
+SHOT: 04_inventory_and_vitals.png (1894x1054)
+SHOT: 07_outpost_interior_vignette.png (1894x1054)
+SHOT: 05_usgs_quad_map.png (1894x1054)
+SHOT: 08_radio_14842_split.png (1894x1054)
+SHOT: 09_green_island_wildlife.png (1894x1054)
+SHOT: 10_blight_and_being.png (1894x1054)
+PASS: FloatingOrigin shifted >1 km cleanly (delta=1414m)
+PASS: WoodlandBeing stayed anchored cleanly after origin shift (drift=0.20m)
+SHOT: 11_hf01_bunker_approach.png (1894x1054)
+PASS: HF-01 console triggered climax sequence at Relay 3/3
+SHOT: 12_hf01_finale_debrief.png (1894x1054)
+PASS: Schema v2 save wrote cleanly to slot_3
+PASS: Schema v2 load restored clues (4) and radio_battery (99.10)
+PERF_END: FPS=1.0 mem_static_mb=418.5 vram_mb=3633.6
+=== PLAYTEST COMPLETE: failures=0 ===
