@@ -13,7 +13,7 @@
 [![License: GPL-3.0 + Sec 7](https://img.shields.io/badge/License-GPL--3.0%20%2B%20Sec.%207-166534?style=for-the-badge)](#license--terms-gpl-30--section-7)
 [![Godot 4.8 Forward+](https://img.shields.io/badge/Godot-4.8%20Forward%2B-334155?style=for-the-badge)](https://godotengine.org)
 
-**[⬇ Download v1.1.0 (Linux · Windows · macOS)](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.1.0)** · **[Clips & Gallery](#-gameplay-clips)** · **[How to Play](#-what-you-do-in-the-valley)** · **[Install Guide](#-download--install-v110)** · **[License & Terms](#license--terms-gpl-30--section-7)** · **[CC0 Attributions](#-cc0-10-mit--cc-by-40-attributions)**
+**[⬇ Download v1.1.0 (Linux · Windows · macOS)](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.1.0)** · **[Clips & Gallery](#gameplay-clips)** · **[How to Play](#what-you-do-in-the-valley)** · **[Install Guide](#download--install-v110)** · **[License & Terms](#license--terms-gpl-30--section-7)** · **[CC0 Attributions](#cc0-10-mit--cc-by-40-attributions)**
 
 <sub>First full cross-platform release is live (`v1.1.0`). Previous build archived as <a href="https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.0.0-beta"><code>v1.0.0-beta</code></a>.</sub>
 
