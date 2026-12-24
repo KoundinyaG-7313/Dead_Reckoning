@@ -51,7 +51,7 @@ const COUNT: int = 32
 # Default tree species cumulative weights: [threshold, bucket_name]
 const _TREES_DEFAULT: Array = [[0.72, "pine"], [0.86, "normal"], [0.93, "birch"], [1.0, "dead"]]
 const _TREES_BURN: Array = [[0.76, "dead_char"], [0.92, "quiver"], [1.0, "dead"]]
-const _TREES_PALE: Array = [[0.78, "dead_pale"], [0.90, "dead"], [1.0, "birch"]]
+const _TREES_PALE: Array = [[0.82, "dead_pale"], [1.0, "dead"]]
 const _TREES_ROT: Array = [[0.46, "quiver"], [0.80, "dead"], [1.0, "dead_pale"]]
 const _TREES_SLOUGH: Array = [[0.42, "normal"], [0.72, "quiver"], [0.88, "dead"], [1.0, "birch"]]
 const _TREES_WINDFALL: Array = [[0.40, "pine"], [0.82, "dead"], [1.0, "normal"]]

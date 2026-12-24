@@ -10,10 +10,15 @@ extends Node3D
 
 signal threat_caption(speaker: String, text: String)
 
-const ROOT_CLUSTER_PATH: String = "res://assets/models/forest/root_cluster_01/root_cluster_01.gltf"
-const SINGLE_ROOT_PATH: String = "res://assets/models/forest/single_root/single_root.gltf"
 const DRY_BRANCH_PATH: String = "res://assets/models/forest/dry_branches_medium_01/dry_branches_medium_01.gltf"
+const TENDRIL_SHADER_PATH: String = "res://shaders/blight_tendril.gdshader"
 const BEING_BODY_PATH: String = "res://assets/characters/base_body_anim.glb"
+const BEING_GARMENTS: Array[String] = [
+	"res://assets/characters/clothing_shirt.glb",
+	"res://assets/characters/clothing_jeans.glb",
+	"res://assets/characters/clothing_boots.glb",
+	"res://assets/characters/clothing_jacket.glb",
+]
 const CLICK_SFX_PATH: String = "res://assets/audio/sfx/compass_click.ogg"
 const HISS_SFX_PATH: String = "res://assets/audio/sfx/radio_squelch/Electromagnetic_Car_Dashboard_Loop_Mono_Elektrousi_03.wav"
 const DRONE_SFX_PATH: String = "res://assets/audio/sfx/van_warning/Vehicle_Car_Warning_Interior_Loop_Mono_02.wav"
@@ -40,9 +45,17 @@ var _strain: MentalStrainSystem
 var _world_audio: WorldAudioController
 var _radio_music: RadioMusicSystem
 
-var _root_ps: PackedScene = null
 var _branch_ps: PackedScene = null
+var _tendril_seg_mesh: Mesh = null
+var _tendril_base_mesh: Mesh = null
+var _tendril_shader: Shader = null
+var _tendril_alb: Texture2D = null
+var _tendril_nor: Texture2D = null
+var _tendril_arm: Texture2D = null
+var _tendril_aabb: AABB = AABB()
 var _being_ps: PackedScene = null
+var _garment_scenes: Array[PackedScene] = []
+var _blueprint: WorldBlueprint = null
 var _click_clip: AudioStream = null
 var _hiss_clip: AudioStream = null
 var _drone_clip: AudioStream = null
@@ -73,26 +86,68 @@ func setup(
 	_world_audio = p_world_audio
 	_radio_music = p_radio_music
 
-	_root_ps = ResourceLoader.load(SINGLE_ROOT_PATH) as PackedScene
-	if _root_ps == null:
-		_root_ps = ResourceLoader.load(ROOT_CLUSTER_PATH) as PackedScene
 	_branch_ps = ResourceLoader.load(DRY_BRANCH_PATH) as PackedScene
+	_tendril_shader = ResourceLoader.load(TENDRIL_SHADER_PATH) as Shader
+	_tendril_seg_mesh = null
+	_tendril_base_mesh = null
+	if _branch_ps != null:
+		var tmp_br := _branch_ps.instantiate()
+		var sub_mis := tmp_br.find_children("*", "MeshInstance3D", true, false)
+		for smi_n in sub_mis:
+			var smi := smi_n as MeshInstance3D
+			var nm := String(smi.name).to_lower()
+			# Prefer slender 1.04m organic branch "_b" (~5.2k tris) for continuous vertex-bent arms
+			if nm.ends_with("_b"):
+				_tendril_seg_mesh = smi.mesh
+			elif nm.ends_with("_c"):
+				_tendril_base_mesh = smi.mesh
+		if _tendril_seg_mesh == null and not sub_mis.is_empty():
+			_tendril_seg_mesh = (sub_mis[0] as MeshInstance3D).mesh
+		if _tendril_base_mesh == null:
+			_tendril_base_mesh = _tendril_seg_mesh
+		if _tendril_seg_mesh != null:
+			_tendril_aabb = _tendril_seg_mesh.get_aabb()
+			var src_mat := _tendril_seg_mesh.surface_get_material(0)
+			if src_mat is StandardMaterial3D:
+				var sm := src_mat as StandardMaterial3D
+				_tendril_alb = sm.albedo_texture
+				_tendril_nor = sm.normal_texture
+				_tendril_arm = sm.roughness_texture
+		tmp_br.free()
 	_being_ps = ResourceLoader.load(BEING_BODY_PATH) as PackedScene
+	_garment_scenes.clear()
+	for gp in BEING_GARMENTS:
+		var gps := ResourceLoader.load(gp) as PackedScene
+		if gps != null:
+			_garment_scenes.append(gps)
+	var parent_world := get_parent()
+	if parent_world is CascadeWorldBuilder:
+		_blueprint = (parent_world as CascadeWorldBuilder).blueprint
 	_click_clip = ResourceLoader.load(CLICK_SFX_PATH) as AudioStream
 	_hiss_clip = ResourceLoader.load(HISS_SFX_PATH) as AudioStream
 	_drone_clip = ResourceLoader.load(DRONE_SFX_PATH) as AudioStream
 
 	_mat_blight_dark = StandardMaterial3D.new()
-	_mat_blight_dark.albedo_color = Color(0.24, 0.21, 0.12)
+	if _tendril_alb != null:
+		_mat_blight_dark.albedo_texture = _tendril_alb
+	if _tendril_nor != null:
+		_mat_blight_dark.normal_enabled = true
+		_mat_blight_dark.normal_texture = _tendril_nor
+	if _tendril_arm != null:
+		_mat_blight_dark.roughness_texture = _tendril_arm
+		_mat_blight_dark.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	_mat_blight_dark.albedo_color = Color(0.36, 0.30, 0.21)
 	_mat_blight_dark.roughness = 0.88
-	_mat_blight_dark.emission_enabled = true
-	_mat_blight_dark.emission = Color(0.26, 0.20, 0.04)
-	_mat_blight_dark.emission_energy_multiplier = 0.18
+	_mat_blight_dark.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	_mat_being_bark = StandardMaterial3D.new()
-	_mat_being_bark.albedo_color = Color(0.055, 0.058, 0.062)
-	_mat_being_bark.roughness = 0.96
+	_mat_being_bark.albedo_color = Color(0.085, 0.088, 0.094)
+	_mat_being_bark.roughness = 0.90
 	_mat_being_bark.metallic = 0.0
+	_mat_being_bark.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat_being_bark.rim_enabled = true
+	_mat_being_bark.rim = 0.38
+	_mat_being_bark.rim_tint = 0.30
 
 	if _strain != null and not _strain.hallucination_glimpse_requested.is_connected(_on_hallucination_glimpse):
 		_strain.hallucination_glimpse_requested.connect(_on_hallucination_glimpse)
@@ -104,8 +159,21 @@ func _on_hallucination_glimpse(world_pos: Vector3) -> void:
 	spawn_woodland_being(world_pos, true)
 
 
+func _too_close_to_structure(wx: float, wz: float, pad: float = 8.5) -> bool:
+	if _blueprint == null:
+		return false
+	for st in _blueprint.structures:
+		var kind := int(st.get("kind", -1))
+		if kind == WorldBlueprint.StructureKind.FINALE_CACHE:
+			continue
+		var sp: Vector3 = st["pos"]
+		if Vector2(wx - sp.x, wz - sp.z).length() < pad:
+			return true
+	return false
+
+
 func spawn_blight_tendril(world_pos: Vector3) -> Node3D:
-	if _origin == null or _root_ps == null:
+	if _origin == null or (_tendril_seg_mesh == null and _branch_ps == null):
 		return null
 	var local_p: Vector3 = _origin.world_to_local(world_pos)
 	var holder := Node3D.new()
@@ -113,20 +181,70 @@ func spawn_blight_tendril(world_pos: Vector3) -> Node3D:
 	holder.position = local_p
 	add_child(holder)
 
-	var inst := _root_ps.instantiate() as Node3D
-	inst.scale = Vector3(1.15, 0.65, 1.15)
-	holder.add_child(inst)
-	if _branch_ps != null:
-		var br := _branch_ps.instantiate() as Node3D
-		br.position = Vector3(0.0, 0.15, 0.0)
-		br.rotation = Vector3(0.42, randf_range(0.0, TAU), 0.18)
-		br.scale = Vector3(0.75, 1.25, 0.75)
-		holder.add_child(br)
-	for mi in holder.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		if m.mesh != null:
-			for s in range(m.mesh.get_surface_count()):
-				m.set_surface_override_material(s, _mat_blight_dark)
+	# Low grounded dark bark mound/collar anchoring all 3 continuous vertex-bent root arms into soil
+	for m_i in range(2):
+		var base_mound := MeshInstance3D.new()
+		base_mound.mesh = _tendril_base_mesh if _tendril_base_mesh != null else _tendril_seg_mesh
+		base_mound.position = Vector3(0.0, -0.015, 0.0)
+		base_mound.rotation = Vector3(0.08 * float(m_i), float(m_i) * 1.45 + randf_range(-0.3, 0.3), 0.0)
+		base_mound.scale = Vector3(2.2, 1.35, 1.05)
+		base_mound.material_override = _mat_blight_dark
+		holder.add_child(base_mound)
+
+	var aabb_ctr: Vector3 = _tendril_aabb.get_center()
+	var z_min: float = _tendril_aabb.position.z
+	var z_len: float = maxf(0.001, _tendril_aabb.size.z)
+
+	var arms: Array = []
+	var arm_count: int = 3
+	for i in range(arm_count):
+		var base_yaw: float = (TAU / float(arm_count)) * float(i) + randf_range(-0.28, 0.28)
+		var fan_off: float = (float(i) - 1.0) * 0.58
+		var ph: float = randf_range(0.0, TAU)
+		var len_sc: float = randf_range(0.92, 1.18)
+		var thick: float = randf_range(0.92, 1.16)
+
+		var arm_mi := MeshInstance3D.new()
+		arm_mi.name = "TendrilArm_%d" % i
+		arm_mi.mesh = _tendril_seg_mesh
+		arm_mi.rotation.y = base_yaw
+		arm_mi.extra_cull_margin = 2.6
+		arm_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+		var sh_mat: Material = _mat_blight_dark
+		if _tendril_shader != null:
+			var sm := ShaderMaterial.new()
+			sm.shader = _tendril_shader
+			if _tendril_alb != null:
+				sm.set_shader_parameter("albedo_tex", _tendril_alb)
+			if _tendril_nor != null:
+				sm.set_shader_parameter("normal_tex", _tendril_nor)
+			if _tendril_arm != null:
+				sm.set_shader_parameter("arm_tex", _tendril_arm)
+			sm.set_shader_parameter("u_z_min", z_min)
+			sm.set_shader_parameter("u_z_len", z_len)
+			sm.set_shader_parameter("u_x_center", aabb_ctr.x)
+			sm.set_shader_parameter("u_y_center", aabb_ctr.y)
+			sm.set_shader_parameter("u_phase", ph)
+			sm.set_shader_parameter("u_fan", fan_off)
+			sm.set_shader_parameter("u_len_scale", len_sc)
+			sm.set_shader_parameter("u_thickness", thick)
+			sm.set_shader_parameter("u_coil_w", 1.0)
+			sm.set_shader_parameter("u_rear_w", 0.0)
+			sm.set_shader_parameter("u_lash_w", 0.0)
+			sm.set_shader_parameter("u_slump_w", 0.0)
+			sm.set_shader_parameter("u_sulfur_glow", 0.03)
+			sh_mat = sm
+		arm_mi.material_override = sh_mat
+		holder.add_child(arm_mi)
+
+		arms.append({
+			"node": arm_mi,
+			"mat": sh_mat,
+			"rest_yaw": base_yaw,
+			"phase": ph,
+			"cur_yaw": base_yaw,
+		})
 
 	var sfx := AudioStreamPlayer3D.new()
 	sfx.bus = &"Threats" if AudioServer.get_bus_index("Threats") >= 0 else &"Master"
@@ -142,7 +260,14 @@ func spawn_blight_tendril(world_pos: Vector3) -> Node3D:
 		"world_pos": world_pos,
 		"state": "coiled", # coiled -> warning -> lash -> recover
 		"timer": 0.0,
+		"age": randf_range(0.0, 10.0),
 		"base_yaw": randf_range(0.0, TAU),
+		"arms": arms,
+		"coil_w": 1.0,
+		"rear_w": 0.0,
+		"lash_w": 0.0,
+		"slump_w": 0.0,
+		"glow": 0.03,
 		"sfx": sfx,
 	}
 	active_tendrils.append(rec)
@@ -159,13 +284,35 @@ func spawn_woodland_being(world_pos: Vector3, is_glimpse: bool = false, force_ri
 	add_child(holder)
 
 	var inst := _being_ps.instantiate() as Node3D
-	# Tall, narrow ~2.5m pine-sapling silhouette matching Earl Becker's 1989 ledger
-	inst.scale = Vector3(0.84, 1.42, 0.84)
+	# Gaunt ~2.12m woodland silhouette — attach garment meshes onto base_body_anim.glb's masked Skeleton3D
+	# so the torso, legs, and boots are completely solid (base_body_anim.glb alone omits chest & leg verts!)
+	inst.scale = Vector3(0.92, 1.24, 0.92)
+	inst.position.y = 0.004
 	inst.rotation.y = PI
 	holder.add_child(inst)
 
+	var skels := inst.find_children("*", "Skeleton3D", true, false)
+	if not skels.is_empty():
+		var skel := skels[0] as Skeleton3D
+		for gps in _garment_scenes:
+			var g_inst := gps.instantiate()
+			for gmi in g_inst.find_children("*", "MeshInstance3D", true, false):
+				var src_m := gmi as MeshInstance3D
+				if src_m.mesh != null:
+					var dup := src_m.duplicate() as MeshInstance3D
+					dup.skin = src_m.skin
+					skel.add_child(dup)
+					dup.skeleton = NodePath("..")
+			g_inst.free()
+
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
+		var nm := String(m.name).to_lower()
+		if nm.contains("teeth") or nm.contains("tongue") or nm.contains("eyebrow") or nm.contains("eyelash"):
+			m.visible = false
+			continue
+		m.extra_cull_margin = 2.0
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if m.mesh != null:
 			for s in range(m.mesh.get_surface_count()):
 				m.set_surface_override_material(s, _mat_being_bark)
@@ -285,15 +432,21 @@ func _step_tendrils(delta: float, p_world: Vector3) -> void:
 		var to_tendril_xz := Vector3(-to_player.x, 0.0, -to_player.z).normalized()
 		var flashed := _player.flashlight_enabled and dist < 11.0 and forward_dir.dot(to_tendril_xz) > 0.84
 		var state := String(t["state"])
-		t["timer"] = float(t["timer"]) + delta
+		var tm: float = float(t["timer"]) + delta
+		t["timer"] = tm
+		var age: float = float(t.get("age", 0.0)) + delta
+		t["age"] = age
+		var aim_yaw: float = atan2(to_player.x, to_player.z) # Local +Z points toward player
+		var arms: Array = t.get("arms", [])
+		var glow_tgt: float = 0.03
 
 		match state:
 			"coiled":
-				node.scale = node.scale.lerp(Vector3(1.0, 0.85, 1.0), delta * 4.0)
-				node.rotation.y = float(t["base_yaw"])
-				if dist < 5.2 and not safe_warm and not flashed:
+				glow_tgt = 0.0
+				if dist < 5.4 and not safe_warm and not flashed:
 					t["state"] = "warning"
 					t["timer"] = 0.0
+					tm = 0.0
 					var sfx := t["sfx"] as AudioStreamPlayer3D
 					if sfx != null and sfx.stream != null:
 						sfx.pitch_scale = 0.62
@@ -303,32 +456,65 @@ func _step_tendrils(delta: float, p_world: Vector3) -> void:
 				if safe_warm or flashed:
 					t["state"] = "recover"
 					t["timer"] = 0.0
+					tm = 0.0
 				else:
-					var sh := sin(float(t["timer"]) * 34.0) * 0.14
-					node.scale = Vector3(1.08, 1.38 + absf(sh), 1.08)
-					node.rotation.z = sh
-					if float(t["timer"]) >= 1.1:
+					glow_tgt = 0.14 + sin(tm * 18.0) * 0.06
+					if tm >= 1.1:
 						t["state"] = "lash"
 						t["timer"] = 0.0
+						tm = 0.0
 			"lash":
-				node.scale = Vector3(1.25, 1.75, 1.25)
-				if dist < 2.6 and not safe_warm and float(t["timer"]) < 0.25:
+				glow_tgt = 0.28
+				if dist < 2.8 and not safe_warm and tm < 0.26:
 					if _inventory != null:
 						_inventory.apply_hazard_damage(10.0, 18.0, 0.0, "Blight Tendril Lash")
 					if _strain != null:
 						_strain.add_strain(8.0)
 					if _delta_store != null:
 						_delta_store.finale_state["blight_hits"] = int(_delta_store.finale_state.get("blight_hits", 0)) + 1
-					t["timer"] = 0.26
-				if float(t["timer"]) >= 0.45:
+					t["timer"] = 0.27
+				if tm >= 0.56:
 					t["state"] = "recover"
 					t["timer"] = 0.0
+					tm = 0.0
 			"recover":
-				node.rotation.z = lerpf(node.rotation.z, 0.0, delta * 5.0)
-				node.scale = node.scale.lerp(Vector3(0.9, 0.62, 0.9), delta * 3.0)
-				if float(t["timer"]) >= 2.8:
+				glow_tgt = 0.02
+				if tm >= 2.8:
 					t["state"] = "coiled"
 					t["timer"] = 0.0
+					tm = 0.0
+
+		# Blend continuous vertex-shader pose weights smoothly without hard joint kinks
+		var cur_st := String(t["state"])
+		var blend_rate: float = 16.0 if cur_st == "lash" else (6.5 if cur_st == "warning" else 3.4)
+		var cw: float = lerpf(float(t.get("coil_w", 1.0)), 1.0 if cur_st == "coiled" else 0.0, minf(1.0, delta * blend_rate))
+		var rw: float = lerpf(float(t.get("rear_w", 0.0)), 1.0 if cur_st == "warning" else 0.0, minf(1.0, delta * blend_rate))
+		var lw: float = lerpf(float(t.get("lash_w", 0.0)), 1.0 if cur_st == "lash" else 0.0, minf(1.0, delta * blend_rate))
+		var sw: float = lerpf(float(t.get("slump_w", 0.0)), 1.0 if cur_st == "recover" else 0.0, minf(1.0, delta * blend_rate))
+		var gw: float = lerpf(float(t.get("glow", 0.03)), glow_tgt, minf(1.0, delta * 8.0))
+		t["coil_w"] = cw
+		t["rear_w"] = rw
+		t["lash_w"] = lw
+		t["slump_w"] = sw
+		t["glow"] = gw
+
+		for a_idx in range(arms.size()):
+			var arm: Dictionary = arms[a_idx]
+			var arm_mi: Node3D = arm["node"]
+			var rest_y: float = float(arm["rest_yaw"])
+			var fan_yaw: float = (float(a_idx) - 1.0) * 0.22
+			var tgt_yaw: float = rest_y if (cur_st == "coiled" or cur_st == "recover") else (aim_yaw + fan_yaw)
+			arm["cur_yaw"] = lerp_angle(float(arm["cur_yaw"]), tgt_yaw, delta * (10.5 if cur_st == "lash" else (4.6 if cur_st == "warning" else 1.8)))
+			arm_mi.rotation.y = float(arm["cur_yaw"])
+			var sm := arm["mat"] as ShaderMaterial
+			if sm != null:
+				sm.set_shader_parameter("u_time", age)
+				sm.set_shader_parameter("u_coil_w", cw)
+				sm.set_shader_parameter("u_rear_w", rw)
+				sm.set_shader_parameter("u_lash_w", lw)
+				sm.set_shader_parameter("u_slump_w", sw)
+				sm.set_shader_parameter("u_whip_t", tm if cur_st == "lash" else 0.0)
+				sm.set_shader_parameter("u_sulfur_glow", gw)
 		keep.append(t)
 	active_tendrils = keep
 
@@ -346,6 +532,8 @@ func _step_being_spawning(delta: float, p_world: Vector3, bid: int, tier: int) -
 	var ang := _player.rotation.y + (randf_range(-0.95, 0.95) if tier <= 1 else randf_range(1.6, 4.6))
 	var wx := p_world.x - sin(ang) * dist
 	var wz := p_world.z - cos(ang) * dist
+	if _too_close_to_structure(wx, wz, 10.5):
+		return
 	spawn_woodland_being(Vector3(wx, _sampler.get_height(wx, wz), wz), false, false)
 
 
@@ -419,8 +607,10 @@ func _step_beings(delta: float, p_world: Vector3, tier: int) -> void:
 			var should_advance: bool = (mode == "pursue") or (not looked_at) or (radio_mask > 0.25)
 			var spd: float = (2.65 if tier >= 3 else 1.85) * (1.2 if radio_mask > 0.28 else 1.0)
 			if should_advance and dist > 1.8:
-				wp -= dir_to_b * (spd * delta)
-				wp.y = _sampler.get_height(wp.x, wp.z)
+				var next_wp := wp - dir_to_b * (spd * delta)
+				if not _too_close_to_structure(next_wp.x, next_wp.z, 6.2):
+					wp = next_wp
+					wp.y = _sampler.get_height(wp.x, wp.z)
 				if ap != null and ap.has_animation("walk") and ap.current_animation != "walk":
 					ap.play("walk")
 				var sfx := b["sfx"] as AudioStreamPlayer3D
