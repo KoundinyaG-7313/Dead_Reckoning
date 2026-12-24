@@ -116,6 +116,12 @@ DECRYPTION REQUIRED.
 
 ## Download & Install (`v1.1.0`)
 
+Get the **full cross-platform releases** at itch.io:
+
+<iframe frameborder="0" src="https://itch.io/embed/5739531?border_width=4&amp;bg_color=0f151d&amp;fg_color=dfdace&amp;link_color=d98a1c&amp;border_color=070a0f" width="558" height="173"><a href="https://koundinyag-7313.itch.io/dead-reckoning">Dead-Reckoning: Detours by _KoundinyaG_</a></iframe>
+
+### OR
+
 Grab the **first full cross-platform release** from **[GitHub Releases (`v1.1.0`)](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.1.0)** *(earlier `v1.0.0` beta is archived at [`v1.0.0-beta`](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.0.0-beta))*:
 
 | Platform | Package | Size | Install / Run |
