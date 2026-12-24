@@ -33,8 +33,22 @@ You are **Forestry Unit-4**, a seasonal road-tech sent down the closed **Highway
 When you kick the door open into the rain, your VHF receiver breaks squelch on **`148.42 MHz`**, off of the official forestry band, telling you that Highway 9 collapsed behind you. To make it worse, winter is about to seal the basin. To get out now, you have to survive the cold, power **three ridge RF relay towers**, and reach the **USGS Station HF-01** in the north.
 
 
-||Or read the spilled logbooks closely enough to start asking why the voice on 148.42 never asked if you were hurt, and look for another way over the mountains.||
+<details>
+<summary>📁 RECOVERED LOGBOOK — FRAGMENT 07 // 148.42 MHz</summary>
 
+<pre>
+[148.42 MHz] // ENCRYPTED TRANSMISSION
+
+ACCESS DENIED.
+CONTENT CLASSIFIED.
+DECRYPTION REQUIRED.
+</pre>
+
+<blockquote>
+Read the spilled logbooks closely enough to start asking why the voice on 148.42 never asked if you were hurt ||| /// \\\ ||| Look for ... another way over the mountains.
+</blockquote>
+
+</details>
 ---
 
 ## Gameplay Clips
