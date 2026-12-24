@@ -1,0 +1,28 @@
+{
+	"benchmark": "chunk_streaming",
+	"chunk_size_m": 128.0,
+	"chunks_loaded": 121,
+	"display_driver": "headless",
+	"godot_version": "4.8-stable (arch_linux)",
+	"gpu": "headless_dummy",
+	"load_radius_chunks": 5,
+	"lod0_radius_chunks": 1,
+	"lod1_radius_chunks": 3,
+	"physics_radius_chunks": 1,
+	"preload_stats": {
+		"chunks_loaded": 121,
+		"max_single_commit_ms": 2443,
+		"preload_wall_ms": 5156,
+		"worker_cpu_ms_sum": 9745
+	},
+	"preload_wall_ms": 5159.15,
+	"processor": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+	"ram_physical_mb": 15750,
+	"renderer": "forward_plus",
+	"static_mem_after_unload_mb": 1257.86,
+	"static_mem_before_mb": 1002.56,
+	"static_mem_loaded_mb": 1258.02,
+	"static_mem_peak_mb": 1270.78,
+	"unload_all_ms": 3.53,
+	"world_seed": 4041994
+}

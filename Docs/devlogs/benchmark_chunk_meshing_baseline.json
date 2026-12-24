@@ -1,0 +1,63 @@
+{
+	"benchmark": "chunk_meshing",
+	"chunk_size_m": 128.0,
+	"display_driver": "headless",
+	"godot_version": "4.8-stable (arch_linux)",
+	"gpu": "headless_dummy",
+	"iterations_per_lod": 12,
+	"lods": {
+		"lod0_col": {
+			"collision": true,
+			"collision_faces": 0,
+			"grid": 64,
+			"lod": 0,
+			"time_ms": {
+				"avg": 262.09,
+				"median": 264.26,
+				"p95": 329.81
+			},
+			"triangles": 8704
+		},
+		"lod0_nocol": {
+			"collision": false,
+			"collision_faces": 0,
+			"grid": 64,
+			"lod": 0,
+			"time_ms": {
+				"avg": 248.66,
+				"median": 249.79,
+				"p95": 267.62
+			},
+			"triangles": 8704
+		},
+		"lod1_nocol": {
+			"collision": false,
+			"collision_faces": 0,
+			"grid": 32,
+			"lod": 1,
+			"time_ms": {
+				"avg": 77.97,
+				"median": 73.65,
+				"p95": 101.11
+			},
+			"triangles": 2304
+		},
+		"lod2_nocol": {
+			"collision": false,
+			"collision_faces": 0,
+			"grid": 16,
+			"lod": 2,
+			"time_ms": {
+				"avg": 23.5,
+				"median": 23.06,
+				"p95": 26.67
+			},
+			"triangles": 640
+		}
+	},
+	"processor": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+	"ram_physical_mb": 15750,
+	"renderer": "forward_plus",
+	"static_mem_peak_mb": 70.55,
+	"world_seed": 4041994
+}
