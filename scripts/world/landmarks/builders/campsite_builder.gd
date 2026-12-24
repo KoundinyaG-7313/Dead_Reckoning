@@ -1,0 +1,56 @@
+class_name CampsiteBuilder
+extends RefCounted
+
+# Builds field campsites, decoy relay beacons, expedition tents, fire pits, and gear caches.
+
+
+static func build(root: Node3D, site_id: int, assets: CascadeAssetBank, beacons: Array, flickers: Array) -> void:
+	StructuralDetails.place_hd_expedition_tent(root, "CampTent", Vector3(2.0, 0.0, -1.2), -0.75, assets)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "stone_fire_pit/stone_fire_pit.gltf", root, "CampStoneFirePit", Vector3(-0.5, 0.08, 0.8), Vector3.ZERO, Vector3.ONE)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_picnic_table/wooden_picnic_table.gltf", root, "CampPicnicTable", Vector3(-0.6, 0.0, -2.8), Vector3(0.0, 0.35, 0.0), Vector3.ONE * 0.92)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_lantern_01/wooden_lantern_01.gltf", root, "CampTableLantern", Vector3(-0.5, 0.72, -2.7), Vector3.ZERO, Vector3.ONE)
+	var camp_lt := OmniLight3D.new()
+	camp_lt.position = Vector3(-0.5, 0.95, -2.7)
+	camp_lt.light_color = Color(1.0, 0.62, 0.24)
+	camp_lt.light_energy = 1.15
+	camp_lt.omni_range = 5.0
+	camp_lt.shadow_enabled = false
+	root.add_child(camp_lt)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_crate_02/wooden_crate_02.gltf", root, "CampGearCrate", Vector3(-1.8, 0.0, 2.2), Vector3(0.0, 0.55, 0.0), Vector3.ONE * 0.95)
+	LandmarkCollision.tag_interactable(root, Vector3(-1.8, 0.24, 2.2), Vector3(1.1, 0.55, 0.6), "pickup", "Scavenge Lensatic Compass & Rations", {"pickup_id": "camp_compass_%d" % site_id, "loot_kind": "compass"})
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "medical_box/medical_box.gltf", root, "CampMedBox", Vector3(0.8, 0.02, -0.6), Vector3(0.0, -0.3, 0.0), Vector3.ONE)
+	LandmarkCollision.tag_interactable(root, Vector3(0.8, 0.14, -0.6), Vector3(0.55, 0.35, 0.45), "pickup", "Loot Field Rations", {"pickup_id": "camp_med_%d" % site_id, "loot_kind": "ration"})
+	ClothingCacheBuilder.spawn_clothing_cache(root, Vector3(2.1, 0.0, 1.4), "camp_gear_a_%d" % site_id, LandmarkLootTables.pick_gear(LandmarkLootTables.CAMP_GEAR_POOL, site_id * 7 + 1), assets, 0.5)
+	ClothingCacheBuilder.spawn_clothing_cache(root, Vector3(-2.2, 0.0, -1.5), "camp_gear_b_%d" % site_id, LandmarkLootTables.pick_gear(LandmarkLootTables.CAMP_GEAR_POOL, site_id * 11 + 5), assets, -0.8)
+	ClothingCacheBuilder.spawn_clothing_cache(root, Vector3(0.4, 0.0, 2.7), "camp_gear_c_%d" % site_id, LandmarkLootTables.pick_gear(LandmarkLootTables.ALPINE_GEAR_POOL, site_id * 13 + 3), assets, 1.4)
+	ClothingCacheBuilder.spawn_clothing_cache(root, Vector3(-0.9, 0.0, -2.1), "camp_rep_%d" % site_id, "repair_kit", assets, 0.2)
+	ClothingCacheBuilder.spawn_clothing_cache(root, Vector3(-1.8, 0.0, 0.5), "camp_food_%d" % site_id, LandmarkLootTables.pick_gear(LandmarkLootTables.CAMPCRAFT_LOOT_POOL, site_id * 5 + 2), assets, -0.3)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "vintage_oil_lamp/vintage_oil_lamp.gltf", root, "CampLamp", Vector3(1.1, 0.02, 0.4), Vector3.ZERO, Vector3.ONE * 0.72)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_BASE + "barrel_03/barrel_03.gltf", root, "CampDrum", Vector3(-2.6, 0.0, -1.2), Vector3.ZERO, Vector3.ONE * 1.1)
+
+	if site_id % 2 == 1:
+		var pole := LandmarkGeometry.make_cyl(0.04, 3.8, assets.mat_rusted_iron)
+		pole.position = Vector3(1.1, 1.9, 1.8)
+		root.add_child(pole)
+		var mat_led := ForestMaterials.build_emissive_material(Color(1.0, 0.14, 0.10), 7.5)
+		var tip := LandmarkGeometry.make_box(Vector3(0.14, 0.14, 0.14), mat_led)
+		tip.position = Vector3(1.1, 3.85, 1.8)
+		root.add_child(tip)
+		var lt := OmniLight3D.new()
+		lt.position = Vector3(1.1, 3.9, 1.8)
+		lt.light_color = Color(1.0, 0.14, 0.10)
+		lt.light_energy = 2.4
+		lt.omni_range = 14.0
+		lt.shadow_enabled = false
+		root.add_child(lt)
+		beacons.append({"light": lt, "mat": mat_led, "base": 2.4})
+	else:
+		var ember := OmniLight3D.new()
+		ember.position = Vector3(-0.5, 0.4, 0.8)
+		ember.light_color = Color(1.0, 0.45, 0.14)
+		ember.light_energy = 1.6
+		ember.omni_range = 8.5
+		ember.shadow_enabled = false
+		root.add_child(ember)
+		flickers.append({"light": ember, "base": 1.6, "speed": 3.5, "phase": float(site_id)})
+	EnvironmentalDressing.dress_clearing_perimeter(root, 3.8, 7.0, 20, site_id * 31 + 9, false)
