@@ -1,0 +1,25 @@
+{
+	"benchmark": "terrain_sampling",
+	"blueprint_gen_ms": 4709.11,
+	"checksum": 6395705614.6,
+	"chunk_size_m": 128.0,
+	"display_driver": "headless",
+	"godot_version": "4.8-stable (arch_linux)",
+	"gpu": "headless_dummy",
+	"iterations": 4000,
+	"processor": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+	"ram_physical_mb": 15750,
+	"renderer": "forward_plus",
+	"sample_point_ms": {
+		"avg": 0.0515,
+		"median": 0.049,
+		"p95": 0.07
+	},
+	"spatial_query_ms": {
+		"avg": 0.0103,
+		"median": 0.008,
+		"p95": 0.022
+	},
+	"static_mem_peak_mb": 69.05,
+	"world_seed": 4041994
+}

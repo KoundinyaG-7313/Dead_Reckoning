@@ -1,0 +1,88 @@
+name: Godot Validation
+
+on:
+  push:
+    branches:
+      - main
+      - engineering/refactor
+  pull_request:
+
+env:
+  GODOT_VERSION: "4.8-stable"
+  GODOT_ARCHIVE: "Godot_v4.8-stable_linux.x86_64.zip"
+  GODOT_BIN_NAME: "Godot_v4.8-stable_linux.x86_64"
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Cache pinned Godot editor binary
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+
+      - name: Download pinned Godot 4.8-stable
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "${{ runner.temp }}/godot"
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${GODOT_ARCHIVE}" \
+            -o "${{ runner.temp }}/godot.zip"
+          unzip -q "${{ runner.temp }}/godot.zip" -d "${{ runner.temp }}/godot"
+          chmod +x "${{ runner.temp }}/godot/${GODOT_BIN_NAME}"
+
+      - name: Expose Godot on PATH
+        run: |
+          ln -sf "${{ runner.temp }}/godot/${GODOT_BIN_NAME}" /usr/local/bin/godot
+          godot --version
+
+      - name: Import project resources headless
+        run: |
+          mkdir -p ci_artifacts
+          godot --headless --path . --import --quit 2>&1 | tee ci_artifacts/import.log
+
+      - name: Validate all GDScript files parse cleanly
+        run: |
+          python3 - <<'EOF' | tee ci_artifacts/gdscript_parse.log
+          import pathlib, subprocess, sys
+          fails = []
+          for root in ("scripts", "tests"):
+              for p in sorted(pathlib.Path(root).rglob("*.gd")):
+                  res = subprocess.run(
+                      ["godot", "--headless", "--path", ".", "--check-only", "--script", f"res://{p.as_posix()}"],
+                      capture_output=True, text=True
+                  )
+                  if res.returncode != 0 or "SCRIPT ERROR" in res.stderr or "Parse Error" in res.stderr:
+                      fails.append((str(p), res.returncode, (res.stderr + res.stdout).strip()))
+          print(f"GDSCRIPT_PARSE_FAIL={len(fails)}")
+          for path, rc, msg in fails:
+              print(f"FAIL {path} (rc={rc}):\n{msg}")
+          sys.exit(1 if fails else 0)
+          EOF
+
+      - name: Validate shaders and core scene dependencies
+        run: |
+          godot --headless --path . -s res://tests/unit/rendering/test_material_parameters.gd \
+            2>&1 | tee ci_artifacts/shader_validation.log
+          godot --headless --path . --quit scenes/TitleMenu.tscn 2>&1 | tee -a ci_artifacts/shader_validation.log
+          godot --headless --path . --quit scenes/PlayerCharacter.tscn 2>&1 | tee -a ci_artifacts/shader_validation.log
+
+      - name: Run automated unit and integration tests
+        env:
+          TEST_LOG_DIR: ci_artifacts/test_logs
+        run: |
+          bash tests/run_all_tests.sh 2>&1 | tee ci_artifacts/test_summary.log
+
+      - name: Upload validation artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-validation-results
+          path: ci_artifacts/
+          retention-days: 14
