@@ -2,8 +2,7 @@
 
 <img src="assets/ui/app_icon_128.png" alt="Dead Reckoning Icon" width="108" height="108" />
 
-# DEAD RECKONING
-### *The Detour — Cascade Exclusion Zone*
+# DEAD RECKONING: DETOURS
 
 **October 24, 1998. 17:42 PDT. Highway 9 is gone.**
 *No GPS. No cell service. No HUD bars. Just a 64 × 64 km storm-drenched Pacific Northwest valley, a paper USGS map, a flickering 6V torch, and a broken voice on **148.42 MHz**.*
@@ -21,13 +20,9 @@
 
 ---
 
-## Featured Moment — *The TrailBridge Approach*
+## Featured Moment: *The TrailBridge Approach*
 
-![The TrailBridge Approach — timber bridge glowing beneath sagging utility lines in Cascade midnight fog](Docs/media/trailbridge_approach.jpg)
-
-> *Wet gravel under heavy boots. Utility poles leaning into indigo Cascade mist, wire strung overhead toward a single warm lantern hanging beside the timber railing. Behind you is miles of dead pine. Across that bridge is whatever waited out the storm.*
-
-*The TrailBridge Approach* also opens every launch as the startup and loading backdrop — capturing the game's core promise: quiet scale, warm amber light punching through volumetric fog, zero waypoints, and the unsettling feeling that every mile north takes you deeper into a valley nobody ever truly cleared.
+![The TrailBridge Approach - timber bridge glowing beneath sagging utility lines in Cascade midnight fog](Docs/media/trailbridge_approach.jpg)
 
 ---
 
@@ -35,23 +30,20 @@
 
 You are **Forestry Unit-4**, a seasonal road-tech sent down the closed **Highway 9 Detour Shortcut** on an unsigned work order as an October front slams the Cascades. At **Kilometer 0**, the wooden detour barriers are already shattered *from the inside out*. A downed live power line drops across your hood. Smoke pours into the cab. Your seatbelt is jammed.
 
-When you kick the door open into the rain, your VHF receiver breaks squelch on **`148.42 MHz`** — off the official forestry band — telling you Highway 9 collapsed behind you. To make it out before winter seals the basin, you have to survive the cold, power **three ridge RF relay towers**, and reach **USGS Station HF-01** in the north.
+When you kick the door open into the rain, your VHF receiver breaks squelch on **`148.42 MHz`**, off of the official forestry band, telling you that Highway 9 collapsed behind you. To make it worse, winter is about to seal the basin. To get out now, you have to survive the cold, power **three ridge RF relay towers**, and reach the **USGS Station HF-01** in the north.
 
-*Or read the spilled logbooks closely enough to start asking why the voice on 148.42 never asked if you were hurt — and look for another way over the mountains.*
+
+||Or read the spilled logbooks closely enough to start asking why the voice on 148.42 never asked if you were hurt, and look for another way over the mountains.||
 
 ---
 
 ## Gameplay Clips
 
-| Cold Open — Km 0 Escape | Walking the Storm by Torchlight |
 | :---: | :---: |
 | ![Cold Open inside the wrecked cargo van](Docs/media/clip_cold_open.gif) | ![Walking through wet Cascade forest with halogen flashlight](Docs/media/clip_walk_torch.gif) |
-| *Unbuckle the jammed belt as smoke fills the cab and kick the door out into the storm.* | *One flickering 6V halogen beam against 64 × 64 km of rain, timber, and wind.* |
 
-| Outpost Investigation | Blight & What Waits Past the Treeline |
 | :---: | :---: |
 | ![Approaching and entering a darkened forestry outpost](Docs/media/clip_outpost.gif) | ![Blight tendril and woodland presence](Docs/media/clip_tendril_being.gif) |
-| *Generators, breaker panels, warm barrel stoves, and interrupted notes left in haste.* | *Dead vines lash across dry infected ground. Something else only watches from the dark.* |
 
 > *Animated clips above auto-play inline on GitHub. Download `v1.1.0` from [Releases](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.1.0) for full Forward+ Vulkan lighting, spatial audio, rain occlusion, and radio ambience.*
 
@@ -59,46 +51,33 @@ When you kick the door open into the rain, your VHF receiver breaks squelch on *
 
 ## What You Do in the Valley
 
-- **No Permanent HUD Bars — Live Diegetically:** You won't see floating health meters or glowing objective markers. Open your pack (`Tab`) to inspect your ECG strip, bleeding, sprained ankle, hypothermia stage, and **39 layered garments** — or judge flashlight battery straight from the beam shifting warm amber and flickering below 20%.
-- **Real Backcountry Navigation:** Set down your hand duffel (`H`) to free both hands, unfold a **1:24,000 / 1:50,000 paper USGS quad map** (`M`), mark hazards and routes in **red, blue, or yellow grease pencil**, follow carved tree blazes, and check your **lensatic compass** (`B`) — watching the needle drift over geomagnetic fault veins.
+- **No Permanent HUD Bars:** You won't see floating health meters or glowing objective markers. To know how you are, open your pack (`Tab`) to inspect your ECG strip, bleeding, sprained ankle, hypothermia stage, and **39 layered garments**, and judge flashlight battery straight from the beam shifting warm amber and flickering below 20%.
+- **Real Backcountry Navigation:** Set down your hand duffel (`H`) to free both hands, unfold a **1:24,000 / 1:50,000 paper USGS quad map** (`M`), mark hazards and routes in **red, blue, or yellow grease pencil**, follow carved tree blazes, and check your **lensatic compass** (`B`), watching the needle drift over geomagnetic fault veins.
 - **Survive the Front Rolling In:** Pack snow into your canteen, filter or purify raw creek water, cook hot alpine meals over pocket stoves or cabin woodstoves, patch soaked gear before hypothermia hits, and drop your heavy rucksack (`G`) when a ridge climb gets too steep.
-- **The 148.42 MHz Tactical Tradeoff:** Tune your **RF-1994 VHF transceiver** (`R`) across the forestry grid and `±0.01 MHz` vernier onto `148.42 MHz`. Turning the speaker up steadies your nerves in the dark — while masking footsteps, branches snapping, and static clicks around you.
-- **Two Worlds Inside One Basin:** Healthy **Green Islands** shelter birds, elk, deer, and foxes. Fault-split **Pale Bonewoods**, **Sulfur Ravines**, and **Mycorrhizal Sinkholes** fall dead silent — except for what lashes along the ground.
-- **Two Endings & Zero Hand-Holding:** Follow the voice on `148.42` through three relays toward **Station HF-01** — or search the northern rim carefully for the one quarantine gate that actually faces out.
-- **Full Desktop Presentation (`v1.1.0`):** *The TrailBridge Approach* boot splash & threaded loading screen with rotating compass spinner, custom compass-lantern app icon, custom `32×32` analog cursor, 4-slot saves, settings, accessibility scaling, and key remapping.
+- **The 148.42 MHz Tactical Tradeoff:** Tune your **RF-1994 VHF transceiver** (`R`) across the forestry grid and `±0.01 MHz` vernier onto `148.42 MHz`. Turning the speaker up steadies your nerves in the dark, whilst masking footsteps, branches snapping, and static clicks around you.
+- **Two Worlds Inside One Basin:** Healthy **Green Islands** shelter birds, elk, deer, and foxes. Fault-split **Pale Bonewoods**, **Sulfur Ravines**, and **Mycorrhizal Sinkholes** fall dead silent, except for what lashes along the ground.
+- **Two Endings & Zero Hand-Holding:** Follow the voice on `148.42` through three relays toward **Station HF-01**, or search the northern rim carefully for the one quarantine gate that actually faces out.
 
 ---
 
 ## Screenshot Gallery
 
-| Inside the Wreck — 17:42 PDT | Kilometers of Static — Dispatch on 148.42 |
-| :---: | :---: |
 | ![Inside the wrecked cargo van cab during cold open](Docs/media/cold_open_van_cab.jpg) | ![Forestry cargo van wreck at Km 0 with Dispatch subtitle](Docs/media/crash_site_dispatch.jpg) |
 
-| Lantern Trail Into the Mist | Backcountry A-Frame Camp |
-| :---: | :---: |
 | ![Lantern-lit trail curving into blue Cascade mist](Docs/media/lantern_trail_approach.jpg) | ![A-frame tent, fire pit, and supply crate in midnight fog](Docs/media/backcountry_camp_aframe.jpg) |
 
-| Dusk at a Safe House | Magnesium Road Flare |
-| :---: | :---: |
 | ![Safe house glowing warmly at dusk](Docs/media/safehouse_dusk.png) | ![Road flare illuminating a timber cabin in the rain](Docs/media/safehouse_flare.jpg) |
 
-| Woodstove, Quilt Cot & Warmth | Through the Outpost Window |
-| :---: | :---: |
 | ![Cabin interior with warm barrel stove and quilt cot](Docs/media/cabin_stove_cot.jpg) | ![Peering into an outpost cabin window with a medkit inside](Docs/media/outpost_window_medkit.jpg) |
 
-| Ridge RF Relay Compound | Packing Snow Under the Storm |
-| :---: | :---: |
 | ![RF relay tower compound bathed in blue night mist](Docs/media/relay_tower_compound.jpg) | ![Packing snow into canteen in twilight forest](Docs/media/snow_canteen_pack.jpg) |
 
-| Pack, ECG & 39 Clothing Layers (`Tab`) | Paper USGS Quad Map (`M`) |
-| :---: | :---: |
 | ![Diegetic inventory grid, ECG, clothing layers, and campcraft](Docs/media/inventory_pack.jpg) | ![Zoomable USGS paper map with hand-drawn grease pencil marks](Docs/media/usgs_map_marked.jpg) |
 
 <p align="center">
   <img src="Docs/media/field_logbook.jpg" alt="Recovered field logbook page and compass" width="76%" />
   <br />
-  <em>Recovered field logs &amp; interrupted radio memos — pieced together from 1962–1998.</em>
+  <em>Recovered field logs &amp; interrupted radio memos, pieced together from 1962–1998.</em>
 </p>
 
 ---
@@ -120,7 +99,7 @@ When you kick the door open into the rain, your VHF receiver breaks squelch on *
 | `1–4` | Quick-Slot Items |
 | `Esc` | Field Pause (Save/Load 4 Slots, Graphics, Audio, Accessibility, Keybinds, Credits) |
 
-*Full survival manual & field lore:* [Docs/PLAYER_GUIDE.md](Docs/PLAYER_GUIDE.md) · [Docs/STORY_BIBLE.md](Docs/STORY_BIBLE.md)
+*Full survival manual & field lore:* [Docs/PLAYER_GUIDE.md](Docs/PLAYER_GUIDE.md) · [Docs/STORY_BIBLE.md](Docs/STORY_BIBLE.md)344
 
 ---
 
