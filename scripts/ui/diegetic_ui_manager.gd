@@ -1,0 +1,538 @@
+class_name DiegeticUIManager
+extends CanvasLayer
+
+# Coordinates all diegetic HUD widgets, overlay sheets, dialogs, thumbnails, and focus navigation.
+# Owns sheet visibility, dependency wiring, and signal routing without holding panel implementation logic.
+
+enum ActiveSheet {
+	NONE,
+	BAG_INSPECT,
+	USGS_MAP,
+	LOGBOOK,
+	RADIO_FACE,
+}
+
+var active_sheet: int = ActiveSheet.NONE
+var compass_open: bool = false
+
+var _player: ThirdPersonPlayer
+var _inventory: SurvivalInventory
+var _clock: WorldClockWeather
+var _delta_store: ChunkDeltaStore
+var _blueprint: WorldBlueprint
+var _sampler: TerrainSampler
+var _origin: FloatingOrigin
+var _radio_music_ref: RadioMusicSystem = null
+var _strain_ref: MentalStrainSystem = null
+var _threats_ref: ThreatsSystem = null
+
+# Kept as compatibility alias for PauseMenuOverlay HUD visibility gating.
+var _hud_safe_frame: Control
+var _overlay_backdrop: ColorRect
+var _sheets_safe_frame: Control
+var _header_bar: HBoxContainer
+var _tab_map_btn: Button
+var _tab_inv_btn: Button
+var _tab_files_btn: Button
+var _tab_dots: Array[ColorRect] = []
+var _clock_meta_lbl: Label
+
+var _hud := UIGameplayHud.new()
+var _hotbar := UIInventoryHotbar.new()
+var _inv_view := UIInventoryView.new()
+var _map_panel := UIMapPanel.new()
+var _files_panel := UIFilesPanel.new()
+var _radio_panel := UIRadioPanel.new()
+var _inline_error := UIInlineErrorDialog.new()
+var _confirm_dialog := UIConfirmationDialog.new()
+var _thumb_studio: UIThumbnailStudio
+
+
+func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_clock: WorldClockWeather, p_store: ChunkDeltaStore, p_bp: WorldBlueprint, p_smp: TerrainSampler, p_org: FloatingOrigin) -> void:
+	_player = p_player
+	_inventory = p_inv
+	_clock = p_clock
+	_delta_store = p_store
+	_blueprint = p_bp
+	_sampler = p_smp
+	_origin = p_org
+	layer = 25
+
+	if _inventory != null:
+		_inventory.action_feedback.connect(_on_inventory_action_feedback)
+		_inventory.clothing_changed.connect(func():
+			if active_sheet == ActiveSheet.BAG_INSPECT:
+				_inv_view.refresh()
+		)
+		_inventory.vitals_changed.connect(_on_vitals_changed)
+		_inventory.equipped_changed.connect(_on_equipped_changed)
+		_inventory.hotbar_changed.connect(_on_hotbar_changed)
+
+	InputRebindService.ensure_actions()
+	_init_3d_thumbnail_studio()
+	_build_all_overlays()
+	_wire_sheet_focus_graphs()
+	if _map_panel.usgs_map != null:
+		_map_panel.usgs_map.setup(_blueprint, _sampler, _delta_store, _player, _origin, _inventory)
+
+	var vp := get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_update_responsive_layout):
+		vp.size_changed.connect(_update_responsive_layout)
+
+	var ui_state := UISettingsState.get_state()
+	if not ui_state.settings_changed.is_connected(apply_ui_accessibility):
+		ui_state.settings_changed.connect(apply_ui_accessibility)
+	if not ui_state.caption_emitted.is_connected(show_caption):
+		ui_state.caption_emitted.connect(show_caption)
+	var inp_svc := InputRebindService.get_service()
+	if not inp_svc.bindings_changed.is_connected(_on_input_bindings_changed):
+		inp_svc.bindings_changed.connect(_on_input_bindings_changed)
+	if not tree_exiting.is_connected(_on_overlays_exiting):
+		tree_exiting.connect(_on_overlays_exiting)
+
+	_update_responsive_layout()
+	apply_ui_accessibility()
+	_on_input_bindings_changed()
+
+
+func _on_overlays_exiting() -> void:
+	var ui_state := UISettingsState.get_state()
+	if ui_state.settings_changed.is_connected(apply_ui_accessibility):
+		ui_state.settings_changed.disconnect(apply_ui_accessibility)
+	if ui_state.caption_emitted.is_connected(show_caption):
+		ui_state.caption_emitted.disconnect(show_caption)
+	var inp_svc := InputRebindService.get_service()
+	if inp_svc.bindings_changed.is_connected(_on_input_bindings_changed):
+		inp_svc.bindings_changed.disconnect(_on_input_bindings_changed)
+
+
+func bind_late_systems(p_radio: RadioMusicSystem, p_strain: MentalStrainSystem, p_threats: ThreatsSystem) -> void:
+	_radio_music_ref = p_radio
+	_strain_ref = p_strain
+	_threats_ref = p_threats
+	if _radio_music_ref != null:
+		if not _radio_music_ref.broadcast_started.is_connected(_on_radio_broadcast_started):
+			_radio_music_ref.broadcast_started.connect(_on_radio_broadcast_started)
+		if not _radio_music_ref.broadcast_ended.is_connected(_on_radio_broadcast_ended):
+			_radio_music_ref.broadcast_ended.connect(_on_radio_broadcast_ended)
+	if _threats_ref != null and not _threats_ref.threat_caption.is_connected(_on_threat_caption):
+		_threats_ref.threat_caption.connect(_on_threat_caption)
+
+
+func show_interaction_prompt(visible_dot: bool, hint_text: String = "") -> void:
+	_hud.prompt.show_prompt(visible_dot, hint_text, active_sheet != ActiveSheet.NONE)
+
+
+func open_sheet(sheet: int) -> void:
+	if _inventory == null:
+		return
+	_confirm_dialog.close(false)
+	_inline_error.hide_error()
+	if sheet == ActiveSheet.USGS_MAP and _inventory.is_one_handed_restricted():
+		_on_inventory_action_feedback(false, "Hands full (carrying Duffel Bag). Press [%s] to set it down first." % InputRebindService.get_service().get_action_key_label("toggle_duffel"))
+		return
+
+	var prev_sheet: int = active_sheet
+	if active_sheet == sheet:
+		active_sheet = ActiveSheet.NONE
+	else:
+		active_sheet = sheet
+
+	var any_open: bool = active_sheet != ActiveSheet.NONE
+	if not any_open and prev_sheet != ActiveSheet.NONE:
+		_play_ui_audio("ui_close", -5.0)
+	elif any_open and prev_sheet == ActiveSheet.NONE:
+		_play_ui_audio("ui_open", -5.0)
+	elif any_open and prev_sheet != active_sheet:
+		_play_ui_audio("ui_tab", -5.0)
+	_overlay_backdrop.visible = any_open
+	_hud.set_visible(not any_open)
+	_inv_view.root.visible = (active_sheet == ActiveSheet.BAG_INSPECT)
+	_map_panel.panel.visible = (active_sheet == ActiveSheet.USGS_MAP)
+	_files_panel.panel.visible = (active_sheet == ActiveSheet.LOGBOOK)
+	_radio_panel.panel.visible = (active_sheet == ActiveSheet.RADIO_FACE)
+	_sync_header_tabs()
+
+	if _player != null:
+		_player.mouse_look_locked = any_open
+		if not DisplayServer.get_name().contains("headless") and not OS.has_environment("NO_MOUSE_CAPTURE"):
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if any_open else Input.MOUSE_MODE_CAPTURED
+
+	match active_sheet:
+		ActiveSheet.BAG_INSPECT:
+			_inv_view.refresh()
+			_inv_view.grid.focus_selected(_inv_view.selected_item_id)
+		ActiveSheet.USGS_MAP:
+			_play_ui_audio("paper_turn", -4.0)
+			if _map_panel.usgs_map != null:
+				_map_panel.usgs_map.on_map_opened()
+			_map_panel.refresh_lighting(_clock, _player, _inventory)
+			if not _map_panel.controls.tool_btns.is_empty():
+				_map_panel.controls.tool_btns[0].call_deferred("grab_focus")
+		ActiveSheet.LOGBOOK:
+			_files_panel.logbook.refresh(_delta_store, _tab_files_btn, true, _play_ui_audio)
+		ActiveSheet.RADIO_FACE:
+			_radio_panel.refresh(_inventory, _delta_store, _radio_music_ref)
+			if not _radio_panel.tune_btns.is_empty():
+				_radio_panel.tune_btns[0].call_deferred("grab_focus")
+
+
+func toggle_compass() -> void:
+	compass_open = _hud.compass.toggle(_inventory, _show_toast, _play_ui_audio)
+
+
+func open_latest_logbook_entry() -> void:
+	if _delta_store != null and not _delta_store.logbook_entries.is_empty():
+		_files_panel.logbook.selected_log_idx = _delta_store.logbook_entries.size() - 1
+	if active_sheet == ActiveSheet.LOGBOOK:
+		_files_panel.logbook.refresh(_delta_store, _tab_files_btn, true, _play_ui_audio)
+	else:
+		open_sheet(ActiveSheet.LOGBOOK)
+
+
+func request_studio_thumbnail(iid: String) -> void:
+	if _thumb_studio != null:
+		_thumb_studio.request_thumbnail(iid)
+
+
+func show_confirm_dialog(title: String, body_text: String, confirm_label: String, on_confirm: Callable) -> void:
+	_confirm_dialog.show_dialog(get_viewport(), title, body_text, confirm_label, on_confirm)
+
+
+func show_caption(speaker: String, text: String, category: String = "voice", duration: float = 3.2) -> void:
+	_hud.subtitles.show_caption(speaker, text, category, duration)
+
+
+func hide_broadcast_caption() -> void:
+	_hud.broadcast.hide_caption()
+
+
+func apply_ui_accessibility() -> void:
+	UIAccessibility.apply_backdrop_style(_overlay_backdrop)
+	_hud.apply_styles()
+	_hotbar.apply_style()
+	_inv_view.apply_styles()
+	_map_panel.apply_style()
+	_files_panel.apply_style()
+	_radio_panel.apply_style()
+	_inline_error.apply_style()
+	_confirm_dialog.apply_style()
+	UIAccessibility.refresh_tree(self)
+	_sync_header_tabs()
+	if active_sheet == ActiveSheet.BAG_INSPECT:
+		_inv_view.refresh()
+
+
+func _show_toast(msg: String, is_error: bool = false) -> void:
+	_hud.toast.show_toast(msg, is_error)
+
+
+func _input(event: InputEvent) -> void:
+	if active_sheet == ActiveSheet.NONE:
+		return
+	if event.is_echo() or not event.is_pressed():
+		return
+
+	var vp := get_viewport()
+	if _confirm_dialog.handle_input(event, vp):
+		return
+
+	if event.is_action_pressed("ui_sheet_close"):
+		open_sheet(ActiveSheet.NONE)
+		vp.set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_sheet_prev"):
+		_cycle_header_tab(-1)
+		vp.set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_sheet_next"):
+		if active_sheet == ActiveSheet.BAG_INSPECT and Input.is_key_pressed(KEY_SHIFT):
+			_inv_view.trigger_item_action(_inv_view.selected_item_id)
+		else:
+			_cycle_header_tab(1)
+		vp.set_input_as_handled()
+		return
+
+	if active_sheet == ActiveSheet.BAG_INSPECT and event.is_action_pressed("ui_drop_item"):
+		_inv_view.request_drop_item(_inv_view.selected_item_id)
+		vp.set_input_as_handled()
+		return
+
+	if event.is_action_pressed("ui_activate_item"):
+		var fo: Control = vp.gui_get_focus_owner()
+		if fo is Button:
+			var is_builtin_accept: bool = (event is InputEventKey and ((event as InputEventKey).keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]))
+			if not is_builtin_accept:
+				(fo as Button).pressed.emit()
+				vp.set_input_as_handled()
+			return
+		elif active_sheet == ActiveSheet.BAG_INSPECT:
+			_inv_view.trigger_item_action(_inv_view.selected_item_id)
+			vp.set_input_as_handled()
+			return
+
+	if event is InputEventKey:
+		var nav_side: int = -1
+		match (event as InputEventKey).keycode:
+			KEY_A: nav_side = SIDE_LEFT
+			KEY_D: nav_side = SIDE_RIGHT
+			KEY_W: nav_side = SIDE_TOP
+			KEY_S: nav_side = SIDE_BOTTOM
+		if nav_side >= 0:
+			var fo: Control = vp.gui_get_focus_owner()
+			if fo == null:
+				if active_sheet == ActiveSheet.BAG_INSPECT:
+					_inv_view.grid.focus_selected(_inv_view.selected_item_id)
+			else:
+				var next_ctrl := fo.find_valid_focus_neighbor(nav_side as Side)
+				if next_ctrl != null:
+					next_ctrl.grab_focus()
+			vp.set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	if _thumb_studio != null:
+		_thumb_studio.step_queue()
+	_hud.tick(delta)
+	_hotbar.update_visibility(active_sheet == ActiveSheet.NONE, _player != null and not _player.controls_locked, _inventory, _get_item_icon)
+	if _clock_meta_lbl != null and _clock != null and active_sheet != ActiveSheet.NONE:
+		_clock_meta_lbl.text = "%s  ·  %s  ·  %s" % [_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string()]
+	_hud.compass.update(_player, _origin, _sampler, _strain_ref)
+	if active_sheet == ActiveSheet.RADIO_FACE:
+		_radio_panel.refresh(_inventory, _delta_store, _radio_music_ref)
+	if active_sheet == ActiveSheet.BAG_INSPECT:
+		_inv_view.medical.tick_ecg(delta)
+	if active_sheet == ActiveSheet.USGS_MAP:
+		_map_panel.refresh_lighting(_clock, _player, _inventory)
+
+
+func _cycle_header_tab(dir: int) -> void:
+	var order: Array[int] = [ActiveSheet.USGS_MAP, ActiveSheet.BAG_INSPECT, ActiveSheet.LOGBOOK]
+	var idx: int = order.find(active_sheet)
+	if idx == -1:
+		idx = 1
+	var next_idx: int = posmod(idx + dir, order.size())
+	var target: int = order[next_idx]
+	if target == ActiveSheet.USGS_MAP and _inventory != null and _inventory.is_one_handed_restricted():
+		_show_toast("Map requires both hands. [H] Drop Duffel first.")
+		next_idx = posmod(next_idx + dir, order.size())
+		target = order[next_idx]
+	open_sheet(target)
+
+
+func _sync_header_tabs() -> void:
+	if _tab_map_btn == null:
+		return
+	var tabs := [ActiveSheet.USGS_MAP, ActiveSheet.BAG_INSPECT, ActiveSheet.LOGBOOK]
+	DetourUITheme.style_tab_button(_tab_map_btn, active_sheet == ActiveSheet.USGS_MAP)
+	DetourUITheme.style_tab_button(_tab_inv_btn, active_sheet == ActiveSheet.BAG_INSPECT)
+	DetourUITheme.style_tab_button(_tab_files_btn, active_sheet == ActiveSheet.LOGBOOK or active_sheet == ActiveSheet.RADIO_FACE)
+	for i in range(mini(3, _tab_dots.size())):
+		var is_cur: bool = (active_sheet == tabs[i]) or (i == 2 and active_sheet == ActiveSheet.RADIO_FACE)
+		_tab_dots[i].color = DetourUITheme.C_BONE if is_cur else Color(0.42, 0.45, 0.48, 0.65)
+		_tab_dots[i].custom_minimum_size = Vector2(6, 6) if is_cur else Vector2(4, 4)
+
+
+func _build_all_overlays() -> void:
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	_hud.build(root)
+	_hud_safe_frame = _hud.safe_frame
+	_hotbar.build(_hud.bottom_stack)
+
+	_overlay_backdrop = ColorRect.new()
+	_overlay_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_overlay_backdrop.color = DetourUITheme.C_VIGNETTE
+	_overlay_backdrop.visible = false
+	root.add_child(_overlay_backdrop)
+
+	_sheets_safe_frame = Control.new()
+	_sheets_safe_frame.name = "SheetsSafeFrame"
+	_overlay_backdrop.add_child(_sheets_safe_frame)
+
+	_build_sheet_header()
+
+	_inv_view.build(_sheets_safe_frame, _inventory, _player, _clock, _delta_store, {
+		"confirm": show_confirm_dialog,
+		"feedback": _on_inventory_action_feedback,
+		"sfx": _play_ui_audio,
+		"icon": _get_item_icon,
+		"req_thumb": request_studio_thumbnail,
+		"compass_open": func() -> bool: return compass_open,
+	})
+	_inv_view.open_radio_requested.connect(func(): active_sheet = ActiveSheet.NONE; open_sheet(ActiveSheet.RADIO_FACE))
+	_inv_view.close_sheet_requested.connect(func(): open_sheet(ActiveSheet.NONE))
+	_inv_view.toggle_compass_requested.connect(toggle_compass)
+
+	_map_panel.build(_sheets_safe_frame, _show_toast, show_confirm_dialog, _on_inventory_action_feedback, _play_ui_audio, _delta_store)
+	_files_panel.build(_sheets_safe_frame)
+	_files_panel.logbook.radio_jump_requested.connect(func(): active_sheet = ActiveSheet.NONE; open_sheet(ActiveSheet.RADIO_FACE))
+	_radio_panel.build(
+		_sheets_safe_frame,
+		_inventory,
+		_player,
+		_show_toast,
+		func(): _radio_panel.refresh(_inventory, _delta_store, _radio_music_ref),
+		func() -> RadioMusicSystem: return _radio_music_ref
+	)
+	_inline_error.build(_sheets_safe_frame)
+	_confirm_dialog.build(_overlay_backdrop, _play_ui_audio)
+
+
+func _build_sheet_header() -> void:
+	var top_vbox := VBoxContainer.new()
+	top_vbox.anchor_left = 0.22
+	top_vbox.anchor_right = 0.78
+	top_vbox.anchor_top = 0.015
+	top_vbox.anchor_bottom = 0.105
+	top_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	top_vbox.add_theme_constant_override("separation", 4)
+	_sheets_safe_frame.add_child(top_vbox)
+
+	_header_bar = HBoxContainer.new()
+	_header_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	_header_bar.add_theme_constant_override("separation", 22)
+	top_vbox.add_child(_header_bar)
+
+	var q_wrap := HBoxContainer.new()
+	q_wrap.add_theme_constant_override("separation", 6)
+	q_wrap.add_child(DetourUITheme.make_action_badge("ui_sheet_prev", 24.0))
+	_tab_map_btn = Button.new()
+	_tab_map_btn.text = "MAP"
+	_tab_map_btn.pressed.connect(func(): active_sheet = ActiveSheet.NONE; open_sheet(ActiveSheet.USGS_MAP))
+	q_wrap.add_child(_tab_map_btn)
+	_header_bar.add_child(q_wrap)
+
+	_tab_inv_btn = Button.new()
+	_tab_inv_btn.text = "INVENTORY"
+	_tab_inv_btn.pressed.connect(func(): active_sheet = ActiveSheet.NONE; open_sheet(ActiveSheet.BAG_INSPECT))
+	_header_bar.add_child(_tab_inv_btn)
+
+	var e_wrap := HBoxContainer.new()
+	e_wrap.add_theme_constant_override("separation", 6)
+	_tab_files_btn = Button.new()
+	_tab_files_btn.text = "FILES"
+	_tab_files_btn.pressed.connect(func(): active_sheet = ActiveSheet.NONE; open_sheet(ActiveSheet.LOGBOOK))
+	e_wrap.add_child(_tab_files_btn)
+	e_wrap.add_child(DetourUITheme.make_action_badge("ui_sheet_next", 24.0))
+	_header_bar.add_child(e_wrap)
+
+	var dot_row := HBoxContainer.new()
+	dot_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	dot_row.add_theme_constant_override("separation", 10)
+	top_vbox.add_child(dot_row)
+	for _di in range(3):
+		var d := ColorRect.new()
+		d.custom_minimum_size = Vector2(5, 5)
+		d.color = DetourUITheme.C_DIM
+		dot_row.add_child(d)
+		_tab_dots.append(d)
+
+	_clock_meta_lbl = Label.new()
+	_clock_meta_lbl.anchor_left = 0.72
+	_clock_meta_lbl.anchor_right = 0.985
+	_clock_meta_lbl.anchor_top = 0.025
+	_clock_meta_lbl.anchor_bottom = 0.090
+	_clock_meta_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_clock_meta_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	DetourUITheme.style_label(_clock_meta_lbl, DetourUITheme.FONT_TECH, 12, DetourUITheme.C_DIM)
+	_sheets_safe_frame.add_child(_clock_meta_lbl)
+
+
+func _init_3d_thumbnail_studio() -> void:
+	_thumb_studio = UIThumbnailStudio.new()
+	_thumb_studio.name = "ItemThumbnailStudio"
+	add_child(_thumb_studio)
+	_thumb_studio.thumbnail_ready.connect(func(iid: String, tex: Texture2D):
+		if active_sheet == ActiveSheet.BAG_INSPECT:
+			_inv_view.on_thumbnail_ready(iid, tex)
+	)
+	_thumb_studio.initialize(_inventory)
+
+
+func _get_item_icon(iid: String) -> Texture2D:
+	if _thumb_studio != null:
+		return _thumb_studio.get_item_icon(iid)
+	return DetourUITheme.icon_tex(String(UIThumbnailQueue.FALLBACK_SVG.get(iid, "backpack.svg")))
+
+
+func _on_vitals_changed() -> void:
+	if active_sheet == ActiveSheet.BAG_INSPECT:
+		_inv_view.refresh()
+
+
+func _on_equipped_changed(_item_id: String, _slot_idx: int) -> void:
+	_hotbar.refresh(_inventory, _get_item_icon)
+	if _hotbar.strip != null and active_sheet == ActiveSheet.NONE:
+		_hotbar.strip.visible = true
+		_hotbar.strip.modulate.a = 1.0
+		_hotbar.flash_timer = 2.8
+	if active_sheet == ActiveSheet.BAG_INSPECT:
+		_inv_view.refresh()
+
+
+func _on_hotbar_changed() -> void:
+	_hotbar.refresh(_inventory, _get_item_icon)
+	if active_sheet == ActiveSheet.BAG_INSPECT:
+		_inv_view.refresh()
+
+
+func _on_inventory_action_feedback(ok: bool, msg: String) -> void:
+	if ok:
+		_inline_error.hide_error()
+		if msg != "":
+			_show_toast(msg, false)
+	else:
+		_play_ui_audio("ui_error", -4.0)
+		if active_sheet != ActiveSheet.NONE:
+			_inline_error.show_error(msg)
+		else:
+			_show_toast(msg, true)
+
+
+func _on_radio_broadcast_started(_freq: float, speaker: String, text: String, is_anomaly: bool) -> void:
+	_hud.broadcast.show_radio_broadcast(speaker, text, is_anomaly)
+
+
+func _on_radio_broadcast_ended() -> void:
+	_hud.broadcast.on_broadcast_ended()
+
+
+func _on_threat_caption(speaker: String, text: String) -> void:
+	_hud.broadcast.show_threat(speaker, text)
+
+
+func _play_ui_audio(tag: String, vol_db: float = -4.0) -> void:
+	var parent_n: Node = get_parent()
+	if parent_n != null and parent_n.get("world_audio") != null:
+		var wa: WorldAudioController = parent_n.get("world_audio") as WorldAudioController
+		if wa != null:
+			wa.play_ui_sfx(tag, vol_db)
+
+
+func _update_responsive_layout() -> void:
+	UIAccessibility.update_safe_frames(get_viewport(), _sheets_safe_frame, _hud.safe_frame)
+
+
+func _on_input_bindings_changed() -> void:
+	DetourUITheme.refresh_action_badges(self)
+	_files_panel.logbook.refresh_radio_label()
+	_hotbar.refresh(_inventory, _get_item_icon)
+	if _inventory != null:
+		_inv_view.refresh()
+
+
+func _wire_sheet_focus_graphs() -> void:
+	UIFocusManager.wire_sheet_graphs(
+		self,
+		_tab_map_btn,
+		_tab_inv_btn,
+		_tab_files_btn,
+		_inv_view.get_focus_refs(),
+		_map_panel.controls.get_focus_refs(),
+		_radio_panel.get_focus_refs(),
+		_play_ui_audio
+	)

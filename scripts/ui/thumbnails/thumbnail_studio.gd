@@ -1,29 +1,25 @@
-class_name ItemThumbnailStudio
+class_name UIThumbnailStudio
 extends Node
 
-# Dedicated off-screen 3D studio renderer for inventory item and garment thumbnails.
-# Uses an isolated SubViewport (own_world_3d = true) so studio lights never affect gameplay.
+# Off-screen isolated 3D studio viewport rendering item and garment thumbnails asynchronously.
 
 signal thumbnail_ready(item_id: String, texture: Texture2D)
 
-var _thumb_vp: SubViewport
-var _thumb_cam: Camera3D
-var _thumb_stage: Node3D
-var _thumb_cache: Dictionary = {}
-var _thumb_queue: Array[Dictionary] = []
-var _thumb_inflight: Dictionary = {}
-var _thumb_wait_frames: int = 0
+var queue_state := UIThumbnailQueue.new()
+var _vp: SubViewport
+var _cam: Camera3D
+var _stage: Node3D
 
 
 func initialize(inventory: SurvivalInventory = null) -> void:
-	if _thumb_vp != null:
+	if _vp != null:
 		return
-	_thumb_vp = SubViewport.new()
-	_thumb_vp.size = Vector2i(160, 160)
-	_thumb_vp.transparent_bg = true
-	_thumb_vp.own_world_3d = true
-	_thumb_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	add_child(_thumb_vp)
+	_vp = SubViewport.new()
+	_vp.size = Vector2i(160, 160)
+	_vp.transparent_bg = true
+	_vp.own_world_3d = true
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_vp)
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
@@ -32,31 +28,31 @@ func initialize(inventory: SurvivalInventory = null) -> void:
 	env.ambient_light_energy = 1.90
 	var we := WorldEnvironment.new()
 	we.environment = env
-	_thumb_vp.add_child(we)
+	_vp.add_child(we)
 
 	var key_lt := DirectionalLight3D.new()
 	key_lt.rotation_degrees = Vector3(-42, 34, 0)
 	key_lt.light_energy = 2.15
-	_thumb_vp.add_child(key_lt)
+	_vp.add_child(key_lt)
 
 	var fill_lt := DirectionalLight3D.new()
 	fill_lt.rotation_degrees = Vector3(-12, 165, 0)
 	fill_lt.light_energy = 1.35
-	_thumb_vp.add_child(fill_lt)
+	_vp.add_child(fill_lt)
 
 	var rim_lt := DirectionalLight3D.new()
 	rim_lt.rotation_degrees = Vector3(22, -145, 0)
 	rim_lt.light_color = Color(0.78, 0.88, 1.0)
 	rim_lt.light_energy = 1.25
-	_thumb_vp.add_child(rim_lt)
+	_vp.add_child(rim_lt)
 
-	_thumb_cam = Camera3D.new()
-	_thumb_cam.fov = 34.0
-	_thumb_cam.transform = Transform3D(Basis.looking_at(Vector3(0.0, -0.20, -2.30), Vector3.UP), Vector3(0.0, 0.20, 2.30))
-	_thumb_vp.add_child(_thumb_cam)
+	_cam = Camera3D.new()
+	_cam.fov = 34.0
+	_cam.transform = Transform3D(Basis.looking_at(Vector3(0.0, -0.20, -2.30), Vector3.UP), Vector3(0.0, 0.20, 2.30))
+	_vp.add_child(_cam)
 
-	_thumb_stage = Node3D.new()
-	_thumb_vp.add_child(_thumb_stage)
+	_stage = Node3D.new()
+	_vp.add_child(_stage)
 
 	for iid in [
 		"flashlight", "ration", "water", "canteen", "medkit", "flare", "battery", "compass",
@@ -74,46 +70,35 @@ func initialize(inventory: SurvivalInventory = null) -> void:
 
 
 func request_thumbnail(iid: String) -> void:
-	if iid == "" or _thumb_cache.has(iid) or not ItemRegistry.has_item(iid):
-		return
-	for q in _thumb_queue:
-		if String(q.get("id", "")) == iid:
-			return
-	if String(_thumb_inflight.get("id", "")) == iid:
-		return
-	_thumb_queue.append({"id": iid})
+	queue_state.enqueue(iid)
 
 
-func get_cached_texture(iid: String) -> Texture2D:
-	return _thumb_cache.get(iid, null) as Texture2D
-
-
-func has_cached(iid: String) -> bool:
-	return _thumb_cache.has(iid)
+func get_item_icon(iid: String) -> Texture2D:
+	return queue_state.get_icon(iid)
 
 
 func step_queue() -> void:
 	if DisplayServer.get_name().contains("headless"):
-		_thumb_queue.clear()
+		queue_state.clear_pending()
 		return
-	if not _thumb_inflight.is_empty():
-		_thumb_wait_frames -= 1
-		if _thumb_wait_frames <= 0:
-			var iid: String = String(_thumb_inflight["id"])
-			var tex_img: Image = _thumb_vp.get_texture().get_image()
+	if not queue_state.inflight.is_empty():
+		queue_state.wait_frames -= 1
+		if queue_state.wait_frames <= 0:
+			var iid: String = String(queue_state.inflight["id"])
+			var tex_img: Image = _vp.get_texture().get_image()
 			if tex_img != null and not tex_img.is_empty() and _image_has_visible_pixels(tex_img):
 				var tex := ImageTexture.create_from_image(tex_img)
-				_thumb_cache[iid] = tex
+				queue_state.cache[iid] = tex
 				thumbnail_ready.emit(iid, tex)
-			_thumb_inflight.clear()
+			queue_state.inflight.clear()
 		return
 
-	if _thumb_queue.is_empty() or _thumb_stage == null:
+	if queue_state.queue.is_empty() or _stage == null:
 		return
 
-	var next_item: Dictionary = _thumb_queue.pop_front()
+	var next_item: Dictionary = queue_state.queue.pop_front()
 	var item_id: String = String(next_item["id"])
-	for c in _thumb_stage.get_children():
+	for c in _stage.get_children():
 		c.queue_free()
 
 	var studio_spec: Dictionary = ItemRegistry.get_studio_spec(item_id)
@@ -121,12 +106,12 @@ func step_queue() -> void:
 	if model_root == null:
 		return
 	var pivot := Node3D.new()
-	_thumb_stage.add_child(pivot)
+	_stage.add_child(pivot)
 	pivot.add_child(model_root)
 	_center_and_frame_studio_node(pivot, model_root, studio_spec)
-	_thumb_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	_thumb_inflight = next_item
-	_thumb_wait_frames = 2
+	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	queue_state.inflight = next_item
+	queue_state.wait_frames = 2
 
 
 func _image_has_visible_pixels(tex_img: Image) -> bool:
