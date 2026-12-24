@@ -1,0 +1,43 @@
+Dead Reckoning — The Detour: Cascade Exclusion Zone
+Copyright (C) 2026 Koundinya-Git
+Repository: https://github.com/KoundinyaG-7313/Dead_Reckoning
+
+LICENSE
+Original source code, scenes, shaders, narrative writing, and documentation
+in this repository are licensed under the GNU General Public License,
+Version 3 (GPL-3.0-only). See LICENSE for the full license text.
+
+ADDITIONAL TERMS UNDER GNU GPLv3 SECTION 7
+These additional terms supplement the GNU GPLv3 under Section 7(b), 7(c),
+and 7(e) and apply to all distributions, forks, ports, remakes, and
+recreations containing this Work or any portion of its original code or
+design:
+
+1. Mandatory Main-Screen Attribution (GPLv3 Section 7(b)):
+   No redistribution, fork, port, or recreation of Dead Reckoning is
+   permitted without clear, prominent attribution displayed directly on
+   its main / title screen (and in its Appropriate Legal Notices / Credits
+   screen) crediting:
+     "Based on Dead Reckoning — The Detour: Cascade Exclusion Zone
+      by Koundinya-Git (https://github.com/KoundinyaG-7313/Dead_Reckoning)"
+
+2. Preservation of Notices & Origin (GPLv3 Section 7(b) and 7(c)):
+   All copyright notices, LICENSE, NOTICE, TERMS_AND_CONDITIONS.md, and
+   third-party CC0 / MIT / CC BY 4.0 attributions must remain intact.
+   Modified versions and derivative works must clearly state that they
+   have been modified and must not misrepresent their origin as an
+   official release by Koundinya-Git.
+
+3. No Endorsement or Trademark Grant (GPLv3 Section 7(e)):
+   This license does not grant permission to use the name "Koundinya-Git",
+   the callsign "Forestry Unit-4" branding, or the title "Dead Reckoning —
+   The Detour" to endorse or imply official affiliation with derivative
+   works or commercial recreations.
+
+THIRD-PARTY ASSETS
+Models, textures, characters, wildlife, sound effects, and music under
+assets/ are NOT governed by GPL-3.0; they retain their original licenses
+(primarily CC0 1.0 Universal Public Domain). The bundled Sky3D addon and
+MoonMap texture are MIT-licensed, and the ESO Milky Way panorama is
+CC BY 4.0. See TERMS_AND_CONDITIONS.md, Docs/ASSET_LICENSES.md, and
+assets/audio/CREDITS.txt for complete attributions.
