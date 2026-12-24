@@ -41,7 +41,7 @@ Full mechanics and survival tips live in [Docs/PLAYER_GUIDE.md](Docs/PLAYER_GUID
 
 ## Running from Source
 
-- **Requirements:** Godot **4.7 / 4.8+** with **Forward+ (Vulkan)** support.
+- **Requirements:** Godot **4.8+** with **Forward+ (Vulkan)** support.
   - *Tip for entry-level GPUs (e.g., GeForce MX450 / Iris Xe):* Open **Settings → Graphics** and switch preset to **Medium** or **Low**, or launch at `1280×720`.
 - **Run in editor or CLI:**
   ```bash
@@ -84,4 +84,4 @@ DeadReckoning/
 
 ## Credits & Licensing
 
-All third-party 3D models, characters, wildlife, PBR textures, UI fonts/icons, sound effects, and music tracks in `assets/` are **CC0 1.0 Universal (Public Domain)** from Poly Haven, Quaternius, Kenney, MakeHuman/CharacterCreator, Nox Sound Design, and OpenGameArt. See [Docs/ASSET_LICENSES.md](Docs/ASSET_LICENSES.md) and [assets/audio/CREDITS.txt](assets/audio/CREDITS.txt) for complete attribution.
+All third-party 3D models, characters, wildlife, PBR textures, UI sound effects, and music tracks in `assets/` are **CC0 1.0 Universal (Public Domain)** from Poly Haven, Innerscene Corp, Quaternius, Kenney, MakeHuman/CharacterCreator, Nox Sound Design, and OpenGameArt. The bundled `Sky3D` addon and moon map are licensed under **MIT**, and the Milky Way sky panorama (`ESO / S. Brunier`) is licensed under **CC BY 4.0**. See [Docs/ASSET_LICENSES.md](Docs/ASSET_LICENSES.md) and [assets/audio/CREDITS.txt](assets/audio/CREDITS.txt) for complete attribution and license notices.

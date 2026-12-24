@@ -13,8 +13,8 @@ static func build_credits_bbcode() -> String:
 
 	lines.append("[color=#f0ad38][b]DESIGN, SYSTEMS & SCORE[/b][/color]")
 	lines.append("  • Protagonist & Tone: Forestry Unit-4 · 64 × 64 km Cascade Basin · 1:1 Real-Time Simulation")
-	lines.append("  • Music Score: Sourced CC0 Ambient & Horror Tracks (CC0 Ambient & Horror Score — see assets/audio/CREDITS.txt)")
-	lines.append("  • Diegetic World Engine: Godot 4.7 Forward+ · Sky3D · Planar Mirrors · Spatial Audio\n")
+	lines.append("  • Music Score: Sourced CC0 Ambient & Horror Tracks (see assets/audio/CREDITS.txt)")
+	lines.append("  • Diegetic World Engine: Godot 4.8 Forward+ · Sky3D (MIT) · Planar Mirrors · Spatial Audio\n")
 
 	lines.append("[color=#f0ad38][b]3D MODELS, TERRAIN & TEXTURES (FROM DOCS/ASSET_LICENSES.MD)[/b][/color]")
 	var doc_text := _read_text("res://Docs/ASSET_LICENSES.md")
@@ -23,7 +23,7 @@ static func build_credits_bbcode() -> String:
 			var s := raw_line.strip_edges()
 			if s.is_empty() or s.begins_with("#"):
 				continue
-			if s.begins_with("1.") or s.begins_with("2.") or s.begins_with("3.") or s.begins_with("4."):
+			if s.length() >= 2 and s[0] >= "1" and s[0] <= "9" and s[1] == ".":
 				lines.append("[b]%s[/b]" % _escape_bbcode(s))
 			elif s.begins_with("- "):
 				var trimmed := s.substr(2)

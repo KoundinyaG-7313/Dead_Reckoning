@@ -370,7 +370,8 @@ func _build_controls_page(parent: Control) -> Control:
 
 	vb.add_child(DetourUITheme.make_hairline(520.0, Color(0.55, 0.60, 0.65, 0.25)))
 
-	var kb_hdr := Label.new(); kb_hdr.text = "KEYBINDINGS (SELECT ACTION THEN PRESS NEW KEY · F8 RESERVED)"
+	var kb_hdr := Label.new()
+	kb_hdr.text = "KEYBINDINGS (SELECT ACTION THEN PRESS NEW KEY · F8 RESERVED)" if OS.is_debug_build() else "KEYBINDINGS (SELECT ACTION THEN PRESS NEW KEY)"
 	DetourUITheme.style_label(kb_hdr, DetourUITheme.FONT_TECH, 12, DetourUITheme.C_CAUTION_AMBER)
 	vb.add_child(kb_hdr)
 
