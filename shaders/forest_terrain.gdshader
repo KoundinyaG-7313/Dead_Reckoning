@@ -51,7 +51,7 @@ void fragment() {
 	float w_mud = clamp(COLOR.r + (break_n - 0.5) * 0.22 * step(0.04, COLOR.r), 0.0, 1.0);
 	float w_leaf = clamp(COLOR.g + (break_n - 0.5) * 0.35 * step(0.05, COLOR.g), 0.0, 1.0);
 	float w_wet = clamp(COLOR.b, 0.0, 1.0);
-	float w_rock = smoothstep(0.90, 0.72, v_world_ny);
+	float w_rock = 1.0 - smoothstep(0.72, 0.90, v_world_ny);
 
 	vec3 a_floor = texture(floor_albedo, uv_main).rgb * 0.92;
 	vec3 n_floor = texture(floor_normal, uv_main).rgb;

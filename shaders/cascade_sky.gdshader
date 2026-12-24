@@ -91,7 +91,7 @@ vec3 compute_starfield(vec3 dir, float night_vis) {
 	if (rnd1.x > 0.9925) {
 		vec3 center = normalize(cell1 + 0.5 + (rnd1 - 0.5) * 0.45);
 		float d = length(sdir - center) * 190.0;
-		float mag = smoothstep(0.32, 0.0, d);
+		float mag = 1.0 - smoothstep(0.0, 0.32, d);
 		float twinkle = 0.78 + 0.22 * sin(TIME * (1.8 + rnd1.y * 4.5) + rnd1.z * 62.8);
 		vec3 tint = mix(vec3(0.78, 0.86, 1.0), vec3(1.0, 0.88, 0.72), rnd1.z);
 		stars += tint * mag * mag * twinkle * 1.45;
@@ -102,7 +102,7 @@ vec3 compute_starfield(vec3 dir, float night_vis) {
 	if (rnd2.x > 0.990) {
 		vec3 center2 = normalize(cell2 + 0.5 + (rnd2 - 0.5) * 0.42);
 		float d2 = length(sdir - center2) * 340.0;
-		float mag2 = smoothstep(0.34, 0.0, d2);
+		float mag2 = 1.0 - smoothstep(0.0, 0.34, d2);
 		stars += vec3(0.75, 0.82, 0.95) * mag2 * mag2 * 0.55;
 	}
 
@@ -128,7 +128,7 @@ vec3 compute_aurora(vec3 dir, float strength) {
 	}
 	vec2 uv = vec2(dir.x / max(0.25, -dir.z + 0.35), dir.y * 2.8);
 	float wave = fbm2(vec2(uv.x * 2.4 + TIME * 0.025, uv.y * 0.8 - TIME * 0.018));
-	float curtain = smoothstep(0.46, 0.76, wave) * smoothstep(0.05, 0.18, dir.y) * smoothstep(0.62, 0.22, dir.y);
+	float curtain = smoothstep(0.46, 0.76, wave) * smoothstep(0.05, 0.18, dir.y) * (1.0 - smoothstep(0.22, 0.62, dir.y));
 	float rays = 0.65 + 0.35 * sin(uv.x * 16.0 + wave * 6.0 + TIME * 0.35);
 	vec3 green_band = vec3(0.10, 0.62, 0.42);
 	vec3 violet_top = vec3(0.34, 0.16, 0.48);
@@ -207,7 +207,7 @@ void sky() {
 				vec3 sph_n = normalize(m_right * local_xy.x + m_up * local_xy.y - m_dir * z_sph);
 				float phase_lit = smoothstep(-0.08, 0.18, dot(sph_n, s_dir));
 				float maria = 0.84 + 0.16 * value_noise(local_xy * 3.8 + vec2(2.4, 1.7));
-				float edge = smoothstep(1.0, 0.84, r2);
+				float edge = 1.0 - smoothstep(0.84, 1.0, r2);
 				vec3 lit_moon = vec3(0.90, 0.93, 0.98) * maria * 1.65;
 				vec3 earthshine = vec3(0.05, 0.07, 0.11) * maria;
 				vec3 moon_col = mix(earthshine, lit_moon, phase_lit);

@@ -55,7 +55,7 @@ void fragment() {
 
 	// Subtle shoreline / rock-contact foam edge
 	float r_tex = texture(rough_tex, uv_a * 0.85).r;
-	float foam = smoothstep(0.32, 0.02, water_depth) * smoothstep(0.35, 0.72, r_tex) * 0.65;
+	float foam = (1.0 - smoothstep(0.02, 0.32, water_depth)) * smoothstep(0.35, 0.72, r_tex) * 0.65;
 
 	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 4.5);
 	vec3 body_col = mix(shallow_color.rgb, deep_color.rgb, absorb);

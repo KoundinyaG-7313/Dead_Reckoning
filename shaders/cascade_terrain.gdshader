@@ -40,32 +40,33 @@ float hash21(vec2 p) {
 }
 
 float value_noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	float a = hash21(i);
-	float b = hash21(i + vec2(1.0, 0.0));
-	float c = hash21(i + vec2(0.0, 1.0));
-	float d = hash21(i + vec2(1.0, 1.0));
-	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+	// Continuous rotated trigonometric fBM — zero floor() grid cells or driver hash discontinuities
+	vec2 q = mat2(vec2(0.80, -0.60), vec2(0.60, 0.80)) * p;
+	float n = sin(q.x * 1.73 + 0.41) * cos(q.y * 1.91 - 0.37) * 0.42;
+	vec2 q2 = mat2(vec2(0.54, 0.84), vec2(-0.84, 0.54)) * p;
+	n += sin(q2.x * 3.47 + 1.13) * cos(q2.y * 3.13 + 0.67) * 0.28;
+	vec2 q3 = mat2(vec2(-0.42, 0.91), vec2(-0.91, -0.42)) * p;
+	n += sin(q3.x * 6.81 - 0.82) * cos(q3.y * 6.19 + 1.94) * 0.14;
+	return clamp(0.5 + n * 0.62, 0.0, 1.0);
 }
 
-// Procedural concentric raindrop ripple normal perturbation for puddles
+// Procedural concentric raindrop ripple normal perturbation for puddles (smoothly windowed inside cell)
 vec2 compute_rain_ripples(vec2 uv, float t) {
 	vec2 total = vec2(0.0);
 	for (int layer = 0; layer < 2; layer++) {
 		vec2 p = uv * (layer == 0 ? 1.0 : 1.73) + vec2(float(layer) * 3.17, float(layer) * 7.41);
 		vec2 cell = floor(p);
 		vec2 f = fract(p) - 0.5;
+		float cell_fade = 1.0 - smoothstep(0.28, 0.49, max(abs(f.x), abs(f.y)));
 		float rnd = hash21(cell);
 		float phase = fract(t * (0.85 + rnd * 0.45) + rnd * 6.2831);
-		vec2 center = (vec2(hash21(cell + 19.1), hash21(cell + 47.7)) - 0.5) * 0.45;
+		vec2 center = (vec2(hash21(cell + 19.1), hash21(cell + 47.7)) - 0.5) * 0.34;
 		vec2 dvec = f - center;
 		float dist = length(dvec);
-		float radius = phase * 0.46;
-		float ring = exp(-pow((dist - radius) * 26.0, 2.0)) * sin((dist - radius) * 48.0);
-		float fade = (1.0 - phase) * smoothstep(0.0, 0.08, phase);
-		total += normalize(dvec + vec2(0.0001)) * ring * fade * 0.14;
+		float radius = phase * 0.36;
+		float ring = exp(-pow((dist - radius) * 28.0, 2.0)) * sin((dist - radius) * 48.0);
+		float fade = (1.0 - phase) * smoothstep(0.0, 0.08, phase) * cell_fade;
+		total += normalize(dvec + vec2(0.0001)) * ring * fade * 0.12;
 	}
 	return total;
 }
@@ -133,8 +134,8 @@ void fragment() {
 	float tire_rut = 0.0;
 	if (asph_m > 0.42 && abs(road_signed) < 5.6) {
 		float lane_wear = smoothstep(0.18, 0.75, break_n);
-		float dbl_yellow = (smoothstep(0.16, 0.11, abs(abs(road_signed) - 0.14))) * asph_m;
-		float white_edge = (smoothstep(0.11, 0.06, abs(abs(road_signed) - 4.35))) * asph_m;
+		float dbl_yellow = (1.0 - smoothstep(0.11, 0.16, abs(abs(road_signed) - 0.14))) * asph_m;
+		float white_edge = (1.0 - smoothstep(0.06, 0.11, abs(abs(road_signed) - 4.35))) * asph_m;
 		albedo_mix = mix(albedo_mix, vec3(0.76, 0.56, 0.10), dbl_yellow * lane_wear * 0.88);
 		albedo_mix = mix(albedo_mix, vec3(0.78, 0.80, 0.82), white_edge * lane_wear * 0.80);
 		float track_l = exp(-pow((abs(road_signed - 1.85)) / 0.36, 2.0)) + exp(-pow((abs(road_signed - 3.15)) / 0.36, 2.0));
@@ -187,13 +188,13 @@ void fragment() {
 	AO = clamp(arm_mix.r * mix(0.88, 1.0, v_world_ny), 0.15, 1.0);
 	AO_LIGHT_AFFECT = 0.78;
 	float base_rough = mix(arm_mix.g, 0.95, ash_eff * 0.45);
-	base_rough = mix(base_rough, 0.24, w_wet * 0.75);
-	base_rough = mix(base_rough, 0.68, frost_w);
-	ROUGHNESS = clamp(mix(base_rough, 0.03, puddle), 0.025, 0.98);
-	METALLIC = mix(0.0, 0.06, puddle);
-	SPECULAR = mix(mix(0.42, 0.68, max(w_wet, asph_m)), 0.95, puddle);
-	CLEARCOAT = clamp(puddle * 0.90 + w_wet * 0.22 * (1.0 - frost_w), 0.0, 1.0);
-	CLEARCOAT_ROUGHNESS = mix(0.28, 0.04, puddle);
+	base_rough = mix(base_rough, 0.34, w_wet * 0.65);
+	base_rough = mix(base_rough, 0.72, frost_w);
+	ROUGHNESS = clamp(mix(base_rough, mix(0.14, 0.05, asph_m), puddle), 0.045, 0.98);
+	METALLIC = mix(0.0, 0.04, puddle * asph_m);
+	SPECULAR = mix(mix(0.36, 0.56, max(w_wet, asph_m)), mix(0.60, 0.85, asph_m), puddle);
+	CLEARCOAT = clamp(puddle * mix(0.42, 0.78, asph_m) + w_wet * 0.12 * (1.0 - frost_w), 0.0, 1.0);
+	CLEARCOAT_ROUGHNESS = mix(0.32, 0.06, puddle);
 	float myco_glow = smoothstep(0.60, 0.94, w_myco) * smoothstep(0.62, 0.88, break_n) * (1.0 - frost_w);
 	EMISSION = vec3(0.06, 0.24, 0.20) * myco_glow * 0.42 + vec3(0.82, 0.88, 1.0) * snow_sparkle;
 }
