@@ -113,8 +113,7 @@ func _build_rotor_audio() -> void:
 	_rotor_player = AudioStreamPlayer3D.new()
 	_rotor_player.name = "HF01PhantomRotor3D"
 	_rotor_player.bus = &"Threats" if AudioServer.get_bus_index("Threats") >= 0 else &"Master"
-	_rotor_player.unit_size = 18.0
-	_rotor_player.max_distance = 80.0
+	WorldAudioController.configure_spatial_player(_rotor_player, 18.0, 86.0, 3800.0, -22.0, 1.25, true)
 	_rotor_player.volume_db = -60.0
 	_rotor_player.pitch_scale = 0.42
 	var hum_s := ResourceLoader.load("res://assets/audio/sfx/van_warning/Vehicle_Car_Warning_Interior_Loop_Mono_01.wav") as AudioStream
@@ -481,7 +480,11 @@ func _physics_process(delta: float) -> void:
 		if _rotor_player != null and _player != null:
 			# Phantom circling acoustic pan overhead (echoing Helo 6B without a helicopter)
 			_rotor_player.global_position = _player.global_position + Vector3(cos(_rotor_phase) * 20.0, 14.0, sin(_rotor_phase) * 20.0)
-			_rotor_player.volume_db = lerpf(_rotor_player.volume_db, -11.0 if stage == ClimaxStage.CONSOLE_EXCHANGE else -16.0, delta * 1.5)
+			var base_r := -11.0 if stage == ClimaxStage.CONSOLE_EXCHANGE else -16.0
+			var wa := _world.world_audio if _world != null else null
+			var r_occ := wa.sample_occlusion_to(_rotor_player.global_position) if wa != null else 0.0
+			_rotor_player.attenuation_filter_cutoff_hz = lerpf(3800.0, 1050.0, r_occ)
+			_rotor_player.volume_db = lerpf(_rotor_player.volume_db, base_r - r_occ * 6.5, delta * 1.5)
 
 	if stage == ClimaxStage.CONSOLE_EXCHANGE:
 		_beat_timer -= delta

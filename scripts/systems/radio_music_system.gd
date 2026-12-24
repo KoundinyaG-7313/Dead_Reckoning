@@ -330,8 +330,7 @@ func _sync_world_radio_audio(radio_id: String, node_3d: Node3D, is_on: bool) -> 
 			p3 = AudioStreamPlayer3D.new()
 			p3.name = "WorldRadio3D_" + radio_id
 			p3.bus = &"Radio" if AudioServer.get_bus_index("Radio") >= 0 else &"Master"
-			p3.unit_size = 6.0
-			p3.max_distance = 28.0
+			WorldAudioController.configure_spatial_player(p3, 6.0, 30.0, 5200.0, -20.0, 1.2, false)
 			p3.volume_db = -8.0
 			if not _squelch_clips.is_empty():
 				p3.stream = _squelch_clips[absi(radio_id.hash()) % _squelch_clips.size()]
@@ -359,7 +358,7 @@ func compute_reception() -> Dictionary:
 		var wp := _origin.local_to_world(_player.global_position)
 		var sp := _sampler.sample_point(wp.x, wp.z)
 		var elev_n: float = clampf(float(sp.get("height", 0.0)) / 240.0, 0.0, 1.0)
-		var bl: float = float(sp.get("blight", 0.0))
+		var bl: float = float(BiomeRegistry.get_spec(int(sp.get("biome_id", 0))).get("blight", 0.0))
 		terrain_bonus = elev_n * 18.0 - bl * 14.0
 	if _inventory.has_portable_radio_box:
 		terrain_bonus += 18.0
@@ -499,6 +498,19 @@ func _physics_process(delta: float) -> void:
 				_broadcast_dur_left = float(item2["dur"])
 				broadcast_started.emit(_inventory.radio_freq_mhz, String(item2["speaker"]), String(item2["line"]), false)
 
+	# Occlude deployed/world cassette radios realistically behind walls & terrain
+	if _world_audio != null and not active_world_radios.is_empty():
+		for rid in active_world_radios:
+			var rrec: Dictionary = active_world_radios[rid]
+			var rp: AudioStreamPlayer3D = rrec.get("player", null)
+			if rp != null and is_instance_valid(rp) and rp.playing:
+				var target_occ := _world_audio.sample_occlusion_to(rp.global_position)
+				var cur_occ := lerpf(float(rrec.get("occ", 0.0)), target_occ, clampf(delta * 6.0, 0.05, 1.0))
+				rrec["occ"] = cur_occ
+				active_world_radios[rid] = rrec
+				rp.attenuation_filter_cutoff_hz = lerpf(5200.0, 920.0, cur_occ)
+				rp.volume_db = -8.0 - 8.5 * cur_occ
+
 	# Music deck crossfader & mood selection
 	_music_eval_timer -= delta
 	if _music_eval_timer <= 0.0:
@@ -527,7 +539,7 @@ func _eval_music_mood(force: bool) -> void:
 		var wp := _origin.local_to_world(_player.global_position)
 		var sp := _sampler.sample_point(wp.x, wp.z)
 		var bid: int = int(sp.get("biome_id", 0))
-		var bl: float = float(sp.get("blight", 0.0))
+		var bl: float = float(BiomeRegistry.get_spec(bid).get("blight", 0.0))
 		var tier_now: int = _delta_store.relay_escalation_tier if _delta_store != null else 0
 		var st_val: float = float(_strain_ref.get("strain")) if (_strain_ref != null and "strain" in _strain_ref) else 0.0
 		if _inventory != null and _inventory.warmth > 92.0 and bid == BiomeRegistry.Id.GREEN_ISLAND:

@@ -778,6 +778,8 @@ func _apply_site_power_visuals(sid: int) -> void:
 				if ch is Light3D and ch.has_meta("sanctuary_light"):
 					(ch as Light3D).visible = true
 					(ch as Light3D).light_energy = float(ch.get_meta("powered_energy", 5.5))
+			if _audio != null:
+				_audio.sync_generator_hum(sid, lm["node"] as Node3D)
 
 
 func _apply_tower_visuals(sid: int) -> void:

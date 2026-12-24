@@ -332,6 +332,7 @@ func get_river_info(x: float, z: float) -> Dictionary:
 func _eval_river_list(x: float, z: float, list: Array) -> Dictionary:
 	var min_d: float = 1e6
 	var hw: float = 0.0
+	var best_cp := Vector2(x, z)
 	var p := Vector2(x, z)
 	for seg in list:
 		var cp: Vector2 = Geometry2D.get_closest_point_to_segment(p, seg["a"], seg["b"])
@@ -339,7 +340,8 @@ func _eval_river_list(x: float, z: float, list: Array) -> Dictionary:
 		if d < min_d:
 			min_d = d
 			hw = float(seg["half_width"])
-	return {"dist": min_d, "half_width": hw}
+			best_cp = cp
+	return {"dist": min_d, "half_width": hw, "closest": best_cp}
 
 
 func _eval_site_list(x: float, z: float, list: Array) -> Dictionary:

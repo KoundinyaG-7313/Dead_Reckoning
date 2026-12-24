@@ -84,7 +84,8 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_store: Chunk
 
 	if _audio != null:
 		_audio.force_sheltered = true
-		_audio.play_gear_sfx("van_warning", -8.0, 1.0)
+		var dash_pos := _get_van_marker_pos("DriverEyeMarker", crash_local_origin + Vector3(-0.35, 1.48, 0.35)) + Vector3(0.0, -0.25, -0.65)
+		_audio.play_world_sfx_3d("van_warning", dash_pos, -6.0)
 		_audio.play_voice_tag("gasp", -5.0, 0.96)
 
 	if _player != null:
@@ -201,6 +202,14 @@ func _locate_live_van_nodes() -> void:
 		_door_hinge = _van_node.get_node_or_null("PassengerDoorHinge") as Node3D
 
 
+func _get_van_marker_pos(marker_name: String, fallback_pos: Vector3) -> Vector3:
+	if _van_node != null and is_instance_valid(_van_node):
+		var mk := _van_node.get_node_or_null(marker_name) as Node3D
+		if mk != null:
+			return mk.global_position
+	return fallback_pos
+
+
 func _get_van_exit_pos() -> Vector3:
 	if _van_node != null and is_instance_valid(_van_node):
 		var em := _van_node.get_node_or_null("ExitShoulderMarker") as Node3D
@@ -243,9 +252,10 @@ func _play_door_kick_and_exit() -> void:
 	# Play heavy metal kick + door swing + vocal effort + let storm audio rush in!
 	if _audio != null:
 		_audio.force_sheltered = false
-		_audio.play_gear_sfx("van_door_kick", 3.5, 0.92)
-		_audio.play_gear_sfx("van_door_open", 2.5, 0.96)
-		_audio.play_gear_sfx("breaker_throw", 0.5, 0.78)
+		var door_pos := _door_hinge.global_position if (_door_hinge != null and is_instance_valid(_door_hinge)) else _get_van_exit_pos()
+		_audio.play_world_sfx_3d("van_door_kick", door_pos, 4.0)
+		_audio.play_world_sfx_3d("van_door_open", door_pos, 3.0)
+		_audio.play_world_sfx_3d("breaker_throw", door_pos, 0.5)
 		_audio.play_voice_tag("jump_effort", -2.5, 0.95)
 
 	if DisplayServer.get_name().contains("headless") or _van_node == null or not is_instance_valid(_van_node):
@@ -303,7 +313,8 @@ func _apply_radio_beat() -> void:
 	if _radio_subtitle_box == null or _radio_beat_idx >= DISPATCH_BEATS.size():
 		return
 	if _audio != null:
-		_audio.play_gear_sfx("radio_squelch", -7.0, randf_range(0.95, 1.06))
+		var r_pos := _get_van_marker_pos("GrabBagMarker", _get_van_exit_pos())
+		_audio.play_world_sfx_3d("radio_squelch", r_pos, -6.0)
 	var beat: Dictionary = DISPATCH_BEATS[_radio_beat_idx]
 	_radio_beat_timer = float(beat["dur"])
 	_radio_speaker_lbl.text = "RADIO CARRIER · 148.42 MHz"

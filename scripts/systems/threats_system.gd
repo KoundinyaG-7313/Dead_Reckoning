@@ -248,8 +248,7 @@ func spawn_blight_tendril(world_pos: Vector3) -> Node3D:
 
 	var sfx := AudioStreamPlayer3D.new()
 	sfx.bus = &"Threats" if AudioServer.get_bus_index("Threats") >= 0 else &"Master"
-	sfx.unit_size = 7.0
-	sfx.max_distance = 24.0
+	WorldAudioController.configure_spatial_player(sfx, 6.5, 26.0, 5600.0, -20.0, 1.2, false)
 	sfx.volume_db = -8.0
 	if _hiss_clip != null:
 		sfx.stream = _hiss_clip
@@ -326,8 +325,7 @@ func spawn_woodland_being(world_pos: Vector3, is_glimpse: bool = false, force_ri
 
 	var sfx := AudioStreamPlayer3D.new()
 	sfx.bus = &"Threats" if AudioServer.get_bus_index("Threats") >= 0 else &"Master"
-	sfx.unit_size = 11.0
-	sfx.max_distance = 48.0
+	WorldAudioController.configure_spatial_player(sfx, 10.5, 52.0, 4200.0, -22.0, 1.2, true)
 	sfx.volume_db = -10.0
 	if _drone_clip != null:
 		sfx.stream = _drone_clip
@@ -515,6 +513,11 @@ func _step_tendrils(delta: float, p_world: Vector3) -> void:
 				sm.set_shader_parameter("u_slump_w", sw)
 				sm.set_shader_parameter("u_whip_t", tm if cur_st == "lash" else 0.0)
 				sm.set_shader_parameter("u_sulfur_glow", gw)
+		var sfx_t := t.get("sfx") as AudioStreamPlayer3D
+		if sfx_t != null and is_instance_valid(sfx_t) and sfx_t.playing and _world_audio != null:
+			var t_occ := _world_audio.sample_occlusion_to(sfx_t.global_position)
+			sfx_t.attenuation_filter_cutoff_hz = lerpf(5600.0, 1100.0, t_occ)
+			sfx_t.volume_db = lerpf(-8.0, -15.5, t_occ)
 		keep.append(t)
 	active_tendrils = keep
 
@@ -616,6 +619,12 @@ func _step_beings(delta: float, p_world: Vector3, tier: int) -> void:
 				var sfx := b["sfx"] as AudioStreamPlayer3D
 				if sfx != null and sfx.stream != null and not sfx.playing and dist < 24.0:
 					sfx.play()
+			if _world_audio != null:
+				var bsfx := b.get("sfx") as AudioStreamPlayer3D
+				if bsfx != null and is_instance_valid(bsfx) and bsfx.playing:
+					var b_occ := _world_audio.sample_occlusion_to(bsfx.global_position)
+					bsfx.attenuation_filter_cutoff_hz = lerpf(4200.0, 920.0, b_occ)
+					bsfx.volume_db = lerpf(-10.0, -18.0, b_occ)
 			elif ap != null and ap.has_animation("idle") and ap.current_animation != "idle":
 				ap.play("idle")
 			if dist < 2.2 and _being_attack_cooldown <= 0.0 and not bool(b["hit_done"]):

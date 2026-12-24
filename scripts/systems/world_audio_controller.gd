@@ -70,8 +70,15 @@ var _breath_player: AudioStreamPlayer
 var _heart_player: AudioStreamPlayer
 var _ui_player: AudioStreamPlayer
 var _river_player: AudioStreamPlayer3D
+var _listener: AudioListener3D = null
 var _sfx_pool: Array[AudioStreamPlayer3D] = []
+var _sfx_pool_meta: Array[Dictionary] = []
 var _sfx_pool_idx: int = 0
+var _gen_hum_players: Dictionary = {} # site_id -> {"player": AudioStreamPlayer3D, "occ": float}
+var _occ_timer: float = 0.0
+var _river_occ: float = 0.0
+var _river_pos_world: Vector3 = Vector3.ZERO
+var _river_pos_valid: bool = false
 var _heartbeat_clip: AudioStream = null
 
 var _last_local_pos: Vector3 = Vector3.ZERO
@@ -221,7 +228,33 @@ func _scan_audio_libraries() -> void:
 			_heartbeat_clip = hb_clips[0] as AudioStream
 
 
+static func configure_spatial_player(
+	p3: AudioStreamPlayer3D,
+	unit_size_m: float,
+	max_dist_m: float,
+	cutoff_hz: float = 6500.0,
+	filter_db: float = -18.0,
+	panning: float = 1.15,
+	use_doppler: bool = false
+) -> void:
+	if p3 == null:
+		return
+	p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	p3.unit_size = unit_size_m
+	p3.max_distance = max_dist_m
+	p3.attenuation_filter_cutoff_hz = cutoff_hz
+	p3.attenuation_filter_db = filter_db
+	p3.panning_strength = panning
+	p3.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP if use_doppler else AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
+
+
 func _build_players() -> void:
+	_listener = AudioListener3D.new()
+	_listener.name = "PlayerEarsListener"
+	add_child(_listener)
+	_sync_listener_transform()
+	_listener.make_current()
+
 	for i in 3:
 		var fp := AudioStreamPlayer.new()
 		fp.name = "FootstepPlayer_%d" % i
@@ -265,10 +298,10 @@ func _build_players() -> void:
 		var p3 := AudioStreamPlayer3D.new()
 		p3.name = "WorldSFX3D_%d" % i
 		p3.bus = _safe_bus("WorldSFX")
-		p3.unit_size = 10.0
-		p3.max_distance = 55.0
+		configure_spatial_player(p3, 10.0, 58.0, 6200.0, -20.0, 1.15, false)
 		add_child(p3)
 		_sfx_pool.append(p3)
+		_sfx_pool_meta.append({"base_vol": 0.0, "occ": 0.0})
 
 	var loop_defs := {
 		"rain_light": [WEATHER_DIR + "rain_light", "Weather"],
@@ -300,8 +333,7 @@ func _build_players() -> void:
 		_river_player.name = "RiverSpatial3D"
 		_river_player.bus = _safe_bus("Ambience")
 		_river_player.stream = river_stream
-		_river_player.unit_size = 14.0
-		_river_player.max_distance = 75.0
+		configure_spatial_player(_river_player, 14.0, 78.0, 5800.0, -20.0, 1.2, false)
 		_river_player.volume_db = -60.0
 		_river_player.finished.connect(func():
 			if is_instance_valid(_river_player):
@@ -315,11 +347,124 @@ func _physics_process(delta: float) -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
 
+	_sync_listener_transform()
 	_step_shelter_and_critical_muffle(delta)
+	_step_spatial_occlusion(delta)
 	_step_footsteps_and_gear()
 	_step_breathing_and_heartbeat(delta)
 	_step_weather_and_ambience(delta)
 	_step_healthy_canopy_wildlife_sfx(delta)
+
+
+func _exit_tree() -> void:
+	if _listener != null and is_instance_valid(_listener):
+		_listener.clear_current()
+
+
+func _sync_listener_transform() -> void:
+	if _listener == null or _player == null or not is_instance_valid(_player):
+		return
+	var ear_y: float = 1.00 if _player.is_crouching_now else 1.56
+	_listener.global_position = _player.global_position + Vector3(0.0, ear_y, 0.0)
+	var yaw: float = _player.camera_pivot.global_rotation.y if (_player.camera_pivot != null and is_instance_valid(_player.camera_pivot)) else _player.global_rotation.y
+	var pitch: float = _player.camera_pivot.global_rotation.x * 0.25 if (_player.camera_pivot != null and is_instance_valid(_player.camera_pivot)) else 0.0
+	_listener.global_rotation = Vector3(pitch, yaw, 0.0)
+
+
+func get_listener_local_pos() -> Vector3:
+	if _listener != null and is_instance_valid(_listener):
+		return _listener.global_position
+	if _player != null and is_instance_valid(_player):
+		return _player.global_position + Vector3(0.0, 1.56, 0.0)
+	return Vector3.ZERO
+
+
+func sample_occlusion_to(source_local_pos: Vector3) -> float:
+	if _player == null or not is_instance_valid(_player) or _player.get_world_3d() == null:
+		return 0.0
+	var space := _player.get_world_3d().direct_space_state
+	if space == null:
+		return 0.0
+	var from_p := get_listener_local_pos()
+	var dir := source_local_pos - from_p
+	var dist := dir.length()
+	if dist < 1.2:
+		return 0.0
+	# End slightly short of source so the emitter's own collider (radio box, generator, van door) doesn't occlude itself
+	var to_p := from_p + dir.normalized() * (dist - 0.85)
+	var q := PhysicsRayQueryParameters3D.create(from_p, to_p)
+	q.exclude = [_player.get_rid()]
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return 0.0
+	return 1.0
+
+
+func _step_spatial_occlusion(delta: float) -> void:
+	_occ_timer -= delta
+	var run_rays := (_occ_timer <= 0.0)
+	if run_rays:
+		_occ_timer = 0.14
+	var lerp_t := clampf(delta * 8.0, 0.04, 1.0)
+
+	for i in range(_sfx_pool.size()):
+		var p3: AudioStreamPlayer3D = _sfx_pool[i]
+		if p3 == null or not is_instance_valid(p3) or not p3.playing:
+			continue
+		var meta: Dictionary = _sfx_pool_meta[i]
+		if run_rays:
+			meta["tgt_occ"] = sample_occlusion_to(p3.global_position)
+		var cur_occ := lerpf(float(meta.get("occ", 0.0)), float(meta.get("tgt_occ", 0.0)), lerp_t)
+		meta["occ"] = cur_occ
+		_sfx_pool_meta[i] = meta
+		p3.attenuation_filter_cutoff_hz = lerpf(6200.0, 1050.0, cur_occ)
+		p3.volume_db = float(meta.get("base_vol", 0.0)) - 7.5 * cur_occ
+
+	var dead_sids: Array = []
+	for sid in _gen_hum_players:
+		var rec: Dictionary = _gen_hum_players[sid]
+		var gp: AudioStreamPlayer3D = rec.get("player", null)
+		if gp == null or not is_instance_valid(gp):
+			dead_sids.append(sid)
+			continue
+		if run_rays:
+			rec["tgt_occ"] = sample_occlusion_to(gp.global_position)
+		var g_occ := lerpf(float(rec.get("occ", 0.0)), float(rec.get("tgt_occ", 0.0)), lerp_t)
+		rec["occ"] = g_occ
+		_gen_hum_players[sid] = rec
+		gp.attenuation_filter_cutoff_hz = lerpf(4200.0, 880.0, g_occ)
+		gp.volume_db = -14.0 - 8.5 * g_occ
+	for dsid in dead_sids:
+		_gen_hum_players.erase(dsid)
+
+
+func sync_generator_hum(site_id: int, anchor_node: Node3D) -> void:
+	if anchor_node == null or not is_instance_valid(anchor_node):
+		return
+	if _gen_hum_players.has(site_id):
+		var old_p: AudioStreamPlayer3D = _gen_hum_players[site_id].get("player", null)
+		if old_p != null and is_instance_valid(old_p):
+			if not old_p.playing and old_p.stream != null:
+				old_p.play()
+			return
+	var hum_bank: Array = _sfx_banks.get("van_warning", [])
+	if hum_bank.is_empty():
+		return
+	var p3 := AudioStreamPlayer3D.new()
+	p3.name = "GeneratorHum3D_%d" % site_id
+	p3.bus = _safe_bus("WorldSFX")
+	p3.stream = hum_bank[0] as AudioStream
+	p3.pitch_scale = 0.34
+	p3.volume_db = -14.0
+	p3.position = Vector3(0.0, 1.1, 0.0)
+	configure_spatial_player(p3, 5.5, 34.0, 4200.0, -22.0, 1.15, false)
+	p3.finished.connect(func():
+		if is_instance_valid(p3):
+			p3.play()
+	)
+	anchor_node.add_child(p3)
+	p3.play()
+	_gen_hum_players[site_id] = {"player": p3, "occ": 0.0, "tgt_occ": 0.0}
 
 
 func _step_healthy_canopy_wildlife_sfx(delta: float) -> void:
@@ -331,7 +476,8 @@ func _step_healthy_canopy_wildlife_sfx(delta: float) -> void:
 	_bird_timer = randf_range(20.0, 36.0)
 	var wpos := _origin.local_to_world(_player.global_position)
 	var sp := _sampler.sample_point(wpos.x, wpos.z)
-	if float(sp.get("blight", 1.0)) >= 0.28:
+	var b_spec := BiomeRegistry.get_spec(int(sp.get("biome_id", 0)))
+	if float(b_spec.get("blight", 1.0)) >= 0.28:
 		return # Blighted Chalk Stands & Burn Scars remain eerily silent
 	if _clock != null and _clock._wind_speed_cur > 11.5:
 		return
@@ -352,11 +498,27 @@ func _step_shelter_and_critical_muffle(delta: float) -> void:
 			var space := _player.get_world_3d().direct_space_state
 			if space != null:
 				var from_p: Vector3 = _player.global_position + Vector3(0.0, 1.5, 0.0)
-				var to_p: Vector3 = from_p + Vector3(0.0, 8.0, 0.0)
-				var q := PhysicsRayQueryParameters3D.create(from_p, to_p)
-				q.exclude = [_player.get_rid()]
-				var hit := space.intersect_ray(q)
-				_indoor_target = 1.0 if not hit.is_empty() else 0.0
+				# 5-ray upper hemisphere check avoids flickering under single branches & fades doorways smoothly
+				var rays: Array[Vector3] = [
+					Vector3(0.0, 8.0, 0.0),
+					Vector3(4.5, 5.5, 0.0),
+					Vector3(-4.5, 5.5, 0.0),
+					Vector3(0.0, 5.5, 4.5),
+					Vector3(0.0, 5.5, -4.5),
+				]
+				var hits: float = 0.0
+				for off in rays:
+					var q := PhysicsRayQueryParameters3D.create(from_p, from_p + off)
+					q.exclude = [_player.get_rid()]
+					if not space.intersect_ray(q).is_empty():
+						hits += 1.0
+				_indoor_target = clampf(hits / float(rays.size()), 0.0, 1.0)
+				# Direct overhead roof strongly boosts shelter state even near an open doorway
+				if hits >= 1.0:
+					var q_up := PhysicsRayQueryParameters3D.create(from_p, from_p + Vector3(0.0, 8.0, 0.0))
+					q_up.exclude = [_player.get_rid()]
+					if not space.intersect_ray(q_up).is_empty():
+						_indoor_target = maxf(_indoor_target, 0.78)
 
 	_indoor_factor = lerpf(_indoor_factor, _indoor_target, clampf(delta * 4.5, 0.02, 1.0))
 
@@ -480,15 +642,15 @@ func _detect_surface_tag() -> String:
 
 	var wp: Vector3 = _origin.local_to_world(_player.global_position)
 	var road_info: Dictionary = _sampler.get_road_info(wp.x, wp.z)
-	if bool(road_info.get("on_road", false)):
-		return "asphalt" if int(road_info.get("road_kind", 0)) == 0 else "gravel"
+	if float(road_info.get("road_dist", 9999.0)) < float(road_info.get("road_hw", 0.0)):
+		return "asphalt" if int(road_info.get("road_kind", 0)) == WorldBlueprint.RouteKind.HIGHWAY_PAVED else "gravel"
 
 	var riv_info: Dictionary = _sampler.get_river_info(wp.x, wp.z)
-	if float(riv_info.get("dist", 9999.0)) < float(riv_info.get("width", 0.0)) * 0.65:
+	if float(riv_info.get("dist", 9999.0)) < float(riv_info.get("half_width", 0.0)) * 1.15:
 		return "water"
 
 	var sp: Dictionary = _sampler.sample_point(wp.x, wp.z)
-	var bid: int = int(sp.get("biome", 0))
+	var bid: int = int(sp.get("biome_id", 0))
 	return String(BiomeRegistry.get_spec(bid).get("surface_tag", "forest"))
 
 
@@ -689,13 +851,25 @@ func _step_weather_and_ambience(delta: float) -> void:
 		var wp: Vector3 = _origin.local_to_world(_player.global_position)
 		var rinfo: Dictionary = _sampler.get_river_info(wp.x, wp.z)
 		var rdist: float = float(rinfo.get("dist", 9999.0))
-		if rdist < 65.0:
-			var r_vol: float = lerpf(-2.0, -32.0, clampf(rdist / 65.0, 0.0, 1.0)) + shelter_att * 0.5
-			_river_player.global_position = _player.global_position + Vector3(0.0, -0.5, 0.0)
+		if rdist < 75.0:
+			var cp: Vector2 = rinfo.get("closest", Vector2(wp.x, wp.z))
+			var sp_r: Dictionary = _sampler.sample_point(cp.x, cp.y)
+			var water_y: float = float(sp_r.get("river_water_y", wp.y - 0.5))
+			var tgt_world := Vector3(cp.x, water_y + 0.35, cp.y)
+			var tgt_local: Vector3 = _origin.world_to_local(tgt_world)
+			if not _river_pos_valid or _river_player.global_position.distance_to(tgt_local) > 35.0:
+				_river_player.global_position = tgt_local
+				_river_pos_valid = true
+			else:
+				_river_player.global_position = _river_player.global_position.lerp(tgt_local, clampf(delta * 6.0, 0.05, 1.0))
+			_river_occ = lerpf(_river_occ, sample_occlusion_to(_river_player.global_position), clampf(delta * 5.0, 0.04, 1.0))
+			_river_player.attenuation_filter_cutoff_hz = lerpf(5800.0, 950.0, maxf(_river_occ, _indoor_factor * 0.75))
+			var r_vol: float = lerpf(0.0, -34.0, clampf(rdist / 75.0, 0.0, 1.0)) + shelter_att * 0.5 - _river_occ * 6.0
 			_river_player.volume_db = lerpf(_river_player.volume_db, r_vol, fade_t)
 			if not _river_player.playing:
 				_river_player.play()
 		else:
+			_river_pos_valid = false
 			_river_player.volume_db = lerpf(_river_player.volume_db, -60.0, fade_t)
 
 
@@ -717,12 +891,16 @@ func play_world_sfx_3d(tag: String, local_pos: Vector3, volume_db: float = 2.0) 
 	var bank: Array = _sfx_banks.get(tag, [])
 	if bank.is_empty() or _sfx_pool.is_empty():
 		return
-	var p3: AudioStreamPlayer3D = _sfx_pool[_sfx_pool_idx % _sfx_pool.size()]
+	var slot_idx: int = _sfx_pool_idx % _sfx_pool.size()
+	var p3: AudioStreamPlayer3D = _sfx_pool[slot_idx]
 	_sfx_pool_idx += 1
+	var occ := sample_occlusion_to(local_pos)
+	_sfx_pool_meta[slot_idx] = {"base_vol": volume_db, "occ": occ, "tgt_occ": occ}
 	p3.global_position = local_pos
 	p3.stream = bank[randi() % bank.size()] as AudioStream
 	p3.pitch_scale = randf_range(0.95, 1.05)
-	p3.volume_db = volume_db
+	p3.attenuation_filter_cutoff_hz = lerpf(6200.0, 1050.0, occ)
+	p3.volume_db = volume_db - 7.5 * occ
 	p3.play()
 	if _player == null or _player.global_position.distance_to(local_pos) <= 28.0:
 		_emit_sfx_caption(tag)
