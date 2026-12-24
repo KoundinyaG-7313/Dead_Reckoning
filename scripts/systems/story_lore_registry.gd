@@ -3,14 +3,14 @@ extends RefCounted
 
 ## Environmental Storytelling Registry.
 ## Anchors 20 authored documents (Km 0 + Act I / II / III radial rings) and 6 sparse
-## body vignettes onto the real 1968–1998 timeline locked in Docs/STORY_BIBLE.md.
+## body vignettes onto the real 1968-1998 timeline locked in Docs/STORY_BIBLE.md.
 ## Unit-4's own logbook observations strictly record direct physical evidence only.
 
 const ACT_I_MAX_M: float = 7000.0
 const ACT_II_MAX_M: float = 15000.0
 
 const DOCUMENTS: Dictionary = {
-	# --- KM 0: CRASH SCENE ---
+	# KM 0: CRASH SCENE
 	"doc_unit4_workorder": {
 		"act": 1,
 		"title": "WORK ORDER #98-412 · HIGHWAY 9 DETOUR",
@@ -24,7 +24,7 @@ const DOCUMENTS: Dictionary = {
 		"body": "[b]CASCADE DISTRICT 4 · SEASONAL ROAD TASKING[/b]\nASSIGNEE: Forestry Unit-4 (Solo Cargo Van)\nROUTE: Highway 9 Detour Shortcut — Mileposts 0 to 12\nTASK: Clear wet culvert grates, photograph storm blowdown, confirm relay shelter fuel levels.\n\n[i][Printed footer, faded ribbon ink:][/i]\nStatus: Open corridor. Standard dusk travel cleared.\n\n[color=#5c4b3b][SUPERVISOR SIGNATURE: BLANK  ·  ROUTING STAMP: UNNUMBERED][/color]"
 	},
 
-	# --- ACT I (< 7 KM): PULLOUT, OUTWARD BARRICADES & MINDLESS BLIGHT ---
+	# ACT I (< 7 KM): PULLOUT, OUTWARD BARRICADES & MINDLESS BLIGHT
 	"doc_hollis_evac": {
 		"act": 1,
 		"title": "USFS DIRECTIVE 98-104 · DISTRICT 4 PULLOUT",
@@ -98,7 +98,7 @@ const DOCUMENTS: Dictionary = {
 		"body": "Marked every healthy Green Island refuge on District quads.\n\nCold mountain spring keeps the rot fungus back; chimney smoke clears sulfur spores from wool in twenty minutes. Rest here if storms roll in, boil snowpack, and patch wet layers before crossing any chalk stands."
 	},
 
-	# --- ACT II (7–15 KM): IMPOSSIBLE RADIO, 1989/1998 MIRROR & FALSE STROBES ---
+	# ACT II (7-15 KM): IMPOSSIBLE RADIO, 1989/1998 MIRROR & FALSE STROBES
 	"doc_hollis_flagging": {
 		"act": 2,
 		"title": "RANGER SHIFT LEDGER · PAGE 14 [TORN BOTTOM]",
@@ -196,7 +196,7 @@ const DOCUMENTS: Dictionary = {
 		"body": "[b]CASCADE FAULT INSTRUMENTATION — BOREHOLE GROUP B (GEO-68-14)[/b]\nMagnetic compass deflection peaks +/-38 deg within 200m of sulfur conduits — NOT magnetite ore. Appears tied to deep basalt strain conductivity.\n\n[i][Typed addendum stamped INTERNAL:][/i]\nNight crew pulled from Rail Bore #3 after reporting rhythmic acoustic tones rising up vertical vent pipes 30 minutes prior to fog bank formation."
 	},
 
-	# --- ACT III (> 15 KM & HF-01): FULL RECONTEXTUALIZATION ---
+	# ACT III (> 15 KM & HF-01): FULL RECONTEXTUALIZATION
 	"doc_kowalski_tape_b": {
 		"act": 3,
 		"title": "CASSETTE SIDE-B J-CARD · SPLICED CADENCE",

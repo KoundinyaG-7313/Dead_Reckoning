@@ -110,9 +110,9 @@ static func _build_creek_water_ribbon(terrain: ForestTerrainData, parent: Node3D
 		var perp: Vector3 = Vector3(-dz_dx, 0.0, 1.0).normalized()
 
 		var bed_y: float = terrain.get_height(x, cz)
-		var local_y: float = maxf(water_y, bed_y + 0.42)
-		# Dampen extremes so it settles inside the cut channel
-		local_y = lerpf(water_y, bed_y + 0.34, 0.55)
+		# Blend water elevation toward the carved creek bed, clamped above the bed floor so water never sinks below terrain
+		var damped_y: float = lerpf(water_y, bed_y + 0.34, 0.55)
+		var local_y: float = maxf(damped_y, bed_y + 0.12)
 
 		var p_l: Vector3 = Vector3(x, local_y, cz) - perp * HALF_WIDTH
 		var p_r: Vector3 = Vector3(x, local_y, cz) + perp * HALF_WIDTH

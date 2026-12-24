@@ -5,7 +5,7 @@ extends Node
 ## Strictly uses existing CC0 SFX in res://assets/audio/ for radio static/clicks/hums
 ## and dynamically loads any player-provided original score tracks dropped into
 ## res://assets/audio/music/ (prefixed: calm_, shelter_, tension_, blight_, finale_, ending_)
-## — zero self-generated audio or music assets.
+## - zero self-generated audio or music assets.
 
 signal broadcast_started(freq_mhz: float, speaker: String, text: String, is_anomaly: bool)
 signal broadcast_ended()

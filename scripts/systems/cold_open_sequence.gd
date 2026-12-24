@@ -15,7 +15,7 @@ enum Stage {
 
 # Single non-repeating Dispatch Radio Narration after stepping onto highway in the rain.
 # Note the subtle single handset click (*click*) and Monday's stale phrasing ("Highway 9 just dropped")
-# — reads as storm-night urgency on playthrough #1, flips cold once District 4 files are read.
+# - reads as storm-night urgency on playthrough #1, flips cold once District 4 files are read.
 const DISPATCH_BEATS: Array[Dictionary] = [
 	{
 		"dur": 7.0,

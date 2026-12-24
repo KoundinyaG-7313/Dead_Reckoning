@@ -30,7 +30,7 @@ static func from_dict(request_id_val: int, coord_val: Vector2i, lod_val: int, d:
 	r.has_collision = bool(d.get("has_collision", false))
 	r.mesh_arrays = d.get("mesh_arrays", []) as Array
 	r.water_arrays = d.get("water_arrays", []) as Array
-	var cf = d.get("collision_faces", PackedVector3Array())
+	var cf = d.get("col_faces", d.get("collision_faces", PackedVector3Array()))
 	if cf is PackedVector3Array:
 		r.collision_faces = cf
 	r.foliage_batches = d.get("foliage_batches", {}) as Dictionary

@@ -341,7 +341,7 @@ static func _ensure_init() -> void:
 			"[J] Read in Files Sheet",
 			STUDIO_ROOT + "props_hd/binder_notebook/binder_notebook.gltf", Color(0.92, 0.88, 0.80)),
 
-		# --- HEAD ---
+		# HEAD
 		_make_gear("knit_beanie", "Wool Forestry Beanie", "head", "STANDARD", 0.12,
 			2.0, 0.30, 0.15, 1.0, 46.0, 0.60, Color(0.24, 0.26, 0.22, 1.0), 0.88,
 			"Heavy knit watch cap. Cuts light valley chill; soaks quickly in downpours."),
@@ -352,7 +352,7 @@ static func _ensure_init() -> void:
 			5.5, 0.92, 0.95, 1.0, 46.0, 0.85, Color(0.72, 0.28, 0.14, 1.0), 0.42,
 			"Seam-sealed high-altitude storm hood with wired brim. Built for whiteout Cascade ridges."),
 
-		# --- OUTER SHELL (Cloth_jacket) ---
+		# OUTER SHELL (Cloth_jacket)
 		_make_gear("coat", "Waxed Forestry Parka", "outer", "STANDARD", 1.40,
 			6.0, 0.70, 0.72, 1.0, 46.0, 0.55, Color(0.24, 0.30, 0.24, 1.0), 0.54,
 			"Standard-issue waxed canvas USFS parka. Balanced rain protection and forest durability."),
@@ -363,7 +363,7 @@ static func _ensure_init() -> void:
 			11.5, 0.88, 0.82, 1.0, 46.0, 0.48, Color(0.48, 0.14, 0.14, 1.0), 0.46,
 			"Sub-zero baffled goose-down expedition parka. Unmatched warmth on alpine summits; keep dry."),
 
-		# --- MID-LAYER (Cloth_shirt) ---
+		# MID-LAYER (Cloth_shirt)
 		_make_gear("flannel_shirt", "Heavy Forestry Flannel", "mid", "STANDARD", 0.45,
 			2.5, 0.25, 0.10, 1.0, 46.0, 0.35, Color(0.40, 0.43, 0.46, 1.0), 0.85,
 			"Brushed cotton-wool work shirt. Comfortable under a shell; loses loft if soaked."),
@@ -374,7 +374,7 @@ static func _ensure_init() -> void:
 			6.5, 0.55, 0.30, 1.0, 46.0, 0.82, Color(0.20, 0.22, 0.24, 1.0), 0.74,
 			"Heavyweight 320gsm alpine merino. Retains over 80% of its insulating power even when wet."),
 
-		# --- PANTS (Cloth_jeans) ---
+		# PANTS (Cloth_jeans)
 		_make_gear("field_trousers", "Canvas Forestry Trousers", "pants", "STANDARD", 0.65,
 			2.5, 0.40, 0.30, 1.0, 46.0, 0.40, Color(0.22, 0.28, 0.38, 1.0), 0.78,
 			"Reinforced double-knee brush pants. Tough against timberline scrub, moderate weather seal."),
@@ -385,7 +385,7 @@ static func _ensure_init() -> void:
 			7.5, 0.94, 0.95, 1.05, 48.0, 0.82, Color(0.16, 0.17, 0.19, 1.0), 0.40,
 			"Full-coverage expedition snow bibs with reinforced crampon cuffs. Seals out deep snowpack."),
 
-		# --- GLOVES ---
+		# GLOVES
 		_make_gear("work_gloves", "Leather Forestry Gloves", "gloves", "STANDARD", 0.18,
 			1.5, 0.50, 0.40, 1.0, 46.0, 0.45, Color(0.36, 0.26, 0.16, 1.0), 0.62,
 			"Supple cowhide utility gloves. Protects hands on timber and tools; mild cold protection."),
@@ -393,7 +393,7 @@ static func _ensure_init() -> void:
 			4.5, 0.90, 0.92, 1.0, 46.0, 0.80, Color(0.15, 0.16, 0.18, 1.0), 0.44,
 			"Waterproof expedition gauntlets built for sub-zero ridgelines and wet snow handling."),
 
-		# --- BOOTS (Cloth_boots) ---
+		# BOOTS (Cloth_boots)
 		_make_gear("hiking_boots", "Leather Forestry Boots", "boots", "STANDARD", 1.35,
 			2.0, 0.65, 0.65, 1.05, 46.0, 0.60, Color(0.18, 0.14, 0.11, 1.0), 0.44,
 			"Lug-soled USFS logging boots. Reliable ankle support across muddy forest roads."),
@@ -401,7 +401,7 @@ static func _ensure_init() -> void:
 			5.0, 0.92, 0.96, 1.24, 50.0, 0.85, Color(0.14, 0.16, 0.18, 1.0), 0.36,
 			"Rigid insulated alpine boots with Vibram crampon welts. Boosts steep-slope traction and warmth."),
 
-		# --- PEAK ACCESSORY (Footwear / Slope Attachment) ---
+		# PEAK ACCESSORY (Footwear / Slope Attachment)
 		_make_gear("snow_gaiters", "Waterproof Scree & Snow Gaiters", "accessory", "BACKCOUNTRY", 0.28,
 			1.5, 0.70, 0.92, 1.08, 48.0, 0.80, Color(0.18, 0.20, 0.22, 1.0), 0.42,
 			"Cordura leg gaiters sealing boots to trousers. Cuts lower-body wetness gain by 45% in rain/snow.",
@@ -410,7 +410,7 @@ static func _ensure_init() -> void:
 			0.0, 0.0, 0.0, 1.45, 55.0, 1.0, Color(0.70, 0.74, 0.80, 1.0), 0.25,
 			"Chromoly steel mountaineering spikes. Lets you climb steep icy/rocky ridges up to 55 deg with firm grip."),
 
-		# --- EXPANDED HEAD ---
+		# EXPANDED HEAD
 		_make_gear("trucker_cap", "USFS Mesh Field Cap", "head", "STANDARD", 0.09,
 			0.8, 0.18, 0.20, 1.0, 46.0, 0.45, Color(0.22, 0.34, 0.20, 1.0), 0.78,
 			"Faded Cascade Ranger District cap. Keeps drizzle off your brow; minimal warmth."),
@@ -421,7 +421,7 @@ static func _ensure_init() -> void:
 			2.4, 0.70, 0.92, 1.0, 46.0, 0.75, Color(0.26, 0.22, 0.16, 1.0), 0.44,
 			"Wide-brimmed waxed cotton rain hat. Sheds steady valley downpours cleanly."),
 
-		# --- EXPANDED OUTER SHELL ---
+		# EXPANDED OUTER SHELL
 		_make_gear("denim_chore_coat", "Blanket-Lined Chore Jacket", "outer", "STANDARD", 1.30,
 			5.2, 0.58, 0.38, 1.0, 46.0, 0.42, Color(0.28, 0.34, 0.42, 1.0), 0.76,
 			"Heavy duck-canvas work jacket with wool blanket lining. Tough, but soaks in rain."),
@@ -438,7 +438,7 @@ static func _ensure_init() -> void:
 			10.2, 0.94, 0.92, 1.0, 46.0, 0.88, Color(0.18, 0.38, 0.56, 1.0), 0.38,
 			"Climashield summit pullover engineered to keep insulating even in freezing sleet."),
 
-		# --- EXPANDED MID-LAYER ---
+		# EXPANDED MID-LAYER
 		_make_gear("thermal_henley", "Waffle-Knit Cotton Henley", "mid", "STANDARD", 0.36,
 			2.0, 0.20, 0.08, 1.0, 46.0, 0.30, Color(0.56, 0.54, 0.48, 1.0), 0.88,
 			"Classic long-sleeve thermal shirt. Comfortable dry base layer; chills fast when wet."),
@@ -449,7 +449,7 @@ static func _ensure_init() -> void:
 			5.8, 0.55, 0.35, 1.0, 46.0, 0.42, Color(0.22, 0.25, 0.28, 1.0), 0.48,
 			"Ultralight core-warmer layer that packs tiny under any shell."),
 
-		# --- EXPANDED PANTS ---
+		# EXPANDED PANTS
 		_make_gear("carpenter_jeans", "Fleece-Lined Denim Jeans", "pants", "STANDARD", 0.78,
 			3.4, 0.45, 0.22, 1.0, 46.0, 0.32, Color(0.20, 0.26, 0.36, 1.0), 0.80,
 			"Warm fleece-backed work jeans. Cozy in dry cold, heavy when soaked."),
@@ -460,7 +460,7 @@ static func _ensure_init() -> void:
 			3.2, 0.90, 0.97, 1.0, 46.0, 0.84, Color(0.18, 0.20, 0.22, 1.0), 0.34,
 			"Full-zip waterproof shell trousers. Stops soaking brush and sideways rain cold."),
 
-		# --- EXPANDED GLOVES ---
+		# EXPANDED GLOVES
 		_make_gear("fingerless_wool", "Ragg Wool Fingerless Gloves", "gloves", "STANDARD", 0.12,
 			1.2, 0.25, 0.15, 1.0, 46.0, 0.65, Color(0.42, 0.40, 0.36, 1.0), 0.88,
 			"Knit camp gloves for fine compass and radio work in chilly weather."),
@@ -471,7 +471,7 @@ static func _ensure_init() -> void:
 			3.6, 0.86, 0.90, 1.0, 46.0, 0.78, Color(0.22, 0.24, 0.26, 1.0), 0.46,
 			"Articulated mountain patrol gloves balancing warmth and tool dexterity."),
 
-		# --- EXPANDED BOOTS ---
+		# EXPANDED BOOTS
 		_make_gear("muck_boots", "Vulcanized Rubber Mud Boots", "boots", "STANDARD", 1.55,
 			2.8, 0.85, 0.99, 1.02, 46.0, 0.92, Color(0.16, 0.22, 0.16, 1.0), 0.32,
 			"Knee-high waterproof rubber boots. Impervious to bog water and slush.",
@@ -483,7 +483,7 @@ static func _ensure_init() -> void:
 			2.6, 0.78, 0.88, 1.18, 49.0, 0.78, Color(0.24, 0.28, 0.30, 1.0), 0.50,
 			"Lightweight rocky-approach footwear with sticky rubber grip on wet basalt."),
 
-		# --- EXPANDED PEAK ACCESSORIES ---
+		# EXPANDED PEAK ACCESSORIES
 		_make_gear("wool_scarf", "Heavy Merino Neck Gaiter", "accessory", "STANDARD", 0.14,
 			2.2, 0.55, 0.25, 1.0, 46.0, 0.75, Color(0.32, 0.24, 0.20, 1.0), 0.86,
 			"Seals the collar gap against icy Cascade drafts. Simple, warm, and light.",

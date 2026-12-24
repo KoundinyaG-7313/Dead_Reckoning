@@ -5,7 +5,7 @@ extends Control
 ## - Fast PackedByteArray async 512x512 base overview (pre-rendered in background on boot)
 ## - On-demand 256x256 detail tiles (8x8 grid -> 2048x2048 relief) when zoomed >= 2.2x
 ## - Infinitely sharp native vector roads, rivers, UTM grid, pre-printed survey landmarks,
-##   compass rose, dynamic scale bar, and world-space saved player routes & markers.
+## compass rose, dynamic scale bar, and world-space saved player routes & markers.
 
 signal status_text_changed(text: String)
 signal toast_requested(msg: String)
@@ -356,9 +356,9 @@ func _format_utm_coords(w2: Vector2) -> String:
 	return "GRID %s-%02d  ·  %.1fN %.1fE" % [UTM_COLS[col_i], row_i, north_km, east_km]
 
 
-# ============================================================================
+#
 # FAST PACKEDBYTEARRAY ASYNC TOPOGRAPHIC RENDERING (WorkerThreadPool)
-# ============================================================================
+#
 
 func _start_base_overview_job() -> void:
 	if _base_started or _blueprint == null:
@@ -537,9 +537,9 @@ static func _render_topo_bytes(
 			idx += 4
 
 
-# ============================================================================
+#
 # NATIVE-RESOLUTION VECTOR RENDERING (_draw)
-# ============================================================================
+#
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.07, 0.08, 1.0), true)

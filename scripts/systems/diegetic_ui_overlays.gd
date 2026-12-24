@@ -158,89 +158,10 @@ var _caption_text_lbl: Label
 var _caption_hide_timer: float = 0.0
 
 var _compass_panel: Control
-var _compass_dial: _RECompassDial
+var _compass_dial: DiegeticWidgets.CompassDial
 
-# 3D Studio Item Thumbnail Renderer
-var _thumb_vp: SubViewport
-var _thumb_stage: Node3D
-var _thumb_cam: Camera3D
-var _thumb_cache: Dictionary = {} # item_id -> Texture2D
-var _thumb_queue: Array[Dictionary] = []
-var _thumb_inflight: Dictionary = {}
-var _thumb_wait_frames: int = 0
-
-
-class _ConditionECG extends Control:
-	var ecg_color := Color(0.28, 0.88, 0.44)
-	var pulse_speed: float = 1.0
-	var phase: float = 0.0
-
-	func _draw() -> void:
-		var w: float = size.x
-		var h: float = size.y
-		if w < 10.0 or h < 10.0:
-			return
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.028, 0.72), true)
-		draw_rect(Rect2(Vector2.ZERO, size), Color(ecg_color.r, ecg_color.g, ecg_color.b, 0.40), false, 1.0)
-		var pts := PackedVector2Array()
-		var n: int = 44
-		for i in range(n + 1):
-			var u: float = float(i) / float(n)
-			var cyc: float = fmod(u * 2.2 - phase * 0.45 + 10.0, 1.0)
-			var y_off: float = 0.0
-			if cyc > 0.35 and cyc < 0.42:
-				y_off = -0.18
-			elif cyc >= 0.42 and cyc < 0.46:
-				y_off = 0.25
-			elif cyc >= 0.46 and cyc < 0.51:
-				y_off = -0.82
-			elif cyc >= 0.51 and cyc < 0.56:
-				y_off = 0.38
-			elif cyc >= 0.62 and cyc < 0.72:
-				y_off = -0.22
-			pts.append(Vector2(u * w, h * 0.54 + y_off * (h * 0.42)))
-		draw_polyline(pts, ecg_color, 1.8, true)
-
-
-class _RECompassDial extends Control:
-	var needle_rad: float = 0.0
-	var glitch_amount: float = 0.0
-
-	func _draw() -> void:
-		var center := size * 0.5
-		var r: float = minf(size.x, size.y) * 0.44
-		draw_circle(center, r + 6.0, Color(0.05, 0.055, 0.06, 0.90))
-		draw_arc(center, r + 5.0, 0.0, TAU, 48, Color(0.54, 0.56, 0.58, 0.85), 2.0)
-		draw_arc(center, r - 4.0, 0.0, TAU, 48, Color(0.28, 0.31, 0.34, 0.80), 1.0)
-		for i in range(36):
-			var ang: float = float(i) * TAU / 36.0 - PI * 0.5
-			var inner_r: float = r - (11.0 if i % 3 == 0 else 6.0)
-			var col := Color(0.86, 0.88, 0.90, 0.85) if i % 9 == 0 else Color(0.45, 0.48, 0.52, 0.60)
-			draw_line(center + Vector2(cos(ang), sin(ang)) * inner_r, center + Vector2(cos(ang), sin(ang)) * (r - 1.5), col, 1.8 if i % 9 == 0 else 1.0)
-
-		var n_dir := Vector2(sin(needle_rad), -cos(needle_rad))
-		var perp := Vector2(-n_dir.y, n_dir.x)
-		draw_polygon(PackedVector2Array([center + n_dir * (r * 0.72), center + perp * 4.5, center - perp * 4.5]), PackedColorArray([Color(0.88, 0.24, 0.20)]))
-		draw_polygon(PackedVector2Array([center - n_dir * (r * 0.64), center - perp * 4.0, center + perp * 4.0]), PackedColorArray([Color(0.82, 0.84, 0.86)]))
-		draw_circle(center, 4.0, Color(0.75, 0.72, 0.64))
-		if glitch_amount > 0.25:
-			draw_arc(center, r + 1.0, needle_rad, needle_rad + glitch_amount * 2.4, 18, Color(0.92, 0.42, 0.18, 0.65), 2.2)
-
-
-class _MapPinControl extends Control:
-	var marker_pos := Vector2.ZERO
-	var crash_px := Vector2.ZERO
-	var tower_pxs: Array = []
-
-	func _draw() -> void:
-		if crash_px != Vector2.ZERO:
-			draw_line(crash_px - Vector2(6, 6), crash_px + Vector2(6, 6), Color(0.82, 0.18, 0.14), 2.2)
-			draw_line(crash_px - Vector2(-6, 6), crash_px + Vector2(-6, 6), Color(0.82, 0.18, 0.14), 2.2)
-		for tp in tower_pxs:
-			draw_circle(tp, 5.5, Color(0.18, 0.68, 0.36, 0.90))
-			draw_arc(tp, 9.0, 0.0, TAU, 20, Color(0.24, 0.82, 0.44, 0.55), 1.4)
-		if marker_pos != Vector2.ZERO:
-			draw_arc(marker_pos, 7.0, 0.0, TAU, 24, Color(0.92, 0.24, 0.18, 0.92), 2.0)
+# Dedicated off-screen 3D studio renderer for item & garment thumbnails
+var _thumb_studio: ItemThumbnailStudio
 
 
 func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_clock: WorldClockWeather, p_store: ChunkDeltaStore, p_bp: WorldBlueprint, p_smp: TerrainSampler, p_org: FloatingOrigin) -> void:
@@ -538,8 +459,8 @@ func _process(delta: float) -> void:
 	if active_sheet == ActiveSheet.RADIO_FACE:
 		_refresh_radio_panel()
 
-	if active_sheet == ActiveSheet.BAG_INSPECT and _ecg_panel is _ConditionECG:
-		var ecg := _ecg_panel as _ConditionECG
+	if active_sheet == ActiveSheet.BAG_INSPECT and _ecg_panel is DiegeticWidgets.EcgStrip:
+		var ecg := _ecg_panel as DiegeticWidgets.EcgStrip
 		ecg.phase += delta * ecg.pulse_speed
 		ecg.queue_redraw()
 
@@ -696,7 +617,7 @@ func _build_all_overlays() -> void:
 	_sheets_safe_frame.name = "SheetsSafeFrame"
 	_overlay_backdrop.add_child(_sheets_safe_frame)
 
-	# Top Centered RE3 Header: [Q] MAP • INVENTORY • FILES [E]
+	# Top centered header: [Q] MAP | INVENTORY | FILES [E]
 	var top_vbox := VBoxContainer.new()
 	top_vbox.anchor_left = 0.22; top_vbox.anchor_right = 0.78
 	top_vbox.anchor_top = 0.015; top_vbox.anchor_bottom = 0.105
@@ -1333,7 +1254,7 @@ func _build_re3_inventory_view() -> void:
 	ecg_box.add_theme_constant_override("separation", 4)
 	_inv_root.add_child(ecg_box)
 
-	var ecg_ctrl := _ConditionECG.new()
+	var ecg_ctrl := DiegeticWidgets.EcgStrip.new()
 	ecg_ctrl.custom_minimum_size = Vector2(170, 52)
 	ecg_box.add_child(ecg_ctrl)
 	_ecg_panel = ecg_ctrl
@@ -1563,8 +1484,8 @@ func _refresh_inventory_view() -> void:
 
 	_ecg_status_lbl.text = "%s  (%.0f%%)" % [cond_txt, hp]
 	_ecg_status_lbl.add_theme_color_override("font_color", DetourUITheme.resolve_text_color(cond_col))
-	if _ecg_panel is _ConditionECG:
-		var ec := _ecg_panel as _ConditionECG
+	if _ecg_panel is DiegeticWidgets.EcgStrip:
+		var ec := _ecg_panel as DiegeticWidgets.EcgStrip
 		ec.ecg_color = cond_col
 		ec.pulse_speed = ecg_speed
 	_ecg_vitals_lbl.text = "HUNGER %.0f%% · THIRST %.0f%%\nWARMTH %.0f%% · AWAKE %.0fh" % [_inventory.hunger, _inventory.thirst, _inventory.warmth, _inventory.hours_awake]
@@ -2003,200 +1924,34 @@ func _request_med_action(mk: String) -> void:
 
 
 func _init_3d_thumbnail_studio() -> void:
-	_thumb_vp = SubViewport.new()
-	_thumb_vp.size = Vector2i(160, 160)
-	_thumb_vp.transparent_bg = true
-	_thumb_vp.own_world_3d = true
-	_thumb_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	add_child(_thumb_vp)
-
-	var env := Environment.new()
-	env.background_mode = Environment.BG_CLEAR_COLOR
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.76, 0.80, 0.86)
-	env.ambient_light_energy = 1.90
-	var we := WorldEnvironment.new()
-	we.environment = env
-	_thumb_vp.add_child(we)
-
-	var key_lt := DirectionalLight3D.new()
-	key_lt.rotation_degrees = Vector3(-42, 34, 0)
-	key_lt.light_energy = 2.15
-	_thumb_vp.add_child(key_lt)
-
-	var fill_lt := DirectionalLight3D.new()
-	fill_lt.rotation_degrees = Vector3(-12, 165, 0)
-	fill_lt.light_energy = 1.35
-	_thumb_vp.add_child(fill_lt)
-
-	var rim_lt := DirectionalLight3D.new()
-	rim_lt.rotation_degrees = Vector3(22, -145, 0)
-	rim_lt.light_color = Color(0.78, 0.88, 1.0)
-	rim_lt.light_energy = 1.25
-	_thumb_vp.add_child(rim_lt)
-
-	_thumb_cam = Camera3D.new()
-	_thumb_cam.fov = 34.0
-	_thumb_cam.transform = Transform3D(Basis.looking_at(Vector3(0.0, -0.20, -2.30), Vector3.UP), Vector3(0.0, 0.20, 2.30))
-	_thumb_vp.add_child(_thumb_cam)
-
-	_thumb_stage = Node3D.new()
-	_thumb_vp.add_child(_thumb_stage)
-
-	for iid in [
-		"flashlight", "ration", "water", "canteen", "medkit", "flare", "battery", "compass",
-		"radio", "knife", "tools", "mechanic_tools", "diesel", "repair_kit", "rucksack", "duffel",
-		"canned_stew", "trail_mix", "alpine_meal", "purification_tabs", "water_filter",
-		"camp_stove", "stove_fuel", "bivvy_sack", "sleeping_bag",
-		"bandage", "splint", "antibiotics", "electrolytes", "hand_warmer",
-	]:
-		request_studio_thumbnail(iid)
-	if _inventory != null:
-		for slot_name in ItemRegistry.GEAR_SLOTS_ORDER:
-			var gid: String = String(_inventory.equipped_gear.get(slot_name, ""))
-			if gid != "":
-				request_studio_thumbnail(gid)
+	_thumb_studio = ItemThumbnailStudio.new()
+	_thumb_studio.name = "ItemThumbnailStudio"
+	add_child(_thumb_studio)
+	_thumb_studio.thumbnail_ready.connect(func(iid: String, tex: Texture2D):
+		if active_sheet == ActiveSheet.BAG_INSPECT:
+			if _inspected_item_id == iid and _desc_thumb_rect != null:
+				_desc_thumb_rect.texture = tex
+			_refresh_inventory_view()
+	)
+	_thumb_studio.initialize(_inventory)
 
 
 func request_studio_thumbnail(iid: String) -> void:
-	if iid == "" or _thumb_cache.has(iid) or not ItemRegistry.has_item(iid):
-		return
-	for q in _thumb_queue:
-		if String(q.get("id", "")) == iid:
-			return
-	if String(_thumb_inflight.get("id", "")) == iid:
-		return
-	_thumb_queue.append({"id": iid})
+	if _thumb_studio != null:
+		_thumb_studio.request_thumbnail(iid)
 
 
 func _get_item_icon(iid: String) -> Texture2D:
-	if _thumb_cache.has(iid):
-		return _thumb_cache[iid]
+	if _thumb_studio != null and _thumb_studio.has_cached(iid):
+		return _thumb_studio.get_cached_texture(iid)
 	request_studio_thumbnail(iid)
 	var svg_name: String = String(FALLBACK_SVG.get(iid, "backpack.svg"))
 	return DetourUITheme.icon_tex(svg_name)
 
 
 func _step_3d_thumbnail_queue() -> void:
-	if DisplayServer.get_name().contains("headless"):
-		_thumb_queue.clear()
-		return
-	if not _thumb_inflight.is_empty():
-		_thumb_wait_frames -= 1
-		if _thumb_wait_frames <= 0:
-			var iid: String = String(_thumb_inflight["id"])
-			var tex_img: Image = _thumb_vp.get_texture().get_image()
-			if tex_img != null and not tex_img.is_empty():
-				var found_alpha: bool = false
-				for sy in range(0, tex_img.get_height(), 8):
-					for sx in range(0, tex_img.get_width(), 8):
-						if tex_img.get_pixel(sx, sy).a > 0.05:
-							found_alpha = true
-							break
-					if found_alpha:
-						break
-				if found_alpha:
-					_thumb_cache[iid] = ImageTexture.create_from_image(tex_img)
-					if active_sheet == ActiveSheet.BAG_INSPECT:
-						if _inspected_item_id == iid and _desc_thumb_rect != null:
-							_desc_thumb_rect.texture = _thumb_cache[iid]
-						_refresh_inventory_view()
-			_thumb_inflight.clear()
-		return
-
-	if _thumb_queue.is_empty() or _thumb_stage == null:
-		return
-
-	var next_item: Dictionary = _thumb_queue.pop_front()
-	var item_id: String = String(next_item["id"])
-	for c in _thumb_stage.get_children():
-		c.queue_free()
-
-	var studio_spec: Dictionary = ItemRegistry.get_studio_spec(item_id)
-	var model_root := _instantiate_studio_item(studio_spec)
-	if model_root == null:
-		return
-	var pivot := Node3D.new()
-	_thumb_stage.add_child(pivot)
-	pivot.add_child(model_root)
-	_center_and_frame_studio_node(pivot, model_root, studio_spec)
-	_thumb_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	_thumb_inflight = next_item
-	_thumb_wait_frames = 2
-
-
-func _instantiate_studio_item(studio_spec: Dictionary) -> Node3D:
-	var path: String = String(studio_spec.get("model", ""))
-	if path == "" or not ResourceLoader.exists(path):
-		return null
-	var ps: PackedScene = load(path) as PackedScene
-	if ps == null:
-		return null
-	var root_n: Node3D = ps.instantiate() as Node3D
-	if root_n == null:
-		return null
-	var tint: Color = studio_spec.get("tint", Color.WHITE) as Color
-	var rough: float = float(studio_spec.get("roughness", -1.0))
-	if tint != Color.WHITE or rough >= 0.0:
-		_apply_studio_material_tuning(root_n, tint, rough)
-	return root_n
-
-
-func _apply_studio_material_tuning(n: Node, tint: Color, rough: float) -> void:
-	var stack: Array[Node] = [n]
-	while not stack.is_empty():
-		var cur: Node = stack.pop_back()
-		if cur is MeshInstance3D:
-			var mi := cur as MeshInstance3D
-			if mi.mesh != null:
-				for s in range(mi.mesh.get_surface_count()):
-					var src: Material = mi.get_active_material(s)
-					var mat: StandardMaterial3D
-					if src is StandardMaterial3D:
-						mat = (src as StandardMaterial3D).duplicate() as StandardMaterial3D
-					else:
-						mat = StandardMaterial3D.new()
-					if tint != Color.WHITE:
-						mat.albedo_color = tint
-					if rough >= 0.0:
-						mat.roughness = rough
-					mi.set_surface_override_material(s, mat)
-		for ch in cur.get_children():
-			stack.append(ch)
-
-
-func _center_and_frame_studio_node(pivot: Node3D, n: Node3D, studio_spec: Dictionary) -> void:
-	var aabb := AABB()
-	var has_aabb: bool = false
-	var stack: Array[Node] = [n]
-	while not stack.is_empty():
-		var cur: Node = stack.pop_back()
-		if cur is MeshInstance3D and (cur as MeshInstance3D).mesh != null:
-			var ma := (cur as MeshInstance3D).mesh.get_aabb()
-			var xf: Transform3D = Transform3D.IDENTITY
-			var p: Node = cur
-			while p != null and p != n:
-				if p is Node3D:
-					xf = (p as Node3D).transform * xf
-				p = p.get_parent()
-			for corner_i in 8:
-				var wp: Vector3 = xf * ma.get_endpoint(corner_i)
-				if not has_aabb:
-					aabb = AABB(wp, Vector3.ZERO)
-					has_aabb = true
-				else:
-					aabb = aabb.expand(wp)
-		for ch in cur.get_children():
-			stack.append(ch)
-	if not has_aabb:
-		return
-	var max_dim: float = maxf(0.01, maxf(aabb.size.x, maxf(aabb.size.y, aabb.size.z)))
-	var is_wide: bool = bool(studio_spec.get("wide", false))
-	var target_span: float = 1.24 if is_wide else 1.04
-	var sc: float = target_span / max_dim
-	n.scale = Vector3.ONE * sc
-	n.position = -aabb.get_center() * sc
-	pivot.rotation_degrees = studio_spec.get("rot", Vector3(18.0, -34.0, 10.0)) as Vector3
+	if _thumb_studio != null:
+		_thumb_studio.step_queue()
 
 
 func _pencil_color(idx: int) -> Color:
@@ -2713,7 +2468,7 @@ func _build_compass_widget(root: Control) -> void:
 	_compass_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_compass_panel)
 
-	_compass_dial = _RECompassDial.new()
+	_compass_dial = DiegeticWidgets.CompassDial.new()
 	_compass_dial.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_compass_panel.add_child(_compass_dial)
 
@@ -3123,26 +2878,15 @@ func _on_input_bindings_changed() -> void:
 
 
 func _link_lr(a: Control, b: Control) -> void:
-	if a == null or b == null:
-		return
-	a.focus_neighbor_right = a.get_path_to(b)
-	b.focus_neighbor_left = b.get_path_to(a)
+	UIFocusNavigation.link_lr(a, b)
 
 
 func _link_tb(a: Control, b: Control) -> void:
-	if a == null or b == null:
-		return
-	a.focus_neighbor_bottom = a.get_path_to(b)
-	b.focus_neighbor_top = b.get_path_to(a)
+	UIFocusNavigation.link_tb(a, b)
 
 
 func _wire_focus_row(row: Array[Button], wrap_x: bool = false) -> void:
-	for i in range(row.size()):
-		row[i].focus_mode = Control.FOCUS_ALL
-		if i > 0:
-			_link_lr(row[i - 1], row[i])
-	if wrap_x and row.size() > 1:
-		_link_lr(row[row.size() - 1], row[0])
+	UIFocusNavigation.wire_focus_row(row, wrap_x)
 
 
 func _wire_sheet_focus_graphs() -> void:
@@ -3322,15 +3066,4 @@ func _wire_sheet_focus_graphs() -> void:
 
 
 func _hook_ui_buttons_in_subtree(root_n: Node) -> void:
-	var stack: Array[Node] = [root_n]
-	while not stack.is_empty():
-		var cur: Node = stack.pop_back()
-		if cur is Button:
-			var b := cur as Button
-			if not b.has_meta(&"_dt_sfx_hooked"):
-				b.set_meta(&"_dt_sfx_hooked", true)
-				b.mouse_entered.connect(func(): _play_ui_audio("ui_hover", -12.0))
-				b.focus_entered.connect(func(): _play_ui_audio("ui_hover", -11.0))
-				b.pressed.connect(func(): _play_ui_audio("ui_click", -7.0))
-		for ch in cur.get_children():
-			stack.append(ch)
+	UIFocusNavigation.hook_buttons_in_subtree(root_n, _play_ui_audio)

@@ -2,11 +2,11 @@ class_name ThreatsSystem
 extends Node3D
 
 ## Blight Threats & Woodland Beings Controller.
-## Strictly keeps the two horrors separate — zero self-generated geometry or audio:
+## Strictly keeps the two horrors separate - zero self-generated geometry or audio:
 ## - BLIGHT TENDRILS (dry infected biomes only): CC0 root_cluster_01 / single_root / dry_branches_medium_01
-##   darkened with sulfur-ochre tint. Clear 1.1s shudder/hiss telegraph, paused by warmth/torch/Green Islands.
+## darkened with sulfur-ochre tint. Clear 1.1s shudder/hiss telegraph, paused by warmth/torch/Green Islands.
 ## - WOODLAND BEINGS (independent, ambiguous): CC0 base_body_anim.glb scaled tall & narrow (2.5m sapling
-##   silhouette), matte wet-bark charcoal. Tier 0–1 passive treeline sightings; Tier 2 stalking; Tier 3 pursuit.
+## silhouette), matte wet-bark charcoal. Tier 0-1 passive treeline sightings; Tier 2 stalking; Tier 3 pursuit.
 
 signal threat_caption(speaker: String, text: String)
 
@@ -283,7 +283,7 @@ func spawn_woodland_being(world_pos: Vector3, is_glimpse: bool = false, force_ri
 	add_child(holder)
 
 	var inst := _being_ps.instantiate() as Node3D
-	# Gaunt ~2.12m woodland silhouette — attach garment meshes onto base_body_anim.glb's masked Skeleton3D
+	# Gaunt ~2.12m woodland silhouette - attach garment meshes onto base_body_anim.glb's masked Skeleton3D
 	# so the torso, legs, and boots are completely solid (base_body_anim.glb alone omits chest & leg verts!)
 	inst.scale = Vector3(0.92, 1.24, 0.92)
 	inst.position.y = 0.004

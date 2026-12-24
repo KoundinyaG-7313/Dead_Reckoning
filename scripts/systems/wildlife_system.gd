@@ -4,9 +4,9 @@ extends Node3D
 ## Biome-Specific Living Wildlife & Blight-Border Animal Carcass System.
 ## Uses CC0 Quaternius Ultimate Animated Animal Pack models cleanly:
 ## - Healthy timber & Green Islands: shy Stag, Deer, Fox, and distant Wolf silhouettes
-##   that graze/walk and flee when approached, emitting spatial 3D calls.
+## that graze/walk and flee when approached, emitting spatial 3D calls.
 ## - Blighted / Quarantine zones: zero living animals; sparse untouched carcasses
-##   consistent with Dr. Lind's necropsy clue & late-game woodland-being mystery.
+## consistent with Dr. Lind's necropsy clue & late-game woodland-being mystery.
 
 const WILDLIFE_BASE := "res://assets/models/wildlife/"
 const CELL_SIZE_M: float = 260.0

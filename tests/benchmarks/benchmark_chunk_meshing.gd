@@ -36,7 +36,7 @@ func _run() -> void:
 				var ma: Array = d.get("mesh_arrays", [])
 				if ma.size() > Mesh.ARRAY_INDEX and ma[Mesh.ARRAY_INDEX] is PackedInt32Array:
 					tri_count = (ma[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
-				var cf = d.get("collision_faces", PackedVector3Array())
+				var cf = d.get("col_faces", d.get("collision_faces", PackedVector3Array()))
 				if cf is PackedVector3Array:
 					col_faces = (cf as PackedVector3Array).size() / 3
 		lod_results[String(cfg["label"])] = {

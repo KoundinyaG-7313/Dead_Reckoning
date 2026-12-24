@@ -8,7 +8,7 @@ extends Node
 ## - Vocal jump efforts, heavy-landing pain grunts, and ash/rot biome coughs
 ## - Dynamic BPM-scaled heartbeat on low health, hypothermia, or rising dread/insanity
 ## - Bulletproof continuous Weather & Biome ambient loops, spatial river rushing,
-##   and indoor/van-cab shelter LPF + reverb occlusion
+## and indoor/van-cab shelter LPF + reverb occlusion
 
 const AUDIO_ROOT: String = "res://assets/audio/"
 const FOOTSTEP_DIR: String = AUDIO_ROOT + "footsteps/"
@@ -237,15 +237,7 @@ static func configure_spatial_player(
 	panning: float = 1.15,
 	use_doppler: bool = false
 ) -> void:
-	if p3 == null:
-		return
-	p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
-	p3.unit_size = unit_size_m
-	p3.max_distance = max_dist_m
-	p3.attenuation_filter_cutoff_hz = cutoff_hz
-	p3.attenuation_filter_db = filter_db
-	p3.panning_strength = panning
-	p3.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP if use_doppler else AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
+	AudioLibraryLoader.configure_spatial_player(p3, unit_size_m, max_dist_m, cutoff_hz, filter_db, panning, use_doppler)
 
 
 func _build_players() -> void:
@@ -622,54 +614,11 @@ func _step_footsteps_and_gear() -> void:
 
 
 func _detect_surface_tag() -> String:
-	var space := _player.get_world_3d().direct_space_state
-	if space != null:
-		var from_p: Vector3 = _player.global_position + Vector3(0.0, 0.35, 0.0)
-		var to_p: Vector3 = _player.global_position + Vector3(0.0, -0.45, 0.0)
-		var q := PhysicsRayQueryParameters3D.create(from_p, to_p)
-		q.exclude = [_player.get_rid()]
-		var hit := space.intersect_ray(q)
-		if not hit.is_empty():
-			var col_obj: Node = hit.get("collider") as Node
-			var tag_from_col: String = _infer_surface_from_node_hierarchy(col_obj)
-			if not tag_from_col.is_empty():
-				return tag_from_col
-
-	if _clock != null and _clock.snow_cover >= 0.42:
-		return "snow"
-	if _sampler == null or _origin == null:
-		return "forest"
-
-	var wp: Vector3 = _origin.local_to_world(_player.global_position)
-	var road_info: Dictionary = _sampler.get_road_info(wp.x, wp.z)
-	if float(road_info.get("road_dist", 9999.0)) < float(road_info.get("road_hw", 0.0)):
-		return "asphalt" if int(road_info.get("road_kind", 0)) == WorldBlueprint.RouteKind.HIGHWAY_PAVED else "gravel"
-
-	var riv_info: Dictionary = _sampler.get_river_info(wp.x, wp.z)
-	if float(riv_info.get("dist", 9999.0)) < float(riv_info.get("half_width", 0.0)) * 1.15:
-		return "water"
-
-	var sp: Dictionary = _sampler.sample_point(wp.x, wp.z)
-	var bid: int = int(sp.get("biome_id", 0))
-	return String(BiomeRegistry.get_spec(bid).get("surface_tag", "forest"))
+	return AudioSurfaceDetector.detect_surface_tag(_player, _sampler, _origin, _clock)
 
 
 func _infer_surface_from_node_hierarchy(n: Node) -> String:
-	var cur: Node = n
-	var depth: int = 0
-	while cur != null and depth < 4:
-		var nm: String = cur.name.to_lower()
-		if nm.contains("terrain") or nm.contains("chunk"):
-			return ""
-		if nm.contains("wood") or nm.contains("plank") or nm.contains("cabin") or nm.contains("deck") or nm.contains("bridge") or nm.contains("porch") or nm.contains("shed") or nm.contains("outpost"):
-			return "wood"
-		if nm.contains("metal") or nm.contains("tower") or nm.contains("van") or nm.contains("wagon") or nm.contains("vehicle") or nm.contains("truck") or nm.contains("rail") or nm.contains("bunker") or nm.contains("roof"):
-			return "metal"
-		if nm.contains("concrete") or nm.contains("barrier") or nm.contains("asphalt") or nm.contains("slab"):
-			return "asphalt"
-		cur = cur.get_parent()
-		depth += 1
-	return ""
+	return AudioSurfaceDetector.infer_from_node_hierarchy(n)
 
 
 func _pick_surface_clip(surface_tag: String, motion_type: String) -> AudioStream:
@@ -941,31 +890,12 @@ func is_sheltered() -> bool:
 
 
 func _safe_bus(bus_name: String) -> StringName:
-	return StringName(bus_name) if AudioServer.get_bus_index(bus_name) >= 0 else &"Master"
+	return AudioLibraryLoader.safe_bus(bus_name)
 
 
 func _try_load_audio(base_path_no_ext: String) -> AudioStream:
-	for ext in [".ogg", ".wav", ".mp3"]:
-		var full: String = base_path_no_ext + String(ext)
-		if ResourceLoader.exists(full):
-			return ResourceLoader.load(full) as AudioStream
-	return null
+	return AudioLibraryLoader.try_load_audio(base_path_no_ext)
 
 
 func _load_dir_streams(dir_path: String) -> Array:
-	var out: Array = []
-	var da := DirAccess.open(dir_path)
-	if da == null:
-		return out
-	da.list_dir_begin()
-	var fname: String = da.get_next()
-	while fname != "":
-		if not da.current_is_dir():
-			var low := fname.to_lower()
-			if low.ends_with(".ogg") or low.ends_with(".wav") or low.ends_with(".mp3"):
-				var s := ResourceLoader.load(dir_path + "/" + fname) as AudioStream
-				if s != null:
-					out.append(s)
-		fname = da.get_next()
-	da.list_dir_end()
-	return out
+	return AudioLibraryLoader.load_dir_streams(dir_path)

@@ -22,7 +22,7 @@ const BASE_COAT_CAP_KG: float = 6.0
 const RUCKSACK_CAP_KG: float = 16.0
 const DUFFEL_CAP_KG: float = 10.0
 
-# Survival vitals (never shown as passive HUD bars during exploration — diegetic checks only)
+# Survival vitals (never shown as passive HUD bars during exploration - diegetic checks only)
 var health: float = 100.0
 var hunger: float = 92.0        # 0..100
 var thirst: float = 88.0        # 0..100
@@ -1307,134 +1307,17 @@ func grant_pickup(loot_kind: String, qty_override: float = -1.0) -> String:
 
 
 func export_save_dict() -> Dictionary:
-	return {
-		"health": health,
-		"hunger": hunger,
-		"thirst": thirst,
-		"energy": energy,
-		"warmth": warmth,
-		"hours_awake": hours_awake,
-		"clothing_condition": clothing_condition,
-		"wetness": wetness,
-		"repair_kits": repair_kits,
-		"equipped_gear": equipped_gear.duplicate(true),
-		"owned_gear": owned_gear.duplicate(true),
-		"has_rucksack": has_rucksack,
-		"has_duffel": has_duffel,
-		"active_tool": active_tool,
-		"rations": rations,
-		"canned_stew": canned_stew,
-		"trail_mix": trail_mix,
-		"alpine_meals": alpine_meals,
-		"purification_tabs": purification_tabs,
-		"has_water_filter": has_water_filter,
-		"water_filter_uses": water_filter_uses,
-		"has_camp_stove": has_camp_stove,
-		"stove_fuel_burns": stove_fuel_burns,
-		"has_bivvy_sack": has_bivvy_sack,
-		"has_sleeping_bag": has_sleeping_bag,
-		"comfort_bonus_hours": comfort_bonus_hours,
-		"waterborne_illness_hours": waterborne_illness_hours,
-		"clean_water_liters": clean_water_liters,
-		"raw_water_liters": raw_water_liters,
-		"medkits": medkits,
-		"bandages": bandages,
-		"splints": splints,
-		"antibiotics": antibiotics,
-		"electrolytes": electrolytes,
-		"hand_warmers": hand_warmers,
-		"bleeding_severity": bleeding_severity,
-		"sprain_hours": sprain_hours,
-		"hypothermia_stage": hypothermia_stage,
-		"painkiller_hours": painkiller_hours,
-		"warmer_hours": warmer_hours,
-		"batteries": batteries,
-		"flashlight_battery": flashlight_battery,
-		"road_flares": road_flares,
-		"diesel_liters": diesel_liters,
-		"spark_plugs": spark_plugs,
-		"has_compass": has_compass,
-		"has_utility_knife": has_utility_knife,
-		"has_mechanic_tools": has_mechanic_tools,
-		"has_radio": has_radio,
-		"has_usgs_map": has_usgs_map,
-		"has_logbook": has_logbook,
-		"active_pencil_color": active_pencil_color,
-		"radio_freq_mhz": radio_freq_mhz,
-		"radio_enabled": radio_enabled,
-		"radio_battery": radio_battery,
-		"radio_volume": radio_volume,
-		"radio_muted": radio_muted,
-		"has_portable_radio_box": has_portable_radio_box,
-	}
+	return InventorySerializer.export_dict(self)
+
+
+func export_snapshot() -> InventorySnapshot:
+	return InventorySerializer.export_snapshot(self)
 
 
 func apply_save_dict(ps: Dictionary) -> void:
 	if ps.is_empty():
 		return
-	health = float(ps.get("health", health))
-	hunger = float(ps.get("hunger", hunger))
-	thirst = float(ps.get("thirst", thirst))
-	energy = float(ps.get("energy", energy))
-	warmth = float(ps.get("warmth", warmth))
-	hours_awake = float(ps.get("hours_awake", hours_awake))
-	repair_kits = int(ps.get("repair_kits", repair_kits))
-	has_rucksack = bool(ps.get("has_rucksack", has_rucksack))
-	has_duffel = bool(ps.get("has_duffel", has_duffel))
-	active_tool = int(ps.get("active_tool", active_tool))
-	rations = int(ps.get("rations", rations))
-	canned_stew = int(ps.get("canned_stew", canned_stew))
-	trail_mix = int(ps.get("trail_mix", trail_mix))
-	alpine_meals = int(ps.get("alpine_meals", alpine_meals))
-	purification_tabs = int(ps.get("purification_tabs", purification_tabs))
-	has_water_filter = bool(ps.get("has_water_filter", has_water_filter))
-	water_filter_uses = int(ps.get("water_filter_uses", water_filter_uses))
-	has_camp_stove = bool(ps.get("has_camp_stove", has_camp_stove))
-	stove_fuel_burns = int(ps.get("stove_fuel_burns", stove_fuel_burns))
-	has_bivvy_sack = bool(ps.get("has_bivvy_sack", has_bivvy_sack))
-	has_sleeping_bag = bool(ps.get("has_sleeping_bag", has_sleeping_bag))
-	comfort_bonus_hours = float(ps.get("comfort_bonus_hours", comfort_bonus_hours))
-	waterborne_illness_hours = float(ps.get("waterborne_illness_hours", waterborne_illness_hours))
-	clean_water_liters = float(ps.get("clean_water_liters", clean_water_liters))
-	raw_water_liters = float(ps.get("raw_water_liters", raw_water_liters))
-	medkits = int(ps.get("medkits", medkits))
-	bandages = int(ps.get("bandages", bandages))
-	splints = int(ps.get("splints", splints))
-	antibiotics = int(ps.get("antibiotics", antibiotics))
-	electrolytes = int(ps.get("electrolytes", electrolytes))
-	hand_warmers = int(ps.get("hand_warmers", hand_warmers))
-	bleeding_severity = float(ps.get("bleeding_severity", bleeding_severity))
-	sprain_hours = float(ps.get("sprain_hours", sprain_hours))
-	hypothermia_stage = int(ps.get("hypothermia_stage", hypothermia_stage))
-	painkiller_hours = float(ps.get("painkiller_hours", painkiller_hours))
-	warmer_hours = float(ps.get("warmer_hours", warmer_hours))
-	batteries = int(ps.get("batteries", batteries))
-	flashlight_battery = float(ps.get("flashlight_battery", flashlight_battery))
-	road_flares = int(ps.get("road_flares", road_flares))
-	diesel_liters = float(ps.get("diesel_liters", diesel_liters))
-	spark_plugs = int(ps.get("spark_plugs", spark_plugs))
-	has_compass = bool(ps.get("has_compass", has_compass))
-	has_utility_knife = bool(ps.get("has_utility_knife", has_utility_knife))
-	has_mechanic_tools = bool(ps.get("has_mechanic_tools", has_mechanic_tools))
-	has_radio = bool(ps.get("has_radio", has_radio))
-	has_usgs_map = bool(ps.get("has_usgs_map", has_usgs_map))
-	has_logbook = bool(ps.get("has_logbook", has_logbook))
-	active_pencil_color = int(ps.get("active_pencil_color", active_pencil_color))
-	radio_freq_mhz = float(ps.get("radio_freq_mhz", radio_freq_mhz))
-	radio_enabled = bool(ps.get("radio_enabled", radio_enabled))
-	radio_battery = float(ps.get("radio_battery", radio_battery))
-	radio_volume = float(ps.get("radio_volume", radio_volume))
-	radio_muted = bool(ps.get("radio_muted", radio_muted))
-	has_portable_radio_box = bool(ps.get("has_portable_radio_box", has_portable_radio_box))
-
-	if ps.has("owned_gear") and ps["owned_gear"] is Dictionary:
-		owned_gear = (ps["owned_gear"] as Dictionary).duplicate(true)
-	if ps.has("equipped_gear") and ps["equipped_gear"] is Dictionary:
-		equipped_gear = (ps["equipped_gear"] as Dictionary).duplicate(true)
-	_sync_legacy_clothing_stats()
-	clothing_condition = float(ps.get("clothing_condition", clothing_condition))
-	wetness = float(ps.get("wetness", wetness))
-
+	InventorySerializer.apply_dict(self, ps)
 	vitals_changed.emit()
 	clothing_changed.emit()
 	hotbar_changed.emit()
