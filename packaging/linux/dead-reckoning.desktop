@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Dead Reckoning
+GenericName=Survival Horror Game
+Comment=The Detour — Cascade Exclusion Zone (Analog 1998 Pacific Northwest Survival Horror)
+Exec=dead-reckoning
+Icon=dead-reckoning
+Terminal=false
+Categories=Game;AdventureGame;ActionGame;
+Keywords=horror;survival;exploration;godot;cascade;
+StartupWMClass=DeadReckoning

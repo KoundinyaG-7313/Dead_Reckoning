@@ -11,8 +11,13 @@ config_version=5
 [application]
 
 config/name="The Detour — Cascade Exclusion Zone"
-run/main_scene="res://scenes/TitleMenu.tscn"
+run/main_scene="res://scenes/StartupLoading.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
+config/icon="res://assets/ui/app_icon.png"
+boot_splash/bg_color=Color(0.015, 0.02, 0.03, 1)
+boot_splash/image="res://assets/ui/trailbridge_loading_bg.png"
+boot_splash/fullsize=true
+boot_splash/use_filter=true
 
 [display]
 
@@ -20,6 +25,8 @@ window/size/viewport_width=1600
 window/size/viewport_height=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+mouse_cursor/custom_image="res://assets/ui/cursor_default.png"
+mouse_cursor/custom_image_hotspot=Vector2(4, 3)
 
 [input]
 
