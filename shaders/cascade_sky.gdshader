@@ -276,3 +276,4 @@ void sky() {
 	}
 
 	COLOR = max(sky_col, vec3(0.0));
+}

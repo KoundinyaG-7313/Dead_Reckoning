@@ -65,6 +65,10 @@ static func export_dict(inv: SurvivalInventory) -> Dictionary:
 		"radio_volume": inv.radio_volume,
 		"radio_muted": inv.radio_muted,
 		"has_portable_radio_box": inv.has_portable_radio_box,
+		"collected_documents": inv.collected_documents.duplicate(),
+		"quick_slots": inv.quick_slots.duplicate(),
+		"equipped_item_id": inv.equipped_item_id,
+		"active_hotbar_slot": inv.active_hotbar_slot,
 	}
 
 
@@ -129,6 +133,17 @@ static func apply_dict(inv: SurvivalInventory, ps: Dictionary) -> void:
 	inv.radio_volume = float(ps.get("radio_volume", inv.radio_volume))
 	inv.radio_muted = bool(ps.get("radio_muted", inv.radio_muted))
 	inv.has_portable_radio_box = bool(ps.get("has_portable_radio_box", inv.has_portable_radio_box))
+	if ps.has("collected_documents") and ps["collected_documents"] is Array:
+		inv.collected_documents.clear()
+		for doc_id in ps["collected_documents"]:
+			inv.collected_documents.append(String(doc_id))
+	if ps.has("quick_slots") and ps["quick_slots"] is Array:
+		var qs: Array = ps["quick_slots"]
+		if qs.size() == inv.quick_slots.size():
+			for qi in range(qs.size()):
+				inv.quick_slots[qi] = String(qs[qi])
+	inv.equipped_item_id = String(ps.get("equipped_item_id", inv.equipped_item_id))
+	inv.active_hotbar_slot = int(ps.get("active_hotbar_slot", inv.active_hotbar_slot))
 
 	if ps.has("owned_gear") and ps["owned_gear"] is Dictionary:
 		inv.owned_gear = (ps["owned_gear"] as Dictionary).duplicate(true)
