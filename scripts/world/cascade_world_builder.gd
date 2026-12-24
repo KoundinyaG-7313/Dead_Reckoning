@@ -475,18 +475,19 @@ func _build_atmosphere_and_lighting() -> void:
 	env.ssr_fade_out = 2.2
 	env.ssr_depth_tolerance = 0.25
 
-	env.sdfgi_enabled = true
-	env.sdfgi_use_occlusion = true
+	env.sdfgi_enabled = false
+	env.sdfgi_use_occlusion = false
 	env.sdfgi_read_sky_light = true
-	env.sdfgi_bounce_feedback = 0.52
+	env.sdfgi_bounce_feedback = 0.45
 	env.sdfgi_cascades = 4
-	env.sdfgi_min_cell_size = 0.28
+	env.sdfgi_min_cell_size = 0.85
 	env.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_75_PERCENT
 
 	env.glow_enabled = true
-	env.glow_intensity = 0.62
-	env.glow_bloom = 0.14
-	env.glow_hdr_threshold = 1.05
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.glow_intensity = 0.28
+	env.glow_bloom = 0.03
+	env.glow_hdr_threshold = 1.25
 
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL

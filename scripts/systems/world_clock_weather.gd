@@ -368,7 +368,7 @@ func _update_season_and_atmosphere(sim_hours: float, real_delta: float, moon_lig
 		_terrain_shader_mat.set_shader_parameter("snow_cover", snow_cover)
 	var target_wet: float = 0.95 if weather == WeatherState.HEAVY_RAIN else (0.72 if (weather == WeatherState.DRIZZLE or weather == WeatherState.SLEET) else (0.35 if weather == WeatherState.DENSE_FOG else 0.12))
 	var target_rip: float = 1.0 if weather == WeatherState.HEAVY_RAIN else (0.55 if (weather == WeatherState.DRIZZLE or weather == WeatherState.SLEET) else 0.0)
-	_rain_wetness_cur = lerpf(_rain_wetness_cur, target_wet, clampf(real_delta * 0.25 + 0.02, 0.01, 1.0))
+	_rain_wetness_cur = target_wet if real_delta <= 0.0001 else lerpf(_rain_wetness_cur, target_wet, clampf(real_delta * 0.25 + 0.02, 0.01, 1.0))
 	if _terrain_shader_mat != null:
 		_terrain_shader_mat.set_shader_parameter("rain_wetness", _rain_wetness_cur)
 		_terrain_shader_mat.set_shader_parameter("rain_ripple_strength", target_rip)
@@ -480,31 +480,31 @@ func _apply_cinematic_forward_plus_lighting(env: Environment, day_factor: float,
 	env.tonemap_exposure = lerpf(1.00, 1.08, day_factor)
 	env.tonemap_white = 6.0
 
-	# Subtle filmic softlight HDR glow on flares, headlights, firelight & sunlit mist
+	# Subtle filmic HDR glow on flares, headlights & firelight without hazy halos around dark silhouettes
 	env.glow_enabled = true
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
-	env.glow_intensity = 0.45
-	env.glow_strength = 0.78
-	env.glow_bloom = 0.16
-	env.glow_hdr_threshold = 1.08
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.glow_intensity = 0.28
+	env.glow_strength = 0.68
+	env.glow_bloom = 0.03
+	env.glow_hdr_threshold = 1.25
 
 	var q: String = GameSettingsService.get_service().graphics_quality
-	var use_gi: bool = (q == "high" or q == "ultra")
+	var use_ssil: bool = (q == "high" or q == "ultra")
+	var use_sdfgi: bool = (q == "ultra")
 	var use_ssr: bool = (q == "high" or q == "ultra")
 	var use_ssao: bool = (q != "low")
 	var use_vol_fog: bool = (q != "low")
 
-	# REAL-TIME MULTI-BOUNCE RAY-MARCHED GI (SDFGI — 6 Cascades across the 64km world)
-	# Gives true dynamic bounce light from red flares, headlights, cabin stoves, and sky!
-	env.sdfgi_enabled = use_gi
-	env.sdfgi_use_occlusion = true
+	# Real-time SDFGI on Ultra only (avoids terrain probe checkerboard & 2 GB VRAM overflow on High)
+	env.sdfgi_enabled = use_sdfgi
+	env.sdfgi_use_occlusion = false
 	env.sdfgi_read_sky_light = true
-	env.sdfgi_bounce_feedback = 0.65
-	env.sdfgi_cascades = 6 if q == "ultra" else 4
-	env.sdfgi_min_cell_size = 0.25
-	env.sdfgi_energy = 1.15
-	env.sdfgi_normal_bias = 1.10
-	env.sdfgi_probe_bias = 1.10
+	env.sdfgi_bounce_feedback = 0.45
+	env.sdfgi_cascades = 4
+	env.sdfgi_min_cell_size = 0.85
+	env.sdfgi_energy = 0.90
+	env.sdfgi_normal_bias = 1.25
+	env.sdfgi_probe_bias = 1.25
 
 	# Ultra Contact Shadows (SSAO) & Screen-Space Indirect Bounce (SSIL)
 	env.ssao_enabled = use_ssao
@@ -512,7 +512,7 @@ func _apply_cinematic_forward_plus_lighting(env: Environment, day_factor: float,
 	env.ssao_intensity = 2.15
 	env.ssao_power = 1.65
 	env.ssao_detail = 0.70
-	env.ssil_enabled = use_gi
+	env.ssil_enabled = use_ssil
 	env.ssil_radius = 5.5
 	env.ssil_intensity = 0.92
 
@@ -529,7 +529,7 @@ func _apply_cinematic_forward_plus_lighting(env: Environment, day_factor: float,
 	env.volumetric_fog_albedo = Color(0.56, 0.62, 0.68).lerp(Color(0.76, 0.81, 0.87), day_factor)
 	env.volumetric_fog_anisotropy = 0.68
 	env.volumetric_fog_length = 140.0
-	env.volumetric_fog_gi_inject = 1.15
+	env.volumetric_fog_gi_inject = 0.55
 	env.volumetric_fog_sky_affect = 0.85
 	env.volumetric_fog_temporal_reprojection_enabled = true
 

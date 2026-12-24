@@ -209,7 +209,10 @@ func get_resolution_vector() -> Vector2i:
 
 
 func apply_graphics_to_world(world: Node) -> void:
-	if world == null or not is_instance_valid(world):
+	if world == null or not is_instance_valid(world) or not world.is_inside_tree():
+		return
+	if not world.is_node_ready():
+		call_deferred("apply_graphics_to_world", world)
 		return
 	var vp := world.get_viewport()
 	if vp != null:
@@ -249,7 +252,7 @@ func apply_graphics_to_world(world: Node) -> void:
 				env.ssao_enabled = true
 				env.ssil_enabled = true
 				env.ssr_enabled = true
-				env.sdfgi_enabled = true
+				env.sdfgi_enabled = false
 				env.volumetric_fog_enabled = true
 				env.glow_enabled = true
 			"ultra":
@@ -257,6 +260,8 @@ func apply_graphics_to_world(world: Node) -> void:
 				env.ssil_enabled = true
 				env.ssr_enabled = true
 				env.sdfgi_enabled = true
+				env.sdfgi_use_occlusion = false
+				env.sdfgi_min_cell_size = 0.85
 				env.sdfgi_cascades = 4
 				env.volumetric_fog_enabled = true
 				env.glow_enabled = true

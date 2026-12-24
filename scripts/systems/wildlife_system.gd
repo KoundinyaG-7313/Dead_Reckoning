@@ -15,10 +15,11 @@ const MAX_ACTIVE_LIVE: int = 5
 const MAX_ACTIVE_CARCASSES: int = 3
 
 const SPECIES_CONFIG: Dictionary = {
-	"stag": {"file": "Stag.glb", "scale": 1.05, "radius": 0.65, "speed_walk": 1.4, "speed_run": 6.2, "sfx": "stag_call", "label": "Bull Elk Carcass"},
-	"deer": {"file": "Deer.glb", "scale": 0.85, "radius": 0.48, "speed_walk": 1.3, "speed_run": 6.6, "sfx": "stag_call", "label": "Blacktail Deer Carcass"},
-	"fox":  {"file": "Fox.glb",  "scale": 0.36, "radius": 0.28, "speed_walk": 1.6, "speed_run": 5.8, "sfx": "", "label": "Red Fox Carcass"},
-	"wolf": {"file": "Wolf.glb", "scale": 0.52, "radius": 0.42, "speed_walk": 1.7, "speed_run": 6.5, "sfx": "wolf_howl", "label": "Timber Wolf Carcass"},
+	# Real-world PNW dimensions derived from Quaternius raw GLB AABBs (4.3m-5.5m tall raw!)
+	"stag": {"file": "Stag.glb", "scale": 0.41, "radius": 0.45, "speed_walk": 1.25, "speed_run": 6.4, "sfx": "stag_call", "label": "Bull Elk Carcass", "col_size": Vector3(0.85, 0.55, 1.55), "death_y_off": 0.01},
+	"deer": {"file": "Deer.glb", "scale": 0.32, "radius": 0.35, "speed_walk": 1.15, "speed_run": 6.8, "sfx": "stag_call", "label": "Blacktail Deer Carcass", "col_size": Vector3(0.65, 0.42, 1.25), "death_y_off": 0.03},
+	"fox":  {"file": "Fox.glb",  "scale": 0.17, "radius": 0.22, "speed_walk": 1.10, "speed_run": 5.6, "sfx": "", "label": "Red Fox Carcass", "col_size": Vector3(0.45, 0.28, 0.85), "death_y_off": 0.01},
+	"wolf": {"file": "Wolf.glb", "scale": 0.31, "radius": 0.34, "speed_walk": 1.35, "speed_run": 6.5, "sfx": "wolf_howl", "label": "Timber Wolf Carcass", "col_size": Vector3(0.65, 0.40, 1.35), "death_y_off": 0.01},
 }
 
 const HEALTHY_BIOMES: Array[int] = [
@@ -167,6 +168,31 @@ func _load_species_scene(species: String) -> PackedScene:
 	return ps
 
 
+func _apply_fur_material_tuning(inst: Node3D, is_carcass: bool) -> void:
+	for mi_n in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := mi_n as MeshInstance3D
+		mi.extra_cull_margin = 1.0
+		if mi.mesh != null:
+			for s in range(mi.mesh.get_surface_count()):
+				var src := mi.get_active_material(s)
+				if src is StandardMaterial3D:
+					var m := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+					# Remove Quaternius shiny plastic sheen (default 0.42 roughness) -> realistic matte damp coat
+					var base_col := m.albedo_color
+					var lum := base_col.r * 0.299 + base_col.g * 0.587 + base_col.b * 0.114
+					m.albedo_color = base_col.lerp(Color(lum, lum, lum, base_col.a), 0.24)
+					if is_carcass:
+						m.albedo_color = m.albedo_color.darkened(0.22)
+						m.roughness = 0.78
+						m.metallic_specular = 0.22
+					else:
+						m.albedo_color = m.albedo_color.darkened(0.12)
+						m.roughness = 0.90
+						m.metallic_specular = 0.14
+					m.metallic = 0.0
+					mi.set_surface_override_material(s, m)
+
+
 func _spawn_living_animal(ck: String, wx: float, wz: float, sp: Dictionary, biome_id: int, rng: RandomNumberGenerator) -> void:
 	var pool: Array[String] = ["deer", "deer", "stag", "fox"]
 	if biome_id in [BiomeRegistry.Id.OLD_GROWTH_CATHEDRAL, BiomeRegistry.Id.FROST_MEADOW, BiomeRegistry.Id.HEMLOCK_HOLLOW]:
@@ -188,6 +214,7 @@ func _spawn_living_animal(ck: String, wx: float, wz: float, sp: Dictionary, biom
 	var inst := ps.instantiate() as Node3D
 	inst.scale = Vector3.ONE * float(cfg["scale"])
 	holder.add_child(inst)
+	_apply_fur_material_tuning(inst, false)
 
 	var ap: AnimationPlayer = null
 	var aps := inst.find_children("*", "AnimationPlayer", true, false)
@@ -226,6 +253,7 @@ func _spawn_carcass(ck: String, wx: float, wz: float, sp: Dictionary, rng: Rando
 
 	var inst := ps.instantiate() as Node3D
 	inst.scale = Vector3.ONE * float(cfg["scale"])
+	inst.position.y = float(cfg.get("death_y_off", 0.01))
 	holder.add_child(inst)
 
 	# Freeze on final frame of Death animation & mute coat roughness for cold damp carcass look
@@ -240,29 +268,21 @@ func _spawn_carcass(ck: String, wx: float, wz: float, sp: Dictionary, rng: Rando
 			ap.seek(maxf(0.0, d_len - 0.02), true)
 			ap.stop(true)
 			ap.queue_free()
-	for mi_n in inst.find_children("*", "MeshInstance3D", true, false):
-		var mi := mi_n as MeshInstance3D
-		if mi.mesh != null:
-			for s in range(mi.mesh.get_surface_count()):
-				var src := mi.get_active_material(s)
-				if src is StandardMaterial3D:
-					var m := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
-					m.albedo_color = m.albedo_color.darkened(0.16)
-					m.roughness = 0.44
-					mi.set_surface_override_material(s, m)
+	_apply_fur_material_tuning(inst, true)
 
 	var cid := "carcass_%s_%s" % [species, ck]
 	var lbl := String(cfg.get("label", "Animal Carcass"))
 	var obs := _carcass_observation(species, int(sp.get("biome_id", 0)))
+	var csz: Vector3 = cfg.get("col_size", Vector3(0.70, 0.45, 1.30))
 	var sb := StaticBody3D.new()
-	sb.position = Vector3(0.0, 0.35, 0.0)
+	sb.position = Vector3(0.0, csz.y * 0.5, 0.0)
 	sb.set_meta("interact_type", "carcass_inspect")
 	sb.set_meta("interact_label", "Inspect %s" % lbl)
 	sb.set_meta("pickup_id", cid)
 	sb.set_meta("obs_text", obs)
 	sb.set_meta("carcass_title", lbl.to_upper())
 	var cs := CollisionShape3D.new()
-	var bs := BoxShape3D.new(); bs.size = Vector3(1.15, 0.70, 1.35)
+	var bs := BoxShape3D.new(); bs.size = csz
 	cs.shape = bs
 	sb.add_child(cs)
 	holder.add_child(sb)
@@ -315,7 +335,7 @@ func _step_live_animals(delta: float) -> void:
 				_audio.play_world_sfx_3d(sfx_tag, holder.global_position, -4.0)
 
 		var st := String(ent["state"])
-		if dist < 24.0 and st != "flee":
+		if dist < 18.0 and st != "flee":
 			ent["state"] = "flee"
 			ent["state_timer"] = 7.0
 			var away := Vector3(to_animal.x, 0.0, to_animal.y).normalized()
