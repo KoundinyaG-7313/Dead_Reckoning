@@ -7,7 +7,7 @@
 **October 24, 1998. 17:42 PDT. Highway 9 is gone.**  
 *No GPS. No cell service. No HUD bars. Just a 64 × 64 km storm-drenched Pacific Northwest valley, a paper USGS map, a flickering 6V torch, and a broken voice on **148.42 MHz**.*
 
-[![Release v1.1.0](https://img.shields.io/badge/Release-v1.1.0%20Latest-d97706?style=for-the-badge)](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.1.0)
+[![Release v1.1.0](https://img.shields.io/badge/Release-v1.1.0%20Latest-d97706?style=for-the-badge)]([https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.1.0](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.1.0))
 [![Linux Windows macOS](https://img.shields.io/badge/Platforms-Linux%20%7C%20Windows%20%7C%20macOS-1f2937?style=for-the-badge)](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.1.0)
 [![License: GPL-3.0 + Sec 7](https://img.shields.io/badge/License-GPL--3.0%20%2B%20Sec.%207-166534?style=for-the-badge)](#license--terms-gpl-30--section-7)
 [![Godot 4.8 Forward+](https://img.shields.io/badge/Godot-4.8%20Forward%2B-334155?style=for-the-badge)](https://godotengine.org)
