@@ -755,7 +755,7 @@ func _build_all_overlays() -> void:
 	_build_inline_error_and_confirm_modal()
 	_build_compass_widget(_hud_safe_frame)
 	_build_hotbar_strip(_hud_safe_frame)
-	_build_broadcast_caption_box(self)
+	_build_broadcast_caption_box(_bottom_hud_stack)
 
 
 func bind_late_systems(p_radio: RadioMusicSystem, p_strain: MentalStrainSystem, p_threats: ThreatsSystem) -> void:
@@ -772,15 +772,17 @@ func bind_late_systems(p_radio: RadioMusicSystem, p_strain: MentalStrainSystem, 
 
 
 func _build_broadcast_caption_box(parent: Node) -> void:
+	var cap_wrap := CenterContainer.new()
+	cap_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_caption_box = PanelContainer.new()
-	_caption_box.anchor_left = 0.24; _caption_box.anchor_right = 0.76
-	_caption_box.anchor_top = 0.865; _caption_box.anchor_bottom = 0.865
-	_caption_box.offset_top = -64; _caption_box.offset_bottom = 0
-	_caption_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_caption_box.custom_minimum_size = Vector2(520, 0)
 	_caption_box.visible = false
 	_caption_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_caption_box.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.02, 0.025, 0.032, 0.90), DetourUITheme.C_CAUTION_AMBER, 16, 10))
-	parent.add_child(_caption_box)
+	cap_wrap.add_child(_caption_box)
+	parent.add_child(cap_wrap)
+	if parent is VBoxContainer:
+		parent.move_child(cap_wrap, 0)
 
 	var cvb := VBoxContainer.new()
 	cvb.add_theme_constant_override("separation", 4)

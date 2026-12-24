@@ -409,7 +409,7 @@ func _build_ui() -> void:
 
 	var sub_wrap := CenterContainer.new()
 	sub_wrap.anchor_left = 0.12; sub_wrap.anchor_right = 0.88
-	sub_wrap.anchor_top = 0.78; sub_wrap.anchor_bottom = 0.95
+	sub_wrap.anchor_top = 0.66; sub_wrap.anchor_bottom = 0.82
 	sub_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(sub_wrap)
 
