@@ -1,5 +1,3 @@
-<div align="center">
-
 <img src="assets/ui/app_icon_128.png" alt="Dead Reckoning Icon" width="108" height="108" />
 
 # DEAD RECKONING: DETOURS
