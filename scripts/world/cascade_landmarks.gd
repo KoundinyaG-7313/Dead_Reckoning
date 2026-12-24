@@ -113,8 +113,8 @@ static func _build_crash_site(root: Node3D, assets: CascadeAssetBank, flickers: 
 	# 2. Real InnerScene CC0 Cargo Van resting flush on asphalt/shoulder ditch (tires min_y = 0.0)
 	var van := Node3D.new()
 	van.name = "WreckedCargoVan"
-	van.position = Vector3(2.35, 0.0, -0.8)
-	van.rotation = Vector3(-0.03, -PI * 0.5 + 0.34, -0.05) # Nose (-X) skewed toward right guardrail
+	van.position = Vector3(2.35, 0.05, -0.8)
+	van.rotation = Vector3(-0.015, -PI * 0.5 + 0.34, -0.02) # Nose (-X) skewed toward right guardrail without sinking tires
 	root.add_child(van)
 
 	var van_ps: PackedScene = _load_scene("res://assets/models/vehicles/cargo_van.glb")
@@ -138,11 +138,11 @@ static func _build_crash_site(root: Node3D, assets: CascadeAssetBank, flickers: 
 	van.add_child(mk_bag)
 
 	var mk_crouch := Marker3D.new(); mk_crouch.name = "CrouchDoorMarker"
-	mk_crouch.transform = Transform3D(Basis.looking_at(Vector3(-1.60, 1.18, -1.55) - Vector3(-1.42, 1.12, -0.35), Vector3.UP), Vector3(-1.42, 1.12, -0.35))
+	mk_crouch.transform = Transform3D(Basis.looking_at(Vector3(-1.55, 1.35, -1.85) - Vector3(-1.42, 1.44, -0.32), Vector3.UP), Vector3(-1.42, 1.44, -0.32))
 	van.add_child(mk_crouch)
 
 	var mk_kick := Marker3D.new(); mk_kick.name = "DoorKickMarker"
-	mk_kick.transform = Transform3D(Basis.looking_at(Vector3(-1.55, 1.16, -2.10) - Vector3(-1.46, 1.14, -0.55), Vector3.UP), Vector3(-1.46, 1.14, -0.55))
+	mk_kick.transform = Transform3D(Basis.looking_at(Vector3(-1.55, 1.38, -2.20) - Vector3(-1.48, 1.48, -0.45), Vector3.UP), Vector3(-1.48, 1.48, -0.45))
 	van.add_child(mk_kick)
 
 	var mk_exit := Marker3D.new(); mk_exit.name = "ExitShoulderMarker"
@@ -881,6 +881,11 @@ static func _build_campsite(root: Node3D, site_id: int, assets: CascadeAssetBank
 static func _build_finale_cache(root: Node3D, assets: CascadeAssetBank, beacons: Array, flickers: Array) -> void:
 	# Emergency Forestry HF Survey Cache (>= 10.5km distant finale bunker, deep -1.8m skirt + real equipment)
 	_add_box_col(root, Vector3(0.0, -0.725, 0.0), Vector3(8.2, 1.80, 8.2), assets.mat_concrete)
+	# Perimeter concrete curb bevel catching grazing light cleanly around bunker pad
+	for sx in [-4.1, 4.1]:
+		var curb_x := _make_box(Vector3(0.18, 0.24, 8.4), assets.mat_concrete); curb_x.position = Vector3(sx, 0.14, 0.0); root.add_child(curb_x)
+	for sz in [-4.1, 4.1]:
+		var curb_z := _make_box(Vector3(8.4, 0.24, 0.18), assets.mat_concrete); curb_z.position = Vector3(0.0, 0.14, sz); root.add_child(curb_z)
 	var mat_tarp := ForestMaterials.build_canvas_material(Color(0.18, 0.24, 0.16), Vector2(2.4, 2.4))
 	for cx in [-2.6, 2.6]:
 		for cz in [-2.6, 2.6]:
@@ -903,7 +908,7 @@ static func _build_finale_cache(root: Node3D, assets: CascadeAssetBank, beacons:
 	_place_gltf(PROPS_HD_BASE + "medical_box/medical_box.gltf", root, "CacheMedKit", Vector3(2.2, 0.64, -1.6), Vector3(0.0, -0.4, 0.0), Vector3.ONE)
 	_place_gltf(PROPS_HD_BASE + "metal_jerrycan_green/metal_jerrycan_green.gltf", root, "CacheJerrycan", Vector3(-1.4, 0.175, 2.2), Vector3(0.0, -0.2, 0.0), Vector3.ONE)
 	_place_gltf(PROPS_BASE + "ammo_box/ammo_box.gltf", root, "CacheEquipment", Vector3(1.8, 0.175, 1.4), Vector3.ZERO, Vector3.ONE * 1.5)
-	_place_gltf(PROPS_HD_BASE + "lighting_tower.glb", root, "CacheLightTower", Vector3(-4.6, 0.0, 4.2), Vector3(0.0, 0.85, 0.0), Vector3.ONE)
+	_place_gltf(PROPS_HD_BASE + "lighting_tower.glb", root, "CacheLightTower", Vector3(-5.2, 0.0, 4.4), Vector3(0.0, 0.85, 0.0), Vector3.ONE)
 	_place_chainlink_run(root, Vector3(-3.8, 0.0, -4.4), 4, 0.0)
 
 	var mast := _make_cyl(0.07, 11.5, assets.mat_rusted_iron); mast.position = Vector3(2.8, 5.75, -2.6); root.add_child(mast)
@@ -952,8 +957,8 @@ static func _build_ranger_outpost(root: Node3D, site: Dictionary, assets: Cascad
 	_place_gltf(PROPS_HD_BASE + "medical_box/medical_box.gltf", main_cab, "OutpostMedkit", Vector3(1.55, 0.78, -0.62), Vector3(0.0, -0.4, 0.0), Vector3.ONE)
 	_tag_interactable(main_cab, Vector3(1.55, 0.86, -0.62), Vector3(0.55, 0.35, 0.45), "pickup", "Take Outpost Medkit", {"pickup_id": "ro_med_%d" % sid, "loot_kind": "medkit"})
 	_place_gltf(PROPS_HD_BASE + "boombox/boombox.gltf", main_cab, "OutpostBoombox", Vector3(1.55, 0.78, -0.24), Vector3(0.0, -0.35, 0.0), Vector3.ONE * 0.82)
-	_place_gltf(PROPS_HD_BASE + "fire_alarm/fire_alarm.gltf", main_cab, "OutpostFireAlarm", Vector3(0.28, 1.55, 2.29), Vector3.ZERO, Vector3.ONE * 1.4)
-	_place_gltf(PROPS_HD_BASE + "painted_wooden_bench/painted_wooden_bench.gltf", main_cab, "OutpostPorchBench", Vector3(-1.35, 0.10, 2.40), Vector3.ZERO, Vector3.ONE * 0.78)
+	_place_gltf(PROPS_HD_BASE + "fire_alarm/fire_alarm.gltf", main_cab, "OutpostFireAlarm", Vector3(0.98, 1.55, 2.29), Vector3.ZERO, Vector3.ONE * 1.4)
+	_place_gltf(PROPS_HD_BASE + "painted_wooden_bench/painted_wooden_bench.gltf", main_cab, "OutpostPorchBench", Vector3(1.62, 0.10, 2.55), Vector3.ZERO, Vector3.ONE * 0.78)
 	_place_gltf(PROPS_HD_BASE + "bolt_action_rifle_7_62/bolt_action_rifle_7_62.gltf", main_cab, "OutpostRifle", Vector3(2.02, 0.52, -1.85), Vector3(1.38, 0.2, 0.0), Vector3.ONE * 1.05)
 	_place_gltf(PROPS_HD_BASE + "wooden_bookshelf_worn/wooden_bookshelf_worn.gltf", main_cab, "OutpostBookshelf", Vector3(1.68, 0.10, -1.90), Vector3.ZERO, Vector3.ONE * 0.85)
 	_place_gltf(PROPS_HD_BASE + "wooden_picnic_table/wooden_picnic_table.gltf", root, "OutpostPicnicTable", Vector3(2.2, 0.0, -5.2), Vector3(0.0, 0.25, 0.0), Vector3.ONE * 0.95)
@@ -1201,18 +1206,20 @@ static func _build_simple_shack_shell(parent: Node3D, w: float, d: float, h: flo
 			parent.add_child(post)
 
 	if open_doorway:
-		_add_box_col(parent, Vector3(-w * 0.34, wh * 0.5, d * 0.5), Vector3(w * 0.32, wh, 0.16), assets.mat_plank)
-		_add_box_col(parent, Vector3(w * 0.28, wh * 0.5, d * 0.5), Vector3(w * 0.44, wh, 0.16), assets.mat_plank)
-		_add_box_col(parent, Vector3(-0.08, wh - 0.38, d * 0.5), Vector3(w * 0.32, 0.76, 0.16), assets.mat_plank)
-		# Doorway timber header jamb & sill trim
+		var door_w: float = minf(1.24, w * 0.30)
+		var side_w: float = maxf(0.45, (w - door_w) * 0.5)
+		_add_box_col(parent, Vector3(-(door_w * 0.5 + side_w * 0.5), wh * 0.5, d * 0.5), Vector3(side_w, wh, 0.16), assets.mat_plank)
+		_add_box_col(parent, Vector3(door_w * 0.5 + side_w * 0.5, wh * 0.5, d * 0.5), Vector3(side_w, wh, 0.16), assets.mat_plank)
+		_add_box_col(parent, Vector3(0.0, wh - 0.38, d * 0.5), Vector3(door_w, 0.76, 0.16), assets.mat_plank)
+		# Doorway timber jambs & header aligned strictly to wall edges (zero posts inside opening!)
 		var jamb_l := _make_box(Vector3(0.10, wh - 0.76, 0.22), assets.mat_creosote)
-		jamb_l.position = Vector3(-0.24, (wh - 0.76) * 0.5, d * 0.5)
+		jamb_l.position = Vector3(-door_w * 0.5, (wh - 0.76) * 0.5, d * 0.5)
 		parent.add_child(jamb_l)
 		var jamb_r := _make_box(Vector3(0.10, wh - 0.76, 0.22), assets.mat_creosote)
-		jamb_r.position = Vector3(0.08, (wh - 0.76) * 0.5, d * 0.5)
+		jamb_r.position = Vector3(door_w * 0.5, (wh - 0.76) * 0.5, d * 0.5)
 		parent.add_child(jamb_r)
-		var lintel := _make_box(Vector3(w * 0.42, 0.12, 0.24), assets.mat_creosote)
-		lintel.position = Vector3(-0.08, wh - 0.74, d * 0.5)
+		var lintel := _make_box(Vector3(door_w + 0.20, 0.12, 0.24), assets.mat_creosote)
+		lintel.position = Vector3(0.0, wh - 0.74, d * 0.5)
 		parent.add_child(lintel)
 	else:
 		_add_box_col(parent, Vector3(0.0, wh * 0.5, d * 0.5), Vector3(w, wh, 0.16), assets.mat_plank)
@@ -1288,11 +1295,14 @@ static func _build_simple_shack_shell(parent: Node3D, w: float, d: float, h: flo
 			var ppost := _make_cyl(0.085, h + 0.05, assets.mat_creosote)
 			ppost.position = Vector3(px_p, (h + 0.05) * 0.5, porch_z)
 			parent.add_child(ppost)
-		var porch_rail_l := _make_box(Vector3(w * 0.34, 0.08, 0.08), assets.mat_creosote)
-		porch_rail_l.position = Vector3(-w * 0.28, 0.88, porch_z)
+		var porch_gap_half: float = minf(1.24, w * 0.30) * 0.5 + 0.18
+		var rail_span: float = maxf(0.40, w * 0.44 - porch_gap_half)
+		var rail_cx: float = porch_gap_half + rail_span * 0.5
+		var porch_rail_l := _make_box(Vector3(rail_span, 0.08, 0.08), assets.mat_creosote)
+		porch_rail_l.position = Vector3(-rail_cx, 0.88, porch_z)
 		parent.add_child(porch_rail_l)
-		var porch_rail_r := _make_box(Vector3(w * 0.34, 0.08, 0.08), assets.mat_creosote)
-		porch_rail_r.position = Vector3(w * 0.28, 0.88, porch_z)
+		var porch_rail_r := _make_box(Vector3(rail_span, 0.08, 0.08), assets.mat_creosote)
+		porch_rail_r.position = Vector3(rail_cx, 0.88, porch_z)
 		parent.add_child(porch_rail_r)
 		_place_gltf(PROPS_HD_BASE + "wooden_ladder/wooden_ladder.gltf", parent, "CabinWallLadder", Vector3(w * 0.5 + 0.18, 0.0, -1.32), Vector3(0.0, PI * 0.5, -0.18), Vector3(0.88, 2.20, 0.88))
 
@@ -1517,14 +1527,14 @@ static func _tag_interactable(parent: Node3D, pos: Vector3, size: Vector3, itype
 static func _make_box(size: Vector3, mat: Material) -> MeshInstance3D:
 	var bm := BoxMesh.new(); bm.size = size
 	var mi := MeshInstance3D.new(); mi.mesh = bm; mi.material_override = mat
-	mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
+	mi.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 	return mi
 
 
 static func _make_cyl(radius: float, height: float, mat: Material) -> MeshInstance3D:
 	var cm := CylinderMesh.new(); cm.top_radius = radius; cm.bottom_radius = radius; cm.height = height; cm.radial_segments = 8
 	var mi := MeshInstance3D.new(); mi.mesh = cm; mi.material_override = mat
-	mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
+	mi.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 	return mi
 
 
@@ -1825,10 +1835,14 @@ static func _place_hd_highway_guardrail(root: Node3D, assets: CascadeAssetBank) 
 	var rail_r_s := _make_box(Vector3(0.09, 0.26, 8.2), mat_steel)
 	rail_r_s.position = Vector3(5.30, 0.62, 8.8)
 	root.add_child(rail_r_s)
-	# Snapped & twisted steel rail section knocked into right ditch by van
-	var bent := _make_box(Vector3(0.09, 0.26, 4.6), mat_steel)
-	bent.position = Vector3(6.15, 0.34, 0.8)
-	bent.rotation = Vector3(0.14, 0.42, -0.35)
+	# Snapped & twisted steel rail section hinged cleanly at south rail end (5.30, 0.62, 4.70) into right ditch
+	var snapped_post := _make_box(Vector3(0.15, 0.58, 0.15), assets.mat_creosote)
+	snapped_post.position = Vector3(5.40, 0.24, 4.55)
+	snapped_post.rotation = Vector3(-0.16, 0.08, -0.22)
+	root.add_child(snapped_post)
+	var bent := _make_box(Vector3(0.09, 0.26, 4.4), mat_steel)
+	bent.position = Vector3(5.90, 0.36, 2.58)
+	bent.rotation = Vector3(-0.115, -0.28, -0.14)
 	root.add_child(bent)
 	_attach_box_col(root, Vector3(5.35, 0.45, -8.8), Vector3(0.35, 0.90, 8.2), Vector3.ZERO)
 	_attach_box_col(root, Vector3(5.35, 0.45, 8.8), Vector3(0.35, 0.90, 8.2), Vector3.ZERO)

@@ -295,7 +295,7 @@ func _load_title_audio() -> void:
 
 
 func _play_ui_sfx(tag: String, vol_db: float = -5.0) -> void:
-	if _ui_player == null or not _ui_banks.has(tag):
+	if not is_inside_tree() or _ui_player == null or not _ui_player.is_inside_tree() or not _ui_banks.has(tag):
 		return
 	var arr: Array = _ui_banks[tag]
 	if arr.is_empty():

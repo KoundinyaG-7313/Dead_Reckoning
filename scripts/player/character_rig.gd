@@ -35,6 +35,8 @@ var chest_lamp_mount: BoneAttachment3D
 var _body_root: Node3D
 var _rucksack_mesh: Node3D
 var _duffel_mesh: Node3D
+var _duffel_anchor: Node3D
+var _duffel_sway_phase: float = 0.0
 var _hand_item_mount: Node3D
 var _hair_meshes: Array[MeshInstance3D] = []
 var _head_bone_idx: int = -1
@@ -46,7 +48,8 @@ var _crouch_visual: float = 0.0
 var _is_first_person: bool = false
 var _held_item_id: String = ""
 var _cloth_mats: Dictionary = {}
-var _headgear_mesh: MeshInstance3D = null
+var _headgear_mesh: Node3D = null
+var _headgear_mat: StandardMaterial3D = null
 var _crampon_nodes: Array[Node3D] = []
 
 
@@ -54,12 +57,20 @@ func _ready() -> void:
 	_assemble_character()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if skeleton != null and _head_bone_idx >= 0:
 		if _is_first_person:
 			skeleton.set_bone_pose_scale(_head_bone_idx, Vector3(0.001, 0.001, 0.001))
 		else:
 			skeleton.set_bone_pose_scale(_head_bone_idx, Vector3.ONE)
+	if _duffel_mesh != null and _duffel_anchor != null and _duffel_mesh.visible:
+		# Keep duffel suspended horizontally below hand_r with natural pendulum sway (no diagonal pipe!)
+		_duffel_sway_phase += delta * 5.2
+		var hand_gp: Vector3 = _duffel_anchor.global_position
+		var sway_p: float = sin(_duffel_sway_phase) * clampf(_crouch_visual * 0.015 + 0.012, 0.01, 0.04)
+		var body_y: float = global_rotation.y
+		_duffel_mesh.global_position = hand_gp + Vector3(0.0, -0.02, 0.0)
+		_duffel_mesh.global_rotation = Vector3(sway_p, body_y, 0.0)
 
 
 func _assemble_character() -> void:
@@ -404,7 +415,7 @@ func _attach_chest_flashlight_socket() -> void:
 	cyl.height = 0.13
 	body.mesh = cyl
 	body.rotation.x = PI * 0.5
-	body.position = Vector3(-0.11, 0.09, 0.14)
+	body.position = Vector3(-0.11, 0.09, 0.175)
 	body.material_override = ForestMaterials.build_dark_metal_material(Color(0.14, 0.15, 0.16), 0.55, 0.85)
 	chest_lamp_mount.add_child(body)
 
@@ -415,7 +426,7 @@ func _attach_chest_flashlight_socket() -> void:
 	disc.height = 0.012
 	lens.mesh = disc
 	lens.rotation.x = PI * 0.5
-	lens.position = Vector3(-0.11, 0.09, 0.21)
+	lens.position = Vector3(-0.11, 0.09, 0.245)
 	lens.material_override = ForestMaterials.build_emissive_material(Color(1.0, 0.94, 0.82), 5.0)
 	chest_lamp_mount.add_child(lens)
 
@@ -480,22 +491,58 @@ func _attach_bag_mounts() -> void:
 		hand_attach.bone_name = "hand_r"
 		skeleton.add_child(hand_attach)
 
-		# Hang Duffel cleanly off the outer right hand so it never overlaps left-hand held items or FP view
+		_duffel_anchor = Node3D.new()
+		_duffel_anchor.name = "DuffelAnchor"
+		_duffel_anchor.position = Vector3(0.02, 0.02, 0.0)
+		hand_attach.add_child(_duffel_anchor)
+
+		# Detailed strapped canvas holdall hanging upright beneath right palm (world-aligned in _process)
 		_duffel_mesh = Node3D.new()
-		_duffel_mesh.position = Vector3(0.08, 0.16, -0.02)
-		_duffel_mesh.rotation = Vector3(0.12, 0.0, 0.08)
-		hand_attach.add_child(_duffel_mesh)
+		_duffel_mesh.name = "HeldDuffelBag"
+		_duffel_mesh.top_level = true
+		add_child(_duffel_mesh)
 
 		var d_mat := StandardMaterial3D.new()
 		d_mat.albedo_texture = leather_tex
-		d_mat.albedo_color = Color(0.22, 0.25, 0.19, 1.0)
-		d_mat.roughness = 0.76
-		var d_cyl := MeshInstance3D.new()
-		var dcm := CylinderMesh.new(); dcm.top_radius = 0.092; dcm.bottom_radius = 0.092; dcm.height = 0.40; dcm.radial_segments = 12
-		d_cyl.mesh = dcm; d_cyl.rotation.x = PI * 0.5
-		d_cyl.position = Vector3(0.0, 0.06, 0.0)
-		d_cyl.material_override = d_mat
-		_duffel_mesh.add_child(d_cyl)
+		d_mat.albedo_color = Color(0.24, 0.27, 0.20, 1.0)
+		d_mat.roughness = 0.84
+		var d_trim := StandardMaterial3D.new()
+		d_trim.albedo_color = Color(0.11, 0.09, 0.08, 1.0)
+		d_trim.roughness = 0.72
+
+		var d_body := MeshInstance3D.new()
+		var dcm := CapsuleMesh.new(); dcm.radius = 0.088; dcm.height = 0.44; dcm.radial_segments = 14
+		d_body.mesh = dcm
+		d_body.rotation.x = PI * 0.5
+		d_body.position = Vector3(0.05, -0.17, 0.0)
+		d_body.scale = Vector3(0.92, 1.0, 0.96)
+		d_body.material_override = d_mat
+		_duffel_mesh.add_child(d_body)
+
+		for sz in [-0.11, 0.11]:
+			var cinch := MeshInstance3D.new()
+			var c_mesh := CylinderMesh.new(); c_mesh.top_radius = 0.091; c_mesh.bottom_radius = 0.091; c_mesh.height = 0.026; c_mesh.radial_segments = 14
+			cinch.mesh = c_mesh
+			cinch.rotation.x = PI * 0.5
+			cinch.position = Vector3(0.05, -0.17, sz)
+			cinch.scale = Vector3(0.93, 1.0, 0.97)
+			cinch.material_override = d_trim
+			_duffel_mesh.add_child(cinch)
+			# Twin vertical webbed handle straps rising straight into the player's curled fingers
+			var h_strap := MeshInstance3D.new()
+			var hs_mesh := BoxMesh.new(); hs_mesh.size = Vector3(0.020, 0.13, 0.014)
+			h_strap.mesh = hs_mesh
+			h_strap.position = Vector3(0.03, -0.065, sz * 0.65)
+			h_strap.rotation.x = -0.35 if sz > 0.0 else 0.35
+			h_strap.material_override = d_trim
+			_duffel_mesh.add_child(h_strap)
+
+		var grip := MeshInstance3D.new()
+		var g_mesh := BoxMesh.new(); g_mesh.size = Vector3(0.028, 0.022, 0.11)
+		grip.mesh = g_mesh
+		grip.position = Vector3(0.01, -0.005, 0.0)
+		grip.material_override = strap_mat
+		_duffel_mesh.add_child(grip)
 
 
 func set_bag_visuals(has_ruck: bool, has_duffel: bool) -> void:
@@ -570,23 +617,45 @@ func _attach_gear_visual_sockets() -> void:
 		ba_h.name = "HeadgearMount"
 		ba_h.bone_idx = head_idx
 		skeleton.add_child(ba_h)
-		var cap := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.118
-		sm.height = 0.135
-		sm.radial_segments = 14
-		sm.rings = 8
-		cap.mesh = sm
-		cap.position = Vector3(0.0, 0.068, -0.008)
-		cap.scale = Vector3(0.95, 0.58, 1.00)
+		# Snug fitted 1998 wool watch-cap/beanie + folded cuff aligned strictly to Hair_short04 skull bounds
+		var hat_root := Node3D.new()
+		hat_root.name = "WatchCapRoot"
+		hat_root.position = Vector3(0.0, 0.080, 0.002)
+		hat_root.rotation = Vector3(0.04, 0.0, 0.0)
+		hat_root.set_meta("has_hat", true)
+		hat_root.visible = not _is_first_person
+		ba_h.add_child(hat_root)
+
 		var cmat := StandardMaterial3D.new()
-		cmat.albedo_color = Color(0.24, 0.26, 0.22, 1.0)
-		cmat.roughness = 0.85
-		cap.material_override = cmat
-		cap.set_meta("has_hat", true)
-		cap.visible = not _is_first_person
-		ba_h.add_child(cap)
-		_headgear_mesh = cap
+		cmat.albedo_color = Color(0.22, 0.24, 0.20, 1.0)
+		cmat.roughness = 0.90
+		_headgear_mat = cmat
+
+		var crown := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.098
+		sm.height = 0.136
+		sm.radial_segments = 16
+		sm.rings = 10
+		crown.mesh = sm
+		crown.position = Vector3(0.0, 0.022, 0.0)
+		crown.scale = Vector3(0.93, 1.00, 1.08)
+		crown.material_override = cmat
+		hat_root.add_child(crown)
+
+		var cuff := MeshInstance3D.new()
+		var cm_b := CylinderMesh.new()
+		cm_b.top_radius = 0.098
+		cm_b.bottom_radius = 0.100
+		cm_b.height = 0.048
+		cm_b.radial_segments = 16
+		cuff.mesh = cm_b
+		cuff.position = Vector3(0.0, -0.008, 0.004)
+		cuff.scale = Vector3(0.95, 1.00, 1.11)
+		cuff.material_override = cmat
+		hat_root.add_child(cuff)
+
+		_headgear_mesh = hat_root
 
 	_crampon_nodes.clear()
 	for foot_candidates in [["foot_l", "LeftFoot", "mixamorig:LeftFoot"], ["foot_r", "RightFoot", "mixamorig:RightFoot"]]:
@@ -648,17 +717,16 @@ func apply_clothing_visuals(equipped_gear: Dictionary, avg_wetness: float = 0.0)
 		_headgear_mesh.visible = has_h and (not _is_first_person)
 		if has_h:
 			var hgs: Dictionary = ItemRegistry.get_gear_spec(hid)
-			var hmat := _headgear_mesh.material_override as StandardMaterial3D
-			if hmat != null and not hgs.is_empty():
+			if _headgear_mat != null and not hgs.is_empty():
 				var hc: Color = hgs.get("tint", Color(0.24, 0.26, 0.22, 1.0))
-				hmat.albedo_color = hc.darkened(wet_norm * 0.22)
-				hmat.roughness = clampf(float(hgs.get("roughness", 0.8)) - wet_norm * 0.18, 0.2, 0.95)
+				_headgear_mat.albedo_color = hc.darkened(wet_norm * 0.22)
+				_headgear_mat.roughness = clampf(float(hgs.get("roughness", 0.88)) - wet_norm * 0.18, 0.25, 0.95)
 			if hid == "alpine_hood":
-				_headgear_mesh.scale = Vector3(1.04, 0.74, 1.08)
+				_headgear_mesh.scale = Vector3(1.04, 1.12, 1.06)
 			elif hid == "thermal_balaclava":
-				_headgear_mesh.scale = Vector3(0.99, 0.66, 1.03)
+				_headgear_mesh.scale = Vector3(1.00, 1.05, 1.02)
 			else:
-				_headgear_mesh.scale = Vector3(0.95, 0.58, 1.00)
+				_headgear_mesh.scale = Vector3.ONE
 
 	var show_crampons: bool = String(equipped_gear.get("accessory", "")) == "steel_crampons"
 	for cn in _crampon_nodes:
