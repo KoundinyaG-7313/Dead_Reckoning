@@ -12,6 +12,7 @@ builds/
 *.avi
 playtest_captures/clips/
 playtest_captures/*.import
+Docs/media/*.import
 
 # IDE & OS clutter
 .vs/

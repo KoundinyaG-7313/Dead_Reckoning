@@ -1,7 +1,12 @@
-name: Release Builds (.deb / .rpm / .AppImage / Windows / macOS)
+name: Release Builds (.deb / .rpm / .AppImage / .tar.xz / Windows / macOS)
 
 on:
   workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Existing release tag to attach artifacts to"
+        required: true
+        default: "v1.1.0"
   push:
     tags:
       - "v*"
@@ -11,131 +16,355 @@ permissions:
 
 env:
   GODOT_VERSION: "4.8-stable"
+  ASSETS_BOOTSTRAP_TAG: "v1.0.0"
+  ASSETS_BOOTSTRAP_FILE: "DeadReckoning-v1.0.0-assets.tar.xz"
 
 jobs:
   build-linux:
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Check out repository (skip bulk LFS; bootstrap from v1.0.0 assets)
+        uses: actions/checkout@v4
         with:
-          lfs: true
+          lfs: false
 
       - name: Install packaging tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y dpkg-dev rpm squashfs-tools curl unzip
+          sudo apt-get install -y dpkg-dev rpm squashfs-tools xz-utils curl unzip
 
-      - name: Download Godot + export templates
+      - name: Resolve version tag
+        id: ver
         run: |
-          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-          unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          TAG="${{ github.event.inputs.tag_name || github.ref_name }}"
+          VER="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch assets bundle + new UI LFS files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$ASSETS_BOOTSTRAP_TAG" -p "$ASSETS_BOOTSTRAP_FILE" -O /tmp/assets_base.tar.xz
+          tar -xJf /tmp/assets_base.tar.xz assets
+          rm -f /tmp/assets_base.tar.xz
+          git lfs install --local
+          git lfs pull --include="assets/ui/app_icon*,assets/ui/cursor_default.png,assets/ui/trailbridge_loading_bg*"
+          df -h
+
+      - name: Download Godot 4.8-stable + export templates
+        run: |
+          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
           chmod +x /usr/local/bin/godot
+          rm -rf /tmp/godot /tmp/godot.zip
           mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
-          curl -sSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
-          unzip -q templates.tpz -d /tmp/templates
-          cp -r /tmp/templates/templates/* "$HOME/.local/share/godot/export_templates/4.8.stable/"
+          curl -fsSL -o /tmp/templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          unzip -q /tmp/templates.tpz "templates/linux_release.x86_64" "templates/version.txt" -d /tmp/tpl
+          cp -r /tmp/tpl/templates/* "$HOME/.local/share/godot/export_templates/4.8.stable/"
+          rm -rf /tmp/tpl /tmp/templates.tpz
 
-      - name: Export Linux release
+      - name: Import & export Linux release
         run: |
-          mkdir -p builds/linux
+          mkdir -p builds/linux builds/out
           godot --headless --path . --import --quit
           godot --headless --path . --export-release "Linux" "builds/linux/DeadReckoning.x86_64"
+          ls -lh builds/linux/
 
-      - name: Build .deb package
+      - name: Build & upload Linux .tar.xz
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          PKG=builds/deb/dead-reckoning_1.0.0_amd64
-          mkdir -p "$PKG/DEBIAN" "$PKG/opt/dead-reckoning" "$PKG/usr/bin" "$PKG/usr/share/applications" "$PKG/usr/share/icons/hicolor/256x256/apps"
-          cp builds/linux/DeadReckoning.x86_64 builds/linux/DeadReckoning.pck "$PKG/opt/dead-reckoning/"
+          TAG="${{ steps.ver.outputs.tag }}"
+          STAGE="builds/stage_tar/DeadReckoning-${TAG}-linux-x86_64"
+          mkdir -p "$STAGE/Docs" "$STAGE/assets/audio"
+          cp -p builds/linux/DeadReckoning.x86_64 builds/linux/DeadReckoning.pck README.md LICENSE NOTICE TERMS_AND_CONDITIONS.md "$STAGE/"
+          cp -p Docs/ASSET_LICENSES.md "$STAGE/Docs/"
+          cp -p assets/audio/CREDITS.txt "$STAGE/assets/audio/"
+          OUT="builds/out/DeadReckoning-${TAG}-linux-x86_64.tar.xz"
+          XZ_OPT="-T0 -3" tar -C builds/stage_tar -cJf "$OUT" "DeadReckoning-${TAG}-linux-x86_64"
+          rm -rf builds/stage_tar
+          sha256sum "$OUT" | sed 's|builds/out/||' >> builds/linux_sums.txt
+          gh release upload "$TAG" "$OUT" --clobber
+          rm -f "$OUT"
+
+      - name: Build & upload Linux .deb
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.ver.outputs.tag }}"
+          VER="${{ steps.ver.outputs.ver }}"
+          PKG="builds/deb/dead-reckoning_${VER}_amd64"
+          mkdir -p "$PKG/DEBIAN" "$PKG/opt/dead-reckoning" "$PKG/usr/bin" "$PKG/usr/share/applications" "$PKG/usr/share/icons/hicolor/256x256/apps" "$PKG/usr/share/doc/dead-reckoning"
+          cp -p builds/linux/DeadReckoning.x86_64 builds/linux/DeadReckoning.pck "$PKG/opt/dead-reckoning/"
           chmod 755 "$PKG/opt/dead-reckoning/DeadReckoning.x86_64"
+          chmod 644 "$PKG/opt/dead-reckoning/DeadReckoning.pck"
           printf '#!/bin/sh\nexec /opt/dead-reckoning/DeadReckoning.x86_64 "$@"\n' > "$PKG/usr/bin/dead-reckoning"
           chmod 755 "$PKG/usr/bin/dead-reckoning"
-          cp packaging/linux/dead-reckoning.desktop "$PKG/usr/share/applications/"
-          cp assets/ui/app_icon_256.png "$PKG/usr/share/icons/hicolor/256x256/apps/dead-reckoning.png"
-          cat > "$PKG/DEBIAN/control" <<'EOF'
+          cp -p packaging/linux/dead-reckoning.desktop "$PKG/usr/share/applications/dead-reckoning.desktop"
+          cp -p assets/ui/app_icon_256.png "$PKG/usr/share/icons/hicolor/256x256/apps/dead-reckoning.png"
+          cp -p README.md LICENSE NOTICE TERMS_AND_CONDITIONS.md "$PKG/usr/share/doc/dead-reckoning/"
+          cat > "$PKG/DEBIAN/control" <<EOF
           Package: dead-reckoning
-          Version: 1.0.0
+          Version: ${VER}
           Section: games
           Priority: optional
           Architecture: amd64
           Maintainer: Koundinya-Git <koundinyag@protonmail.com>
           Description: Dead Reckoning - The Detour: Cascade Exclusion Zone
+           Analog 1998 Pacific Northwest survival horror in Godot 4 Forward+.
           EOF
-          dpkg-deb --build "$PKG" builds/DeadReckoning-linux-amd64.deb
+          OUT="builds/out/DeadReckoning-${TAG}-linux-amd64.deb"
+          dpkg-deb -Zxz --build "$PKG" "$OUT"
+          rm -rf builds/deb
+          sha256sum "$OUT" | sed 's|builds/out/||' >> builds/linux_sums.txt
+          gh release upload "$TAG" "$OUT" --clobber
+          rm -f "$OUT"
 
-      - name: Build .AppImage
+      - name: Build & upload Linux .rpm
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -sSL -o /usr/local/bin/appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          TAG="${{ steps.ver.outputs.tag }}"
+          VER="${{ steps.ver.outputs.ver }}"
+          RPMTOP="/tmp/rpmbuild"
+          mkdir -p "$RPMTOP"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+          cp -p builds/linux/DeadReckoning.x86_64 builds/linux/DeadReckoning.pck "$RPMTOP/SOURCES/"
+          cp -p packaging/linux/dead-reckoning.desktop "$RPMTOP/SOURCES/dead-reckoning.desktop"
+          cp -p assets/ui/app_icon_256.png "$RPMTOP/SOURCES/dead-reckoning.png"
+          cp -p README.md LICENSE NOTICE TERMS_AND_CONDITIONS.md "$RPMTOP/SOURCES/"
+          rpmbuild --define "_topdir $RPMTOP" --define "_app_version ${VER}" -bb packaging/linux/dead-reckoning.spec
+          RPM_FILE="$(find "$RPMTOP/RPMS/x86_64" -name '*.rpm' | head -n 1)"
+          OUT="builds/out/DeadReckoning-${TAG}-linux-x86_64.rpm"
+          mv "$RPM_FILE" "$OUT"
+          rm -rf "$RPMTOP"
+          sha256sum "$OUT" | sed 's|builds/out/||' >> builds/linux_sums.txt
+          gh release upload "$TAG" "$OUT" --clobber
+          rm -f "$OUT"
+
+      - name: Build & upload Linux .AppImage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.ver.outputs.tag }}"
+          curl -fsSL -o /usr/local/bin/appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
           chmod +x /usr/local/bin/appimagetool
-          APPDIR=builds/DeadReckoning.AppDir
+          APPDIR="builds/DeadReckoning.AppDir"
           mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/256x256/apps"
-          cp builds/linux/DeadReckoning.x86_64 builds/linux/DeadReckoning.pck "$APPDIR/usr/bin/"
-          cp packaging/linux/dead-reckoning.desktop "$APPDIR/dead-reckoning.desktop"
-          cp assets/ui/app_icon_256.png "$APPDIR/dead-reckoning.png"
+          cp -p builds/linux/DeadReckoning.x86_64 builds/linux/DeadReckoning.pck "$APPDIR/usr/bin/"
+          cp -p packaging/linux/dead-reckoning.desktop "$APPDIR/dead-reckoning.desktop"
+          cp -p packaging/linux/dead-reckoning.desktop "$APPDIR/usr/share/applications/dead-reckoning.desktop"
+          cp -p assets/ui/app_icon_256.png "$APPDIR/dead-reckoning.png"
+          cp -p assets/ui/app_icon_256.png "$APPDIR/usr/share/icons/hicolor/256x256/apps/dead-reckoning.png"
+          ln -sf dead-reckoning.png "$APPDIR/.DirIcon"
           printf '#!/bin/sh\nHERE="$(dirname "$(readlink -f "$0")")"\nexec "$HERE/usr/bin/DeadReckoning.x86_64" "$@"\n' > "$APPDIR/AppRun"
           chmod +x "$APPDIR/AppRun"
-          ARCH=x86_64 /usr/local/bin/appimagetool --appimage-extract-and-run "$APPDIR" builds/DeadReckoning-x86_64.AppImage
+          OUT="builds/out/DeadReckoning-${TAG}-linux-x86_64.AppImage"
+          ARCH=x86_64 /usr/local/bin/appimagetool --appimage-extract-and-run "$APPDIR" "$OUT"
+          rm -rf "$APPDIR" builds/linux
+          sha256sum "$OUT" | sed 's|builds/out/||' >> builds/linux_sums.txt
+          gh release upload "$TAG" "$OUT" --clobber
+          rm -f "$OUT"
 
-      - uses: actions/upload-artifact@v4
+      - name: Build & upload assets and source code archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.ver.outputs.tag }}"
+          ASSETS_OUT="builds/out/DeadReckoning-${TAG}-assets.tar.xz"
+          XZ_OPT="-T0 -3" tar -cJf "$ASSETS_OUT" assets Docs/ASSET_LICENSES.md
+          sha256sum "$ASSETS_OUT" | sed 's|builds/out/||' >> builds/linux_sums.txt
+          gh release upload "$TAG" "$ASSETS_OUT" --clobber
+          rm -f "$ASSETS_OUT"
+
+          SRC_OUT="builds/out/DeadReckoning-${TAG}-source-code.tar.xz"
+          git archive --format=tar --prefix="DeadReckoning-${TAG}-source/" HEAD -- . ':!assets' | xz -T0 -3 > "$SRC_OUT"
+          sha256sum "$SRC_OUT" | sed 's|builds/out/||' >> builds/linux_sums.txt
+          gh release upload "$TAG" "$SRC_OUT" --clobber
+          rm -f "$SRC_OUT"
+
+      - name: Upload Linux checksum fragment
+        uses: actions/upload-artifact@v4
         with:
-          name: linux-packages
-          path: |
-            builds/DeadReckoning-linux-amd64.deb
-            builds/DeadReckoning-x86_64.AppImage
+          name: sums-linux
+          path: builds/linux_sums.txt
 
   build-windows:
     runs-on: windows-latest
+    timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository (skip bulk LFS; bootstrap from v1.0.0 assets)
+        uses: actions/checkout@v4
         with:
-          lfs: true
+          lfs: false
 
-      - name: Install Godot & NSIS
+      - name: Resolve version tag
+        id: ver
+        shell: pwsh
         run: |
-          choco install -y nsis
+          $tag = "${{ github.event.inputs.tag_name || github.ref_name }}"
+          $ver = $tag -replace '^v',''
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "ver=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Fetch assets bundle + new UI LFS files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release download $env:ASSETS_BOOTSTRAP_TAG -p $env:ASSETS_BOOTSTRAP_FILE -O assets_base.tar.xz
+          7z x assets_base.tar.xz -y | Out-Null
+          7z x assets_base.tar "assets" -y | Out-Null
+          Remove-Item -Force assets_base.tar.xz, assets_base.tar
+          git lfs install --local
+          git lfs pull --include="assets/ui/app_icon*,assets/ui/cursor_default.png,assets/ui/trailbridge_loading_bg*"
+
+      - name: Install NSIS, Godot 4.8-stable, and Windows templates
+        shell: pwsh
+        run: |
+          choco install -y nsis --no-progress
           Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/${env:GODOT_VERSION}/Godot_v${env:GODOT_VERSION}_win64.exe.zip" -OutFile godot.zip
-          Expand-Archive godot.zip -DestinationPath C:\godot
-          echo "C:\godot" >> $env:GITHUB_PATH
-          New-Item -ItemType Directory -Force -Path "$env:APPDATA\Godot\export_templates\4.8.stable"
-          Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/${env:GODOT_VERSION}/Godot_v${env:GODOT_VERSION}_export_templates.tpz" -OutFile templates.tpz
-          Expand-Archive templates.tpz -DestinationPath C:\templates
-          Copy-Item -Recurse C:\templates\templates\* "$env:APPDATA\Godot\export_templates\4.8.stable\"
+          Expand-Archive godot.zip -DestinationPath C:\godot -Force
+          Remove-Item -Force godot.zip
+          $tplDir = "$env:APPDATA\Godot\export_templates\4.8.stable"
+          New-Item -ItemType Directory -Force -Path $tplDir | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/${env:GODOT_VERSION}/Godot_v${env:GODOT_VERSION}_export_templates.tpz" -OutFile templates.zip
+          7z e templates.zip "templates/windows_release_x86_64*.exe" "templates/version.txt" "-o$tplDir" -y | Out-Null
+          Remove-Item -Force templates.zip
 
-      - name: Export Windows release & build NSIS installer
+      - name: Export Windows release (unsigned)
+        shell: pwsh
         run: |
-          mkdir builds\windows
-          & "C:\godot\Godot_v${env:GODOT_VERSION}_win64_console.exe" --headless --path . --import --quit
-          & "C:\godot\Godot_v${env:GODOT_VERSION}_win64_console.exe" --headless --path . --export-release "Windows Desktop" "builds\windows\DeadReckoning.exe"
-          Copy-Item README.md,LICENSE,NOTICE,TERMS_AND_CONDITIONS.md,packaging\windows\installer.nsi builds\windows\
-          & "C:\Program Files (x86)\NSIS\makensis.exe" builds\windows\installer.nsi
+          $godotConsole = (Get-ChildItem C:\godot\*console.exe | Select-Object -First 1).FullName
+          if (-not $godotConsole) { $godotConsole = (Get-ChildItem C:\godot\*.exe | Select-Object -First 1).FullName }
+          New-Item -ItemType Directory -Force -Path builds\windows | Out-Null
+          & $godotConsole --headless --path . --import --quit
+          & $godotConsole --headless --path . --export-release "Windows Desktop" "builds\windows\DeadReckoning.exe"
+          Get-ChildItem builds\windows\
 
-      - uses: actions/upload-artifact@v4
+      - name: Build & upload NSIS Setup .exe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $ver = "${{ steps.ver.outputs.ver }}"
+          Copy-Item README.md,LICENSE,NOTICE,TERMS_AND_CONDITIONS.md,assets\ui\app_icon.ico,packaging\windows\installer.nsi builds\windows\ -Force
+          & "C:\Program Files (x86)\NSIS\makensis.exe" "/DAPP_VERSION=$ver" builds\windows\installer.nsi
+          $setup = "builds\windows\DeadReckoning-v${ver}-Windows-Setup.exe"
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          $name = Split-Path $setup -Leaf
+          "$hash  $name" | Out-File -FilePath builds\windows_sums.txt -Encoding ascii -Append
+          gh release upload $tag $setup --clobber
+          Remove-Item -Force $setup
+
+      - name: Build & upload Windows portable .zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $stage = "builds\stage_win\DeadReckoning-${tag}-windows-x86_64"
+          New-Item -ItemType Directory -Force -Path "$stage\Docs","$stage\assets\audio" | Out-Null
+          Copy-Item builds\windows\DeadReckoning.exe,builds\windows\DeadReckoning.pck,README.md,LICENSE,NOTICE,TERMS_AND_CONDITIONS.md "$stage\" -Force
+          Copy-Item Docs\ASSET_LICENSES.md "$stage\Docs\" -Force
+          Copy-Item assets\audio\CREDITS.txt "$stage\assets\audio\" -Force
+          $zip = "builds\DeadReckoning-${tag}-windows-x86_64.zip"
+          7z a -tzip -mx=5 $zip "builds\stage_win\DeadReckoning-${tag}-windows-x86_64" | Out-Null
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          $name = Split-Path $zip -Leaf
+          "$hash  $name" | Out-File -FilePath builds\windows_sums.txt -Encoding ascii -Append
+          gh release upload $tag $zip --clobber
+          Remove-Item -Force $zip
+
+      - name: Upload Windows checksum fragment
+        uses: actions/upload-artifact@v4
         with:
-          name: windows-installer
-          path: builds\windows\DeadReckoning-*-Windows-Setup.exe
+          name: sums-windows
+          path: builds/windows_sums.txt
 
   build-macos:
     runs-on: macos-latest
+    timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository (skip bulk LFS; bootstrap from v1.0.0 assets)
+        uses: actions/checkout@v4
         with:
-          lfs: true
+          lfs: false
 
-      - name: Download Godot & templates
+      - name: Resolve version tag
+        id: ver
         run: |
-          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_macos.universal.zip"
-          unzip -q godot.zip -d /tmp/godot
+          TAG="${{ github.event.inputs.tag_name || github.ref_name }}"
+          VER="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch assets bundle + new UI LFS files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$ASSETS_BOOTSTRAP_TAG" -p "$ASSETS_BOOTSTRAP_FILE" -O /tmp/assets_base.tar.xz
+          tar -xJf /tmp/assets_base.tar.xz assets
+          rm -f /tmp/assets_base.tar.xz
+          git lfs install --local
+          git lfs pull --include="assets/ui/app_icon*,assets/ui/cursor_default.png,assets/ui/trailbridge_loading_bg*"
+
+      - name: Download Godot 4.8-stable (arm64) + macOS export template
+        run: |
+          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_macos.arm64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          rm -f /tmp/godot.zip
           mkdir -p "$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
-          curl -sSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
-          unzip -q templates.tpz -d /tmp/templates
-          cp -r /tmp/templates/templates/* "$HOME/Library/Application Support/Godot/export_templates/4.8.stable/"
+          curl -fsSL -o /tmp/templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          unzip -q /tmp/templates.tpz "templates/macos.zip" "templates/version.txt" -d /tmp/tpl
+          cp -r /tmp/tpl/templates/* "$HOME/Library/Application Support/Godot/export_templates/4.8.stable/"
+          rm -rf /tmp/tpl /tmp/templates.tpz
 
-      - name: Export macOS .dmg (unsigned unless APPLE_SIGNING_* secrets are configured)
+      - name: Export macOS .app and package unsigned .dmg
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p builds/macos
+          TAG="${{ steps.ver.outputs.tag }}"
+          mkdir -p builds/macos builds/dmg_stage
           /tmp/godot/Godot.app/Contents/MacOS/Godot --headless --path . --import --quit
-          /tmp/godot/Godot.app/Contents/MacOS/Godot --headless --path . --export-release "macOS" "builds/macos/DeadReckoning.dmg"
+          /tmp/godot/Godot.app/Contents/MacOS/Godot --headless --path . --export-release "macOS" "builds/macos/DeadReckoning.zip"
+          unzip -q builds/macos/DeadReckoning.zip -d builds/dmg_stage
+          ln -s /Applications "builds/dmg_stage/Applications"
+          cp -p README.md LICENSE NOTICE TERMS_AND_CONDITIONS.md "builds/dmg_stage/"
+          DMG="builds/macos/DeadReckoning-${TAG}-macOS-universal.dmg"
+          hdiutil create -volname "Dead Reckoning" -srcfolder builds/dmg_stage -ov -format UDZO "$DMG"
+          shasum -a 256 "$DMG" | sed 's|builds/macos/||' > builds/macos_sums.txt
+          gh release upload "$TAG" "$DMG" --clobber
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload macOS checksum fragment
+        uses: actions/upload-artifact@v4
         with:
-          name: macos-dmg
-          path: builds/macos/DeadReckoning.dmg
+          name: sums-macos
+          path: builds/macos_sums.txt
+
+  publish-checksums:
+    needs: [build-linux, build-windows, build-macos]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download checksum fragments
+        uses: actions/download-artifact@v4
+        with:
+          path: /tmp/sums
+
+      - name: Combine SHA256SUMS.txt and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.event.inputs.tag_name || github.ref_name }}"
+          cat /tmp/sums/sums-linux/linux_sums.txt /tmp/sums/sums-windows/windows_sums.txt /tmp/sums/sums-macos/macos_sums.txt | sort -k2 > /tmp/SHA256SUMS.txt
+          cat /tmp/SHA256SUMS.txt
+          gh release upload "$TAG" /tmp/SHA256SUMS.txt --clobber
+          gh release edit "$TAG" --draft=false --latest
