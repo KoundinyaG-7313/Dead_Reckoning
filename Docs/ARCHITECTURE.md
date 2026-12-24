@@ -12,23 +12,22 @@ See also [architecture/README.md](../architecture/README.md) for Architectural D
 ## Typed Data Contracts (`scripts/data/`)
 Predictable cross-module payloads are modeled as typed `RefCounted` classes with explicit properties, validation helpers (`from_dict()`, `to_dict()`, `is_valid()`), and ownership contracts:
 - World & Streaming: `TerrainSampleData`, `BiomeParameters`, `ChunkGenRequest`, `ChunkGenResult`, `LandmarkDefinition`, `LandmarkInstance`
-- Systems: `InventoryItemData`, `InventorySnapshot`, `RadioSignalData`, `WeatherStateData`
+- Systems: `InventoryItemData`, `InventorySnapshot`, `RadioSignalData`, `WeatherStateData`, `SurvivalState`, `AudioEvent`
 
-## System Modules (`scripts/systems/`)
+## System Modules (`scripts/systems/`, `scripts/ui/`)
 | Script / Subpackage | Responsibility |
 |---|---|
-| `survival_inventory.gd` | Vitals, 39 garments, campcraft, water treatment, trauma/medical, rest, radio battery/volume/box state |
-| `inventory/inventory_serializer.gd` | Save/load dictionary serialization and typed `InventorySnapshot` export decoupled from `SurvivalInventory` |
+| `survival_inventory.gd` | Public facade holding live survival/inventory state and signals (402 lines) |
+| `survival/` | 16 domain modules: `survival_controller.gd`, `survival_vitals.gd`, `survival_simulation.gd`, `inventory/` (5), `equipment/` (3), `consumables/` (4), `persistence/survival_serializer.gd` |
 | `item_registry.gd` | Data-driven catalog for items, clothing stats, weights, max stacks, and studio icon configs |
-| `diegetic_ui_overlays.gd` | Inventory grid, USGS map, `FILES` logbook, RF-1994 faceplate, broadcast/threat captions, hotbar |
-| `ui/item_thumbnail_studio.gd` | Offscreen 3D studio icon renderer for item previews |
+| `diegetic_ui_overlays.gd` | Compatibility facade extending `DiegeticUIManager` (5 lines) |
+| `../ui/` | 25 UI modules: `diegetic_ui_manager.gd`, `hud/` (6), `inventory/` (7), `map/` (2), `files/` (2), `radio/` (1), `thumbnails/` (2), `dialogs/` (2), `navigation/` (2) |
 | `ui/ui_focus_navigation.gd` | Consistent keyboard/mouse focus navigation helpers |
 | `ui/diegetic_widgets.gd` | Self-contained `EcgStrip`, `CompassDial`, and `MapPinOverlay` controls |
 | `usgs_map_controller.gd` | Multi-tile 64 × 64 km topographic map renderer, grease-pencil strokes, auto-staggered clue pins |
 | `world_interaction_controller.gd` | Raycast/proximity interaction prompts, pickups, generators, breakers, stoves, cots, field notes, bodies, carcasses, radio boxes, HF-01 hatch/console |
-| `world_audio_controller.gd` | Surface-aware footsteps, breathing, coughs, heartbeat, weather loops, river 3D audio, shelter LPF/reverb, wildlife calls |
-| `audio/audio_library_loader.gd` | Audio directory discovery and stream loading |
-| `audio/audio_surface_detector.gd` | Terrain/biome/road surface tag classification using typed `TerrainSampleData` |
+| `world_audio_controller.gd` | Public audio coordinator (176 lines) delegating to subsystem instances |
+| `audio/` | 14 audio modules: `spatial/` (3), `player/` (3), `environment/` (4), `playback/` (3), `ui/ui_audio_feedback.gd` |
 | `radio_music_system.gd` | Handheld/world radio box audio, terrain/weather reception, battery/masking tradeoff, evolving `148.42` broadcasts, `Music` bus crossfader |
 | `mental_strain_system.gd` | Hidden strain simulation (no HUD meter), vignette shader, compass jitter, phantom clicks/footsteps/glimpses |
 | `threats_system.gd` | Blight Tendrils (dry infected biomes) and Woodland Beings (independent treeline sightings, pursuit, HF-01 ring) |
@@ -51,9 +50,8 @@ Predictable cross-module payloads are modeled as typed `RefCounted` classes with
 - `chunk_scatter_solver.gd` — Per-chunk procedural foliage and rock scatter solver.
 - `chunk_streamer.gd` — Epoch-validated `WorkerThreadPool` chunk streaming with `ChunkGenRequest`/`ChunkGenResult` state tracking and per-frame commit budgets.
 - `floating_origin.gd` — Chunk-aligned integer origin shifts (`128 m` quantization, zero cumulative drift).
-- `cascade_landmarks.gd` — Landmark archetype orchestration and registration.
-- `landmarks/landmark_primitives.gd` — Reusable geometric/material building primitives.
-- `landmarks/landmark_vignettes.gd` — Sparse body, carcass, and clutter vignette composition.
+- `cascade_landmarks.gd` — Public compatibility facade (14 lines) preserving loot pool constants and `build_landmark()`.
+- `landmarks/` — 30 modules: `cascade_landmark_factory.gd`, `landmark_primitives.gd`, `builders/` (14 independent archetype builders), `construction/` (5), `dressing/` (4), `storytelling/` (3), `loot/` (2).
 
 ## Automated Tests, Benchmarks & CI
 - `tests/unit/world/`, `tests/unit/systems/`, `tests/unit/rendering/` — 10 headless unit tests.
