@@ -118,7 +118,7 @@ DECRYPTION REQUIRED.
 
 Get the **full cross-platform releases** at itch.io:
 
-<iframe frameborder="0" src="https://itch.io/embed/5739531?border_width=4&amp;bg_color=0f151d&amp;fg_color=dfdace&amp;link_color=d98a1c&amp;border_color=070a0f" width="558" height="173"><a href="https://koundinyag-7313.itch.io/dead-reckoning">Dead-Reckoning: Detours by _KoundinyaG_</a></iframe>
+[Play or download Dead-Reckoning: Detours on itch.io](https://koundinyag-7313.itch.io/dead-reckoning)
 
 ### OR
 
