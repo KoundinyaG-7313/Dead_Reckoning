@@ -42,7 +42,7 @@ You are **Forestry Unit-4**, a seasonal road-tech sent down the closed **Highway
 When you kick the door open into the rain, your VHF receiver breaks squelch on **`148.42 MHz`**, off of the official forestry band, telling you that Highway 9 collapsed behind you. To make it worse, winter is about to seal the basin. To get out now, you have to survive the cold, power **three ridge RF relay towers**, and reach the **USGS Station HF-01** in the north.
 
 <details>
-<summary>📁 RECOVERED LOGBOOK — FRAGMENT 07 // 148.42 MHz (Spoilers)</summary>
+<summary>📁 RECOVERED LOGBOOK-FRAGMENT 07 // 148.42 MHz \\ SPOILERS </summary>
 <br />
 
 ```text
