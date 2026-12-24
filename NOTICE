@@ -3,9 +3,13 @@ Copyright (C) 2026 Koundinya-Git
 Repository: https://github.com/KoundinyaG-7313/Dead_Reckoning
 
 LICENSE
-Original source code, scenes, shaders, narrative writing, and documentation
-in this repository are licensed under the GNU General Public License,
-Version 3 (GPL-3.0-only). See LICENSE for the full license text.
+Original source code, scenes, shaders, narrative writing, documentation,
+custom startup/loading screen, custom app icon, and custom cursor in this
+repository are licensed under the GNU General Public License, Version 3
+(GPL-3.0-only). See LICENSE for the full license text.
+
+Release Scope: Applies to v1.1.0 (first full cross-platform release),
+v1.0.0-beta, and all subsequent releases unless superseded in writing.
 
 ADDITIONAL TERMS UNDER GNU GPLv3 SECTION 7
 These additional terms supplement the GNU GPLv3 under Section 7(b), 7(c),

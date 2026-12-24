@@ -1,17 +1,21 @@
 <div align="center">
 
+<img src="assets/ui/app_icon_128.png" alt="Dead Reckoning Icon" width="108" height="108" />
+
 # DEAD RECKONING
 ### *The Detour — Cascade Exclusion Zone*
 
 **October 24, 1998. 17:42 PDT. Highway 9 is gone.**
 *No GPS. No cell service. No HUD bars. Just a 64 × 64 km storm-drenched Pacific Northwest valley, a paper USGS map, a flickering 6V torch, and a broken voice on **148.42 MHz**.*
 
-[![Release v1.0.0](https://img.shields.io/badge/Release-v1.0.0-d97706?style=for-the-badge)](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.0.0)
-[![Linux & Windows](https://img.shields.io/badge/Platforms-Linux%20%7C%20Windows-1f2937?style=for-the-badge)](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.0.0)
+[![Release v1.1.0](https://img.shields.io/badge/Release-v1.1.0%20Latest-d97706?style=for-the-badge)](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.1.0)
+[![Linux Windows macOS](https://img.shields.io/badge/Platforms-Linux%20%7C%20Windows%20%7C%20macOS-1f2937?style=for-the-badge)](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.1.0)
 [![License: GPL-3.0 + Sec 7](https://img.shields.io/badge/License-GPL--3.0%20%2B%20Sec.%207-166534?style=for-the-badge)](#license--terms-gpl-30--section-7)
 [![Godot 4.8 Forward+](https://img.shields.io/badge/Godot-4.8%20Forward%2B-334155?style=for-the-badge)](https://godotengine.org)
 
-**[⬇ Download v1.0.0 (Linux & Windows)](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.0.0)** · **[Clips & Gallery](#-gameplay-clips)** · **[How to Play](#-what-you-do-in-the-valley)** · **[License & Terms](#license--terms-gpl-30--section-7)** · **[CC0 Attributions](#-cc0-10-mit--cc-by-40-attributions)**
+**[⬇ Download v1.1.0 (Linux · Windows · macOS)](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.1.0)** · **[Clips & Gallery](#-gameplay-clips)** · **[How to Play](#-what-you-do-in-the-valley)** · **[Install Guide](#-download--install-v110)** · **[License & Terms](#license--terms-gpl-30--section-7)** · **[CC0 Attributions](#-cc0-10-mit--cc-by-40-attributions)**
+
+<sub>First full cross-platform release is live (`v1.1.0`). Previous build archived as <a href="https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.0.0-beta"><code>v1.0.0-beta</code></a>.</sub>
 
 </div>
 
@@ -23,7 +27,7 @@
 
 > *Wet gravel under heavy boots. Utility poles leaning into indigo Cascade mist, wire strung overhead toward a single warm lantern hanging beside the timber railing. Behind you is miles of dead pine. Across that bridge is whatever waited out the storm.*
 
-*The TrailBridge Approach* captures everything **Dead Reckoning** is built around: quiet scale, wet sodium-and-amber light punching through real volumetric fog, zero waypoints, and the unsettling feeling that every mile north takes you deeper into a valley nobody ever truly cleared.
+*The TrailBridge Approach* also opens every launch as the startup and loading backdrop — capturing the game's core promise: quiet scale, warm amber light punching through volumetric fog, zero waypoints, and the unsettling feeling that every mile north takes you deeper into a valley nobody ever truly cleared.
 
 ---
 
@@ -49,7 +53,7 @@ When you kick the door open into the rain, your VHF receiver breaks squelch on *
 | ![Approaching and entering a darkened forestry outpost](Docs/media/clip_outpost.gif) | ![Blight tendril and woodland presence](Docs/media/clip_tendril_being.gif) |
 | *Generators, breaker panels, warm barrel stoves, and interrupted notes left in haste.* | *Dead vines lash across dry infected ground. Something else only watches from the dark.* |
 
-> *Animated clips above auto-play inline on GitHub. Download the game from [Releases](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.0.0) to experience full Forward+ Vulkan lighting, spatial audio, rain occlusion, and radio ambience live.*
+> *Animated clips above auto-play inline on GitHub. Download `v1.1.0` from [Releases](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.1.0) for full Forward+ Vulkan lighting, spatial audio, rain occlusion, and radio ambience.*
 
 ---
 
@@ -61,6 +65,7 @@ When you kick the door open into the rain, your VHF receiver breaks squelch on *
 - **The 148.42 MHz Tactical Tradeoff:** Tune your **RF-1994 VHF transceiver** (`R`) across the forestry grid and `±0.01 MHz` vernier onto `148.42 MHz`. Turning the speaker up steadies your nerves in the dark — while masking footsteps, branches snapping, and static clicks around you.
 - **Two Worlds Inside One Basin:** Healthy **Green Islands** shelter birds, elk, deer, and foxes. Fault-split **Pale Bonewoods**, **Sulfur Ravines**, and **Mycorrhizal Sinkholes** fall dead silent — except for what lashes along the ground.
 - **Two Endings & Zero Hand-Holding:** Follow the voice on `148.42` through three relays toward **Station HF-01** — or search the northern rim carefully for the one quarantine gate that actually faces out.
+- **Full Desktop Presentation (`v1.1.0`):** *The TrailBridge Approach* boot splash & threaded loading screen with rotating compass spinner, custom compass-lantern app icon, custom `32×32` analog cursor, 4-slot saves, settings, accessibility scaling, and key remapping.
 
 ---
 
@@ -119,27 +124,34 @@ When you kick the door open into the rain, your VHF receiver breaks squelch on *
 
 ---
 
-## Download & Play (`v1.0.0`)
+## Download & Install (`v1.1.0`)
 
-Grab the latest ready-to-play release from **[GitHub Releases (`v1.0.0`)](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.0.0)**:
+Grab the **first full cross-platform release** from **[GitHub Releases (`v1.1.0`)](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.1.0)** *(earlier `v1.0.0` beta is archived at [`v1.0.0-beta`](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.0.0-beta))*:
 
-| Platform / Package | File | Notes |
-|---|---|---|
-| **Linux (`x86_64`)** | `DeadReckoning-v1.0.0-linux-x86_64.tar.xz` (`1.1 GB`) | Extract and run `./DeadReckoning.x86_64` (tested under Forward+ Vulkan + PulseAudio) |
-| **Windows (`x86_64`)** | `DeadReckoning-v1.0.0-windows-x86_64.zip` (`1.2 GB`) | Extract and run `DeadReckoning.exe` *(cross-exported from Linux; not runtime-tested on Windows)* |
-| **Individual Assets** | `DeadReckoning-v1.0.0-assets.tar.xz` (`1.5 GB`) | Standalone `assets/` archive (audio, music, models, textures, characters, fonts) |
-| **Source Code** | `DeadReckoning-v1.0.0-source-code.tar.xz` (`63 MB`) | Project source without duplicating `assets/` (GitHub also auto-attaches full source archives) |
-| **Checksums** | `SHA256SUMS.txt` | Verify integrity with `sha256sum -c SHA256SUMS.txt` |
+| Platform | Package | Size | Install / Run |
+|---|---|---|---|
+| **Linux (Debian / Ubuntu)** | `DeadReckoning-v1.1.0-linux-amd64.deb` | `1.14 GB` | `sudo dpkg -i DeadReckoning-v1.1.0-linux-amd64.deb` (adds app menu entry & icon) |
+| **Linux (Fedora / RHEL / openSUSE)** | `DeadReckoning-v1.1.0-linux-x86_64.rpm` | `1.16 GB` | `sudo rpm -i DeadReckoning-v1.1.0-linux-x86_64.rpm` (adds app menu entry & icon) |
+| **Linux (Universal)** | `DeadReckoning-v1.1.0-linux-x86_64.AppImage` | `1.19 GB` | `chmod +x DeadReckoning-v1.1.0-linux-x86_64.AppImage && ./DeadReckoning-v1.1.0-linux-x86_64.AppImage` |
+| **Linux (Portable)** | `DeadReckoning-v1.1.0-linux-x86_64.tar.xz` | `1.16 GB` | Extract and run `./DeadReckoning.x86_64` |
+| **Windows Installer (`x86_64`)** | `DeadReckoning-v1.1.0-Windows-Setup.exe` | `1.21 GB` | Run installer (Start Menu & Desktop shortcuts, custom icon, uninstaller — *unsigned*) |
+| **Windows Portable (`x86_64`)** | `DeadReckoning-v1.1.0-windows-x86_64.zip` | `1.20 GB` | Extract all and launch `DeadReckoning.exe` (*unsigned*) |
+| **macOS (`universal`)** | `DeadReckoning-v1.1.0-macOS-universal.dmg` | `1.24 GB` | Open `.dmg` & drag to Applications (*unsigned — run `xattr -cr` if Gatekeeper warns*) |
+| **Standalone Assets** | `DeadReckoning-v1.1.0-assets.tar.xz` | `1.59 GB` | Full `assets/` archive (audio, music, models, textures, characters, fonts, icons) |
+| **Source Code** | `DeadReckoning-v1.1.0-source-code.tar.xz` | `87 MB` | Project source excluding `assets/` (GitHub also attaches full source archives) |
+| **Checksums** | `SHA256SUMS.txt` | — | `sha256sum -c SHA256SUMS.txt --ignore-missing` |
 
-**System Requirements:** Vulkan-capable GPU supporting Godot 4 Forward+. On entry-level GPUs (e.g., GeForce MX450 / Iris Xe), open **Settings → Graphics** and pick **Medium** or **Low** or drop resolution to `1280×720`.
+> **Unsigned builds note:** Windows SmartScreen and macOS Gatekeeper may display an unknown-publisher warning because builds are distributed unsigned (no paid EV/Apple Developer ID certificates). On Windows click **More info → Run anyway**; on macOS right-click → **Open** (or `xattr -cr /Applications/DeadReckoning.app`). **Windows & macOS builds were compiled on GitHub Actions runners; runtime verification was performed on Linux.**
 
-**Running from Source:** Requires **Godot 4.8+**. Clone the repo, open `project.godot`, wait for import to complete, and press **F5**. Engineering docs, ADRs, benchmarks, and automated tests live in [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md) and [architecture/README.md](architecture/README.md).
+**System Requirements:** Vulkan-capable GPU supporting Godot 4 Forward+ (MoltenVK on macOS). On entry-level GPUs (e.g., GeForce MX450 / Iris Xe), open **Settings → Graphics** and select **Medium** or **Low**, or set resolution to `1280×720`.
+
+**Running from Source:** Requires **Godot 4.8+**. Clone the repo, run `git lfs pull`, open `project.godot`, wait for import, and press **F5**. Engineering docs, ADRs, benchmarks, and automated tests live in [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md) and [architecture/README.md](architecture/README.md).
 
 ---
 
 ## License & Terms (GPL-3.0 + Section 7)
 
-Original source code, scenes, shaders, writing, and documentation in **Dead Reckoning — The Detour: Cascade Exclusion Zone** are open-source under the **GNU General Public License v3.0 (`GPL-3.0-only`)**, Copyright © 2026 **Koundinya-Git**.
+Original source code, scenes, shaders, story writing, documentation, custom startup screen, custom icon, and custom cursor in **Dead Reckoning — The Detour: Cascade Exclusion Zone** are open-source under the **GNU General Public License v3.0 (`GPL-3.0-only`)**, Copyright © 2026 **Koundinya-Git**.
 
 ### Special Terms & Conditions under GNU GPLv3 Section 7
 Under **GNU GPLv3 Section 7 (Additional Terms — Sections 7(b), 7(c), and 7(e))**, the following rules apply to all forks, redistributions, ports, remakes, and recreations:
@@ -148,7 +160,8 @@ Under **GNU GPLv3 Section 7 (Additional Terms — Sections 7(b), 7(c), and 7(e))
    > *Based on **Dead Reckoning — The Detour: Cascade Exclusion Zone** by **Koundinya-Git** — `https://github.com/KoundinyaG-7313/Dead_Reckoning` (GPL-3.0)*
 2. **Keep Notices & Mark Modifications — Sections 7(b) & 7(c):** You must preserve `LICENSE`, `NOTICE`, `TERMS_AND_CONDITIONS.md`, and all third-party attributions. Modified versions must be clearly marked as modified and must not misrepresent their origin as an official release by **Koundinya-Git**.
 3. **No Endorsement / Trademark Grant — Section 7(e):** Permission is not granted to use the author's name or title to imply official endorsement of forks or derivative games.
-4. **Full Text:** See **[LICENSE](LICENSE)** (full canonical GNU GPLv3), **[NOTICE](NOTICE)**, and **[TERMS_AND_CONDITIONS.md](TERMS_AND_CONDITIONS.md)**.
+4. **Offline & Privacy Guarantee:** *Dead Reckoning* runs 100% locally with zero telemetry, analytics, or online accounts; saves and settings remain strictly on your device.
+5. **Full Text:** See **[LICENSE](LICENSE)** (full canonical GNU GPLv3), **[NOTICE](NOTICE)**, and **[TERMS_AND_CONDITIONS.md](TERMS_AND_CONDITIONS.md)**.
 
 ---
 
@@ -158,7 +171,7 @@ Third-party assets under `assets/` are **CC0 1.0 Universal (Public Domain)** unl
 
 - **3D Models, Foliage & Wildlife (CC0 1.0):** [Quaternius](https://quaternius.com) (Ultimate Stylized Nature & Animated Animals) · [Poly Haven](https://polyhaven.com) (PNW conifers, rocks, foliage, props, 1K PBR textures) · [Kenney](https://kenney.nl) (camp, rail yard, barricade kits) · [Innerscene Corp](https://innerscene.com) (`cargo_van`, `station_wagon`, `checkpoint_barrier`, `lighting_tower`) · [MakeHuman Community](http://www.makehumancommunity.org) (rigged body, clothing, hair via `kblood/CharacterCreator`).
 - **Sound Effects & Ambience (CC0 1.0):** [Kenney Impact](https://kenney.nl/assets/impact-sounds) · [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio) · [Kenney Interface](https://kenney.nl/assets/interface-sounds) · [Nox_Sound_Design Essentials](https://nox-sound-design.itch.io/essentials-series-sfx-nox-sound) · [isaiah658 Ambient Bird Sounds](https://opengameart.org/content/ambient-bird-sounds) · [TinyWorlds Forest Ambience](https://opengameart.org/content/forest-ambience) · **lavenderdotpet** (`wolf_howl_distant`, `stag_grunt`).
-- **Original Music Score Pool (CC0 1.0 — OpenGameArt):**
+- **Music Score Pool (CC0 1.0 — OpenGameArt):**
   - **congusbongus** — [*Cathedral in the forest*](https://opengameart.org/content/cathedral-in-the-forest-ambient-loop) (`calm_forest_cathedral.ogg`)
   - **cynicmusic** — [*Dark Forest Theme*](https://opengameart.org/content/dark-forest-theme) (`shelter_dark_forest.mp3`)
   - **Tsorthan Grove** — [*Dark Ambient Drone*](https://opengameart.org/content/dark-ambient-drone) (`tension_dark_drone.mp3`)
@@ -170,5 +183,5 @@ Third-party assets under `assets/` are **CC0 1.0 Universal (Public Domain)** unl
 Full asset-by-asset ledger: **[TERMS_AND_CONDITIONS.md](TERMS_AND_CONDITIONS.md)** · **[Docs/ASSET_LICENSES.md](Docs/ASSET_LICENSES.md)** · **[assets/audio/CREDITS.txt](assets/audio/CREDITS.txt)**.
 
 <div align="center">
-  <sub>Created by <strong>Koundinya-Git</strong> · October 24, 1998 — 17:42 PDT · <em>Don't trust 148.42 MHz.</em></sub>
+  <sub>Created by <strong>Koundinya-Git</strong> · Release <code>v1.1.0</code> · October 24, 1998 — 17:42 PDT · <em>Don't trust 148.42 MHz.</em></sub>
 </div>

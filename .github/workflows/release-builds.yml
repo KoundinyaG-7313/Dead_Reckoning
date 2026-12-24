@@ -16,8 +16,8 @@ permissions:
 
 env:
   GODOT_VERSION: "4.8-stable"
-  ASSETS_BOOTSTRAP_TAG: "v1.0.0"
-  ASSETS_BOOTSTRAP_FILE: "DeadReckoning-v1.0.0-assets.tar.xz"
+  ASSETS_BOOTSTRAP_TAG: "v1.1.0"
+  ASSETS_BOOTSTRAP_FILE: "DeadReckoning-v1.1.0-assets.tar.xz"
 
 jobs:
   build-linux:

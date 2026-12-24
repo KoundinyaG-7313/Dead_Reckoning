@@ -1,6 +1,6 @@
 # Terms & Conditions and Third-Party Attributions
 
-**Dead Reckoning — The Detour: Cascade Exclusion Zone**
+**Dead Reckoning — The Detour: Cascade Exclusion Zone** (`v1.1.0` and future releases)
 Copyright (C) 2026 **Koundinya-Git** — [github.com/KoundinyaG-7313/Dead_Reckoning](https://github.com/KoundinyaG-7313/Dead_Reckoning)
 
 ---
@@ -29,6 +29,12 @@ Pursuant to **Section 7** of the GNU General Public License v3.0 (*Additional Te
    Any distributed modified version or derivative work of the GPL-3.0 portions must also be distributed with complete corresponding source code under GPL-3.0 (plus these Section 7 notices).
 6. **No Warranty — GPLv3 Sections 15–16:**
    This software is provided **"AS IS"**, without warranty of any kind, express or implied.
+7. **Unsigned Cross-Platform Builds & Verification:**
+   Official `v1.1.0` release binaries (Linux `.deb`, `.rpm`, `.AppImage`, `.tar.xz`; Windows Setup `.exe` & `.zip`; macOS universal `.dmg`) are distributed **unsigned** without paid EV or Apple Developer ID code-signing certificates. Operating systems may display standard unknown-publisher prompts (Windows SmartScreen / macOS Gatekeeper). Always verify downloaded archives against the official `SHA256SUMS.txt` attached to the release.
+8. **Offline & Privacy Terms:**
+   *Dead Reckoning* operates completely offline and collects zero telemetry, analytics, crash dumps, or personal data. Save slots and settings are stored strictly locally on the user's machine.
+9. **Project-Owned Visual Branding:**
+   The custom compass-lantern app icon (`assets/ui/app_icon*.png`, `app_icon.ico`), custom analog cursor (`assets/ui/cursor_default.png`), startup/loading backdrop (`assets/ui/trailbridge_loading_bg.*`), and showcase media under `Docs/media/` are original project assets distributed with the repository under GPL-3.0 + these Section 7 terms, distinct from the third-party assets listed below.
 
 > **Scope note:** These Section 7 terms are written to remain valid, permissive-supplement terms compatible with GNU GPLv3. Third-party assets retain their own original licenses listed below.
 
