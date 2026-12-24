@@ -7,23 +7,6 @@
 **October 24, 1998. 17:42 PDT. Highway 9 is gone.**  
 *No GPS. No cell service. No HUD bars. Just a 64 × 64 km storm-drenched Pacific Northwest valley, a paper USGS map, a flickering 6V torch, and a broken voice on **148.42 MHz**.*
 
-[![Release v1.1.0](https://img.shields.io/badge/Release-v1.1.0%20Latest-d97706?style=for-the-badge)](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.1.0)[![Linux Windows macOS](https://img.shields.io/badge/Platforms-Linux%20%7C%20Windows%20%7C%20macOS-1f2937?style=for-the-badge)](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.1.0)
-[![License: GPL-3.0 + Sec 7](https://img.shields.io/badge/License-GPL--3.0%20%2B%20Sec.%207-166534?style=for-the-badge)](#license--terms-gpl-30--section-7)
-[![Godot 4.8 Forward+](https://img.shields.io/badge/Godot-4.8%20Forward%2B-334155?style=for-the-badge)](https://godotengine.org)
-
-<p>
-  <strong><a href="https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.1.0">⬇ Download v1.1.0 (Linux · Windows · macOS)</a></strong> ·
-  <strong><a href="#gameplay-clips">Clips & Gallery</a></strong> ·
-  <strong><a href="#what-you-do-in-the-valley">How to Play</a></strong> ·
-  <strong><a href="#download--install-v110">Install Guide</a></strong> ·
-  <strong><a href="#license--terms-gpl-30--section-7">License & Terms</a></strong> ·
-  <strong><a href="#cc0-10-mit--cc-by-40-attributions">CC0 Attributions</a></strong>
-</p>
-
-<sub>First full cross-platform release is live (`v1.1.0`). Previous build archived as <a href="[https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.0.0-beta](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.0.0-beta)"><code>v1.0.0-beta</code></a>.</sub>
-
-</div>
-
 ---
 
 ## Featured Moment: *The TrailBridge Approach*
@@ -41,7 +24,7 @@ You are **Forestry Unit-4**, a seasonal road-tech sent down the closed **Highway
 When you kick the door open into the rain, your VHF receiver breaks squelch on **`148.42 MHz`**, off of the official forestry band, telling you that Highway 9 collapsed behind you. To make it worse, winter is about to seal the basin. To get out now, you have to survive the cold, power **three ridge RF relay towers**, and reach the **USGS Station HF-01** in the north.
 
 <details>
-<summary>📁 RECOVERED LOGBOOK-FRAGMENT 07 // 148.42 MHz \\ SPOILERS </summary>
+<summary> RECOVERED LOGBOOK-FRAGMENT 07 // 148.42 MHz \\ SPOILERS </summary>
 <br />
 
 ```text
@@ -72,17 +55,6 @@ DECRYPTION REQUIRED.
 </table>
 
 > *Animated clips above auto-play inline on GitHub. Download `v1.1.0` from [Releases](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v1.1.0) for full Forward+ Vulkan lighting, spatial audio, rain occlusion, and radio ambience.*
-
----
-
-## What You Do in the Valley
-
-- **No Permanent HUD Bars:** You won't see floating health meters or glowing objective markers. To know how you are, open your pack (`Tab`) to inspect your ECG strip, bleeding, sprained ankle, hypothermia stage, and **39 layered garments**, and judge flashlight battery straight from the beam shifting warm amber and flickering below 20%.
-- **Real Backcountry Navigation:** Set down your hand duffel (`H`) to free both hands, unfold a **1:24,000 / 1:50,000 paper USGS quad map** (`M`), mark hazards and routes in **red, blue, or yellow grease pencil**, follow carved tree blazes, and check your **lensatic compass** (`B`), watching the needle drift over geomagnetic fault veins.
-- **Survive the Front Rolling In:** Pack snow into your canteen, filter or purify raw creek water, cook hot alpine meals over pocket stoves or cabin woodstoves, patch soaked gear before hypothermia hits, and drop your heavy rucksack (`G`) when a ridge climb gets too steep.
-- **The 148.42 MHz Tactical Tradeoff:** Tune your **RF-1994 VHF transceiver** (`R`) across the forestry grid and `±0.01 MHz` vernier onto `148.42 MHz`. Turning the speaker up steadies your nerves in the dark, whilst masking footsteps, branches snapping, and static clicks around you.
-- **Two Worlds Inside One Basin:** Healthy **Green Islands** shelter birds, elk, deer, and foxes. Fault-split **Pale Bonewoods**, **Sulfur Ravines**, and **Mycorrhizal Sinkholes** fall dead silent, except for what lashes along the ground.
-- **Two Endings & Zero Hand-Holding:** Follow the voice on `148.42` through three relays toward **Station HF-01**, or search the northern rim carefully for the one quarantine gate that actually faces out.
 
 ---
 
