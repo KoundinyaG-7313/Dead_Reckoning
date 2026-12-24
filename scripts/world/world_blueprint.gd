@@ -1,6 +1,20 @@
 class_name WorldBlueprint
 extends RefCounted
 
+## Seeded 64 km x 64 km macro world layout generator and read-only spatial index.
+## Pipeline order in _init():
+##   1. Configure 11 immutable FastNoiseLite fields (domain warp, macro/ridge/detail height,
+##      moisture, blight, fault vein, human activity, micro breakup, region split).
+##   2. Trace 12 meandering rivers via gradient descent + flow bias and register segments.
+##   3. Scatter up to 960 warped elliptical biome enclaves (including Green Islands).
+##   4. Place major/minor structures (crash site, 10 gates with 1 northern mountain exit,
+##      8 industrial hubs, 28 relays, 16 outposts, 24 worksites, 32 tunnel portals,
+##      90 safe houses, 200 field camps, and Station HF-01 >= 21.8 km from Km 0).
+##   5. Route paved highway, rail spur, dirt trails, and power lines via 250 m grid A* + MST.
+##   6. Detect road/river intersections for bridges, then place corridor discoveries.
+## Spatial buckets cover 512 m x 512 m cells; every feature is inserted into all overlapped
+## cells padded beyond its maximum query reach so single-bucket point queries remain exact.
+
 const WORLD_SIZE: float = 64000.0
 const HALF_WORLD: float = WORLD_SIZE * 0.5
 const CHUNK_SIZE: float = 128.0

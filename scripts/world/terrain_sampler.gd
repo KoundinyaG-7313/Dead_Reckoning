@@ -1,6 +1,17 @@
 class_name TerrainSampler
 extends RefCounted
 
+## Deterministic terrain height, biome, slope, road, river, and site query evaluator.
+## Height model:
+##   h(x,z) = eval_macro_height(x,z)
+##          + noise_elev_detail(x,z) * 4.2 + noise_micro(x,z) * 0.65
+##          + noise_elev_detail(7.5x,7.5z) * 1.45 + noise_micro(4.2x,4.2z) * 0.48
+##          + enclave_height_delta * enclave_weight
+##   then smoothed toward road_base_y with crowned highway/ditch/rut/ballast profiles,
+##   lerped toward flattened structure pads, and finally carved along rivers with bank wobble.
+## Thread safety: BiomeRegistry specs are eagerly initialized in _init(); all noise fields and
+## blueprint spatial buckets are read-only during WorkerThreadPool chunk generation.
+
 var blueprint: WorldBlueprint
 
 

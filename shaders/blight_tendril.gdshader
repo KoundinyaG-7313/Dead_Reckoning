@@ -5,6 +5,11 @@ render_mode cull_disabled, depth_draw_opaque;
 // Preserves full 1K PBR bark diffuse/normal/ARM detail while smoothly deforming
 // a single continuous scanned branch mesh into organic coiled, S-curve rearing,
 // elastic whip-lash, and slumping poses with zero rigid joint kinks or gaps.
+// Inputs: bark PBR textures, mesh bounding extents (u_z_min/u_z_len/u_x_center/u_y_center),
+// pose blend weights (u_coil_w, u_rear_w, u_lash_w, u_slump_w), motion and glow uniforms.
+// Outputs: deformed VERTEX/NORMAL/TANGENT/BINORMAL, ALBEDO, NORMAL_MAP, AO, ROUGHNESS, EMISSION.
+// Stability: safe_norm() prevents zero-length frame vectors, pow() bases are floored above zero,
+// and crevice falloff uses (1.0 - smoothstep(lo, hi, x)) to avoid reversed-edge NaN/Inf.
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;

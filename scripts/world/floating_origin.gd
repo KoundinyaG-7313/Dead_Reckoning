@@ -1,6 +1,15 @@
 class_name FloatingOrigin
 extends Node3D
 
+## Authoritative chunk-aligned floating-origin coordinate manager.
+## Conventions:
+##   - origin_chunk stores integer multiples of CHUNK_SIZE (128 m) corresponding to local (0, 0, 0).
+##   - world_pos = local_pos + origin_chunk * 128.0 (Y is never shifted).
+##   - Shifts fire only when focus_local_pos exceeds shift_threshold_m on X or Z, and are quantized
+##     to exact CHUNK_SIZE increments to eliminate cumulative floating-point drift.
+##   - Entities that store absolute world_pos and compute node.position = world_to_local(world_pos)
+##     each frame must not also be passed in tracked_nodes, or they would be shifted twice.
+
 signal origin_shifted(shift_delta: Vector3, new_origin_chunk: Vector2i)
 
 const CHUNK_SIZE: float = WorldBlueprint.CHUNK_SIZE

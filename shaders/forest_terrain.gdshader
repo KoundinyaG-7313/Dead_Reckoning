@@ -1,6 +1,12 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+// Legacy single-mesh terrain shader retained for ForestWorld.tscn.
+// Inputs: 4 PBR texture sets (floor, mud, leaf, rock), uv_scale, detail_uv_scale,
+// vertex COLOR (mud, leaf, wetness).
+// Outputs: ALBEDO, NORMAL_MAP, NORMAL_MAP_DEPTH, AO, ROUGHNESS, METALLIC, SPECULAR.
+// Stability: clamps blend weights, wetness, and roughness to [0, 1] / [0.04, 0.98].
+
 uniform sampler2D floor_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D floor_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D floor_arm : filter_linear_mipmap_anisotropic, repeat_enable;

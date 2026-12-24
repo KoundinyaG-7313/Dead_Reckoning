@@ -1,6 +1,11 @@
 shader_type sky;
 
-// Dynamic time-of-day, date, season, and weather skybox for Dead Reckoning (Cascade Range ~47.5 deg N)
+// Dynamic time-of-day, date, season, and weather skybox for Dead Reckoning (Cascade Range ~47.5 deg N).
+// Inputs: sun/moon directions and elevations, moon_phase, sidereal_angle, sky palette uniforms,
+// season_weights, cloud_coverage/density, haze_strength, aurora_strength, wind_offset.
+// Outputs: COLOR clamped to non-negative linear radiance.
+// Stability: uses squared expressions instead of pow() on signed bases and floors pow() bases
+// above zero for strict Vulkan/SPIR-V compliance.
 
 uniform vec3 sun_dir = vec3(0.4, 0.3, -0.86);
 uniform vec3 moon_dir = vec3(-0.4, 0.5, 0.76);
@@ -143,20 +148,21 @@ void sky() {
 
 	// Smooth solar/twilight regime weights
 	float day_t = smoothstep(-0.08, 0.22, sun_elevation);
-	float twilight_t = exp(-pow((sun_elevation + 0.015) / 0.145, 2.0));
+	float tw_x = (sun_elevation + 0.015) / 0.145;
+	float twilight_t = exp(-(tw_x * tw_x));
 	float night_t = 1.0 - smoothstep(-0.16, 0.06, sun_elevation);
-	float moon_illum = sin(clamp(moon_phase, 0.0, 1.0) * 3.14159265); // 0 New -> 1 Full
+	float moon_illum = sin(clamp(moon_phase, 0.0, 1.0) * 3.14159265); // 0 New, 1 Full
 
 	// Horizon-to-zenith atmospheric gradient
 	float up = clamp(dir.y, 0.0, 1.0);
-	float horizon_pow = pow(1.0 - up, mix(2.6, 3.6, day_t));
+	float horizon_pow = pow(max(0.0001, 1.0 - up), mix(2.6, 3.6, day_t));
 
 	vec3 zenith_col = mix(zenith_night, zenith_day, day_t);
 	vec3 horizon_col = mix(horizon_night, horizon_day, day_t);
 
 	// Directional sunset/sunrise glow concentrated near sun azimuth along the horizon
 	float sun_dot = dot(dir, s_dir);
-	float sun_azim_glow = pow(max(0.0, sun_dot), 3.0) * 0.65 + 0.35;
+	float sun_azim_glow = pow(max(0.0001, sun_dot), 3.0) * 0.65 + 0.35;
 	float horizon_band = exp(-up * 5.2);
 	horizon_col = mix(horizon_col, twilight_color, twilight_t * (0.48 + 0.42 * sun_azim_glow));
 	zenith_col = mix(zenith_col, twilight_color * vec3(0.45, 0.32, 0.55), twilight_t * 0.22);
@@ -167,7 +173,8 @@ void sky() {
 	// Subtle winter ice-pink alpenglow opposite the low winter sun
 	float winter_w = season_weights.y;
 	if (winter_w > 0.01 && twilight_t > 0.05) {
-		float anti_sun = pow(max(0.0, dot(dir, -s_dir)), 2.0);
+		float anti_sun = max(0.0, dot(dir, -s_dir));
+		anti_sun *= anti_sun;
 		sky_col += vec3(0.55, 0.32, 0.44) * anti_sun * horizon_band * twilight_t * winter_w * 0.28;
 	}
 
@@ -180,8 +187,8 @@ void sky() {
 	float sun_above = smoothstep(-0.04, 0.03, s_dir.y);
 	if (sun_above > 0.001 && dir.y > -0.04) {
 		float sun_clear = mix(1.0, 0.14, smoothstep(0.35, 0.95, cloud_coverage));
-		float mie_wide = pow(max(0.0, sun_dot), 9.0) * 0.28;
-		float mie_tight = pow(max(0.0, sun_dot), 96.0) * 0.95;
+		float mie_wide = pow(max(0.0001, sun_dot), 9.0) * 0.28;
+		float mie_tight = pow(max(0.0001, sun_dot), 96.0) * 0.95;
 		float disc = smoothstep(0.99945, 0.99978, sun_dot) * 4.5 * sun_clear;
 		sky_col += sun_tint * (mie_wide + mie_tight * sun_clear + disc) * sun_above;
 	}
@@ -192,7 +199,7 @@ void sky() {
 		float moon_dot = dot(dir, m_dir);
 		float moon_vis = (1.0 - day_t * 0.78) * mix(1.0, 0.18, smoothstep(0.42, 0.95, cloud_coverage));
 		// Atmospheric lunar corona
-		float lunar_halo = pow(max(0.0, moon_dot), 28.0) * (0.04 + 0.16 * moon_illum);
+		float lunar_halo = pow(max(0.0001, moon_dot), 28.0) * (0.04 + 0.16 * moon_illum);
 		sky_col += vec3(0.52, 0.66, 0.90) * lunar_halo * moon_above * moon_vis;
 
 		// Crisp lunar disc (~0.9 deg angular radius for readable night sky presence)
@@ -229,8 +236,8 @@ void sky() {
 		float high_alpha = smoothstep(0.56, 0.86, n_high) * (0.28 + 0.35 * cloud_coverage);
 
 		// Cloud lighting from sun + twilight underside + moon
-		float forward_sun = pow(max(0.0, sun_dot), 4.0);
-		float forward_moon = pow(max(0.0, dot(dir, m_dir)), 5.0);
+		float forward_sun = pow(max(0.0001, sun_dot), 4.0);
+		float forward_moon = pow(max(0.0001, dot(dir, m_dir)), 5.0);
 		vec3 day_cloud_lit = mix(vec3(0.84, 0.88, 0.94), sun_tint, 0.38);
 		vec3 day_cloud_dark = mix(vec3(0.28, 0.33, 0.40), vec3(0.14, 0.17, 0.22), cloud_density);
 		vec3 night_cloud_lit = vec3(0.12, 0.17, 0.26) * (0.45 + 0.75 * moon_illum);

@@ -1,6 +1,17 @@
 class_name ChunkMesher
 extends RefCounted
 
+## Pure-data terrain, skirt, river surface, and prop-scatter builder for one 128 m chunk.
+## Safe to execute on WorkerThreadPool threads: constructs only Packed* arrays and Dictionaries,
+## never touching the SceneTree or creating GPU/Physics server objects.
+## Geometry conventions:
+##   - Local chunk coordinates span [0, 128] on X and Z; vertex Y is world height.
+##   - LOD grid densities are 64 (2 m), 32 (4 m), and 16 (8 m).
+##   - Surface triangles wind (i0, i1, i2) and (i1, i3, i2) for +Y outward normals.
+##   - Downward 3.5 m edge skirts hide cracks across adjacent LOD transitions without physics faces.
+##   - UV tiles every 8 m (16 repeats per chunk); vertex COLOR carries (mud, leaf, rock, wet),
+##     UV2 carries (ash, myco), and CUSTOM0 carries (asphalt, gravel, signed highway offset, 0).
+
 const CHUNK_SIZE: float = WorldBlueprint.CHUNK_SIZE
 const SKIRT_DEPTH: float = 3.5
 const UV_TILE_METERS: float = 8.0 # 16 exact repeats per 128m chunk

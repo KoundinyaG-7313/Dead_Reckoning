@@ -1,6 +1,15 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+// Terrain surface shader for 64 km streamed chunks.
+// Inputs: 5 PBR texture sets (albedo, OpenGL normal, ARM), vertex COLOR (mud, leaf, rock, wet),
+// UV2 (ash, myco), CUSTOM0 (asphalt, gravel, signed highway offset, reserved), snow_cover,
+// rain_wetness, rain_ripple_strength.
+// Outputs: ALBEDO, NORMAL_MAP, NORMAL_MAP_DEPTH, AO, ROUGHNESS, METALLIC, SPECULAR, CLEARCOAT,
+// EMISSION (bioluminescent rot accent and snow glint).
+// Stability: uses rotated trigonometric fBM to avoid cell-edge hash steps, clamps all weights
+// and roughness values, and avoids negative bases in pow().
+
 uniform sampler2D floor_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D floor_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D floor_arm : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -40,7 +49,7 @@ float hash21(vec2 p) {
 }
 
 float value_noise(vec2 p) {
-	// Continuous rotated trigonometric fBM — zero floor() grid cells or driver hash discontinuities
+	// Continuous rotated trigonometric fBM without floor() grid discontinuities
 	vec2 q = mat2(vec2(0.80, -0.60), vec2(0.60, 0.80)) * p;
 	float n = sin(q.x * 1.73 + 0.41) * cos(q.y * 1.91 - 0.37) * 0.42;
 	vec2 q2 = mat2(vec2(0.54, 0.84), vec2(-0.84, 0.54)) * p;
@@ -64,7 +73,8 @@ vec2 compute_rain_ripples(vec2 uv, float t) {
 		vec2 dvec = f - center;
 		float dist = length(dvec);
 		float radius = phase * 0.36;
-		float ring = exp(-pow((dist - radius) * 28.0, 2.0)) * sin((dist - radius) * 48.0);
+		float dr = (dist - radius) * 28.0;
+		float ring = exp(-(dr * dr)) * sin((dist - radius) * 48.0);
 		float fade = (1.0 - phase) * smoothstep(0.0, 0.08, phase) * cell_fade;
 		total += normalize(dvec + vec2(0.0001)) * ring * fade * 0.12;
 	}
@@ -138,8 +148,12 @@ void fragment() {
 		float white_edge = (1.0 - smoothstep(0.06, 0.11, abs(abs(road_signed) - 4.35))) * asph_m;
 		albedo_mix = mix(albedo_mix, vec3(0.76, 0.56, 0.10), dbl_yellow * lane_wear * 0.88);
 		albedo_mix = mix(albedo_mix, vec3(0.78, 0.80, 0.82), white_edge * lane_wear * 0.80);
-		float track_l = exp(-pow((abs(road_signed - 1.85)) / 0.36, 2.0)) + exp(-pow((abs(road_signed - 3.15)) / 0.36, 2.0));
-		float track_r = exp(-pow((abs(road_signed + 1.85)) / 0.36, 2.0)) + exp(-pow((abs(road_signed + 3.15)) / 0.36, 2.0));
+		float tl0 = (abs(road_signed - 1.85)) / 0.36;
+		float tl1 = (abs(road_signed - 3.15)) / 0.36;
+		float tr0 = (abs(road_signed + 1.85)) / 0.36;
+		float tr1 = (abs(road_signed + 3.15)) / 0.36;
+		float track_l = exp(-(tl0 * tl0)) + exp(-(tl1 * tl1));
+		float track_r = exp(-(tr0 * tr0)) + exp(-(tr1 * tr1));
 		tire_rut = clamp((track_l + track_r) * asph_m, 0.0, 1.0);
 	}
 
@@ -179,7 +193,8 @@ void fragment() {
 	albedo_mix = mix(albedo_mix, snow_col, frost_w);
 
 	// View-dependent snow ice-crystal micro-glint (only glints at grazing/lit angles)
-	float view_glint = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
+	float gl_base = max(0.0001, 1.0 - abs(dot(NORMAL, VIEW)));
+	float view_glint = gl_base * gl_base;
 	float snow_sparkle = step(0.995, hash21(floor(UV * 460.0 + floor(VIEW.xz * 6.0)))) * frost_w * (0.08 + view_glint * 0.22);
 
 	ALBEDO = albedo_mix * macro_var;

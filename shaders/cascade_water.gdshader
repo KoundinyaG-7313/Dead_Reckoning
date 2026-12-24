@@ -1,6 +1,13 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_always, cull_back, diffuse_burley, specular_schlick_ggx;
 
+// Flowing river surface shader with Beer-Lambert depth absorption, shallow refraction,
+// raindrop ripples, and contact foam.
+// Inputs: wave_normal, rough_tex, depth_tex, screen_tex, shallow_color, deep_color,
+// beer_factor, rain_ripple_strength.
+// Outputs: ALBEDO, NORMAL_MAP, NORMAL_MAP_DEPTH, ROUGHNESS, METALLIC, SPECULAR.
+// Stability: uses squared ripple falloff (no negative pow base) and guards view_pos.w division.
+
 uniform sampler2D wave_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rough_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
@@ -24,7 +31,8 @@ vec2 water_rain_ripples(vec2 uv, float t) {
 	float phase = fract(t * (0.95 + rnd * 0.4) + rnd * 6.2831);
 	float dist = length(f);
 	float radius = phase * 0.46;
-	float ring = exp(-pow((dist - radius) * 24.0, 2.0)) * sin((dist - radius) * 44.0);
+	float dr = (dist - radius) * 24.0;
+	float ring = exp(-(dr * dr)) * sin((dist - radius) * 44.0);
 	float fade = (1.0 - phase) * smoothstep(0.0, 0.08, phase);
 	return normalize(f + vec2(0.0001)) * ring * fade * 0.16;
 }
@@ -45,7 +53,8 @@ void fragment() {
 	float raw_depth = texture(depth_tex, SCREEN_UV).r;
 	vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, raw_depth);
 	vec4 view_pos = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
-	view_pos.xyz /= view_pos.w;
+	float w_safe = abs(view_pos.w) > 0.00001 ? view_pos.w : 1.0;
+	view_pos.xyz /= w_safe;
 	float water_depth = max(0.0, -view_pos.z - (-VERTEX.z));
 	float absorb = clamp(1.0 - exp(-water_depth * beer_factor), 0.0, 1.0);
 

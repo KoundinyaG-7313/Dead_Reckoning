@@ -38,9 +38,14 @@ var _preloaded: bool = false
 var _last_worker_ms_sum: int = 0
 var _last_commit_ms_max: int = 0
 var _total_commits: int = 0
+var _next_request_id: int = 1
+var _stream_epoch: int = 1
+var _failed_tasks: int = 0
+var _cancelled_stale: int = 0
 
 
 class ChunkBuildJob extends RefCounted:
+	var request: ChunkGenRequest
 	var coord: Vector2i
 	var lod: int
 	var build_collision: bool
@@ -48,16 +53,26 @@ class ChunkBuildJob extends RefCounted:
 	var variant_counts: Dictionary
 	var task_id: int = -1
 	var output: Dictionary = {}
+	var result: ChunkGenResult = null
 
-	func _init(c: Vector2i, l: int, col: bool, smp: TerrainSampler, vc: Dictionary) -> void:
-		coord = c
-		lod = l
-		build_collision = col
+	func _init(req: ChunkGenRequest, smp: TerrainSampler, vc: Dictionary) -> void:
+		request = req
+		coord = req.coord
+		lod = req.lod
+		build_collision = req.build_collision
 		sampler_ref = smp
 		variant_counts = vc
 
 	func run() -> void:
+		if request.state == ChunkGenRequest.State.CANCELLED:
+			return
 		output = ChunkMesher.build_chunk_data(sampler_ref, coord.x, coord.y, lod, build_collision, variant_counts)
+		result = ChunkGenResult.from_dict(request.request_id, coord, lod, output)
+		if result.valid:
+			request.state = ChunkGenRequest.State.COMPLETED
+		else:
+			request.state = ChunkGenRequest.State.FAILED
+			request.error_message = result.error_message
 
 
 func setup(p_sampler: TerrainSampler, p_origin: FloatingOrigin, initial_focus_world: Vector3) -> void:
@@ -94,8 +109,12 @@ func preload_initial_chunks(center_world_pos: Vector3) -> Dictionary:
 				continue
 			var desired_lod: int = _get_desired_lod(cheb)
 			var want_col: bool = cheb <= physics_radius_chunks
-			var job := ChunkBuildJob.new(c, desired_lod, want_col, sampler, _variant_counts)
+			var req := ChunkGenRequest.new(_next_request_id, c, desired_lod, want_col, _stream_epoch)
+			_next_request_id += 1
+			req.state = ChunkGenRequest.State.IN_FLIGHT
+			var job := ChunkBuildJob.new(req, sampler, _variant_counts)
 			job.task_id = WorkerThreadPool.add_task(job.run, false, "CascadePreloadChunk")
+			req.task_id = job.task_id
 			batch.append(job)
 
 	# Sort near-to-far so center collision lands first
@@ -106,7 +125,9 @@ func preload_initial_chunks(center_world_pos: Vector3) -> Dictionary:
 	var worker_ms_sum: int = 0
 	var max_commit_ms: int = 0
 	for job in batch:
-		WorkerThreadPool.wait_for_task_completion(job.task_id)
+		if job.task_id >= 0:
+			WorkerThreadPool.wait_for_task_completion(job.task_id)
+			job.task_id = -1
 		var c0: int = Time.get_ticks_msec()
 		_commit_chunk_job(job)
 		max_commit_ms = maxi(max_commit_ms, Time.get_ticks_msec() - c0)
@@ -130,14 +151,24 @@ func step_streaming(current_focus_world: Vector3) -> void:
 	focus_world_pos = current_focus_world
 	var center: Vector2i = floating_origin.world_to_chunk(focus_world_pos)
 
-	# 1. Harvest finished worker tasks cleanly
+	# 1. Harvest finished worker tasks cleanly and discard cancelled/failed jobs
 	var done_coords: Array[Vector2i] = []
 	for coord_key in _pending_jobs.keys():
 		var job: ChunkBuildJob = _pending_jobs[coord_key]
-		if WorkerThreadPool.is_task_completed(job.task_id):
+		var cheb_p: int = maxi(absi(job.coord.x - center.x), absi(job.coord.y - center.y))
+		if cheb_p > load_radius_chunks + 1 and job.request.state == ChunkGenRequest.State.IN_FLIGHT:
+			job.request.cancel()
+		if job.task_id >= 0 and WorkerThreadPool.is_task_completed(job.task_id):
 			WorkerThreadPool.wait_for_task_completion(job.task_id)
+			job.task_id = -1
 			done_coords.append(coord_key)
-			_ready_commits.append(job)
+			if job.request.origin_epoch != _stream_epoch or job.request.state == ChunkGenRequest.State.CANCELLED:
+				_cancelled_stale += 1
+			elif job.request.state == ChunkGenRequest.State.FAILED or job.result == null or not job.result.valid:
+				_failed_tasks += 1
+				push_warning("[ChunkStreamer] Failed chunk %s L%d: %s" % [str(job.coord), job.lod, job.request.error_message])
+			else:
+				_ready_commits.append(job)
 	for ck in done_coords:
 		_pending_jobs.erase(ck)
 
@@ -150,11 +181,13 @@ func step_streaming(current_focus_world: Vector3) -> void:
 		while not _ready_commits.is_empty() and committed < max_commits_per_frame:
 			var job: ChunkBuildJob = _ready_commits.pop_front()
 			var cheb: int = maxi(absi(job.coord.x - center.x), absi(job.coord.y - center.y))
-			if cheb <= load_radius_chunks + 1:
+			if job.request.origin_epoch == _stream_epoch and job.request.state != ChunkGenRequest.State.CANCELLED and cheb <= load_radius_chunks + 1:
 				var c0: int = Time.get_ticks_msec()
 				_commit_chunk_job(job)
 				_last_commit_ms_max = maxi(_last_commit_ms_max, Time.get_ticks_msec() - c0)
 				committed += 1
+			else:
+				_cancelled_stale += 1
 
 	# 2b. Commit queued landmarks under per-frame budget
 	_step_landmark_queue(center)
@@ -205,8 +238,12 @@ func step_streaming(current_focus_world: Vector3) -> void:
 		for i in range(mini(free_slots, candidates.size())):
 			var item: Dictionary = candidates[i]
 			var c: Vector2i = item["coord"]
-			var job := ChunkBuildJob.new(c, int(item["lod"]), bool(item["col"]), sampler, _variant_counts)
+			var req := ChunkGenRequest.new(_next_request_id, c, int(item["lod"]), bool(item["col"]), _stream_epoch)
+			_next_request_id += 1
+			req.state = ChunkGenRequest.State.IN_FLIGHT
+			var job := ChunkBuildJob.new(req, sampler, _variant_counts)
 			job.task_id = WorkerThreadPool.add_task(job.run, false, "CascadeStreamChunk")
+			req.task_id = job.task_id
 			_pending_jobs[c] = job
 
 	# 4. Unload chunks & landmarks outside hysteresis ring
@@ -238,17 +275,31 @@ func wait_for_all_pending_and_commit(center_world_pos: Vector3) -> void:
 				continue
 			var existing: Dictionary = _active_chunks.get(c, {})
 			if existing.is_empty() or not bool(existing["has_collision"]):
-				var job := ChunkBuildJob.new(c, 0, true, sampler, _variant_counts)
+				var req := ChunkGenRequest.new(_next_request_id, c, 0, true, _stream_epoch)
+				_next_request_id += 1
+				req.state = ChunkGenRequest.State.IN_FLIGHT
+				var job := ChunkBuildJob.new(req, sampler, _variant_counts)
 				job.task_id = WorkerThreadPool.add_task(job.run, false, "CascadeSyncColChunk")
+				req.task_id = job.task_id
 				_pending_jobs[c] = job
 
 	for ck in _pending_jobs.keys():
 		var job: ChunkBuildJob = _pending_jobs[ck]
-		WorkerThreadPool.wait_for_task_completion(job.task_id)
-		_ready_commits.append(job)
+		if job.task_id >= 0:
+			WorkerThreadPool.wait_for_task_completion(job.task_id)
+			job.task_id = -1
+		if job.request.origin_epoch == _stream_epoch and job.request.state == ChunkGenRequest.State.COMPLETED:
+			_ready_commits.append(job)
+		else:
+			_cancelled_stale += 1
 	_pending_jobs.clear()
 	while not _ready_commits.is_empty():
-		_commit_chunk_job(_ready_commits.pop_front())
+		var rj: ChunkBuildJob = _ready_commits.pop_front()
+		var cheb_w: int = maxi(absi(rj.coord.x - center.x), absi(rj.coord.y - center.y))
+		if rj.request.origin_epoch == _stream_epoch and rj.request.state != ChunkGenRequest.State.CANCELLED and cheb_w <= load_radius_chunks + 1:
+			_commit_chunk_job(rj)
+		else:
+			_cancelled_stale += 1
 
 
 func get_active_chunk_count() -> int:
@@ -279,7 +330,11 @@ func get_chunk_info(coord: Vector2i) -> Dictionary:
 
 
 func clear_all_chunks() -> void:
+	_stream_epoch += 1
+	for job in _pending_jobs.values():
+		(job as ChunkBuildJob).request.cancel()
 	_flush_pending_tasks()
+	_cancelled_stale += _ready_commits.size()
 	_ready_commits.clear()
 	_pending_landmarks.clear()
 	_pending_landmark_ids.clear()
@@ -296,6 +351,18 @@ func clear_all_chunks() -> void:
 	_active_landmarks.clear()
 
 
+func get_stream_stats() -> Dictionary:
+	return {
+		"active_chunks": _active_chunks.size(),
+		"pending_tasks": _pending_jobs.size(),
+		"ready_commits": _ready_commits.size(),
+		"stream_epoch": _stream_epoch,
+		"total_commits": _total_commits,
+		"failed_tasks": _failed_tasks,
+		"cancelled_stale": _cancelled_stale,
+	}
+
+
 func _exit_tree() -> void:
 	_flush_pending_tasks()
 
@@ -305,6 +372,7 @@ func _flush_pending_tasks() -> void:
 		var job: ChunkBuildJob = _pending_jobs[ck]
 		if job.task_id >= 0:
 			WorkerThreadPool.wait_for_task_completion(job.task_id)
+			job.task_id = -1
 	_pending_jobs.clear()
 
 
@@ -321,8 +389,14 @@ func _get_desired_lod(cheb_dist: int) -> int:
 
 
 func _commit_chunk_job(job: ChunkBuildJob) -> void:
+	if job == null or job.request == null:
+		return
+	if job.request.origin_epoch != _stream_epoch or job.request.state == ChunkGenRequest.State.CANCELLED:
+		_cancelled_stale += 1
+		return
 	var data: Dictionary = job.output
-	if data.is_empty():
+	if data.is_empty() or (job.result != null and not job.result.valid):
+		_failed_tasks += 1
 		return
 	var c: Vector2i = job.coord
 	var chunk_node := Node3D.new()
