@@ -17,27 +17,27 @@ const CLICK_SFX_PATH: String = "res://assets/audio/sfx/compass_click.ogg"
 const MUSIC_DIRS: Array[String] = ["res://assets/audio/music/", "user://music/"]
 
 const BROADCAST_ESSENTIAL: Array[Dictionary] = [
-	{"dur": 6.5, "speaker": "AUTOMATED WX · 148.40 MHz", "line": "*click-click* — Cascade Basin forecast: wet front deepening across Highway 9. Seek woodstove shelter below +2°C."},
-	{"dur": 6.2, "speaker": "DISTRICT 4 SOP · 148.20 MHz", "line": "*click-click* — Roll-call reminder: Yakima and District 4 ALWAYS double-key before voice. Ignore single-click checks on 148.42."},
-	{"dur": 6.0, "speaker": "USFS REPEATER · 148.45 MHz", "line": "*click-click* — Automated beacon standby. District 4 vacated Oct 18; no manned Yakima response logged since."},
+	{"dur": 6.5, "speaker": "AUTOMATED WX · 148.40 MHz", "line": "Cascade Corridor alert: heavy rain front moving over Highway 9. Seek indoor stove heat below +2°C."},
+	{"dur": 6.2, "speaker": "QUARANTINE NET · 148.20 MHz", "line": "Alder-Vane Advisory: Corridor 04 sealed since Oct 12. Boil all runoff. Avoid pale timber gullies after dark."},
+	{"dur": 6.0, "speaker": "SITE 04 BEACON · 148.45 MHz", "line": "Sub-Level HF-01 standby. Unauthorized helicopter approaches will NOT be cleared to land."},
 ]
 
 const BROADCAST_ANOMALY_BY_TIER: Dictionary = {
 	0: [
-		{"dur": 5.5, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — [dry unmodulated hiss, +20 kHz above Channel 5]"},
-		{"dur": 5.8, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — \"HAMMER-1, copy—\" [tape splice cuts flat with zero exhale]"},
+		{"dur": 5.5, "speaker": "BLACKWOOD · 148.42 MHz", "line": "[wet static hiss] \"...cold storage door four... unlatched...\""},
+		{"dur": 5.8, "speaker": "BLACKWOOD · 148.42 MHz", "line": "\"Please send a medic. It's cold.\" [T. Hale — pronounced dead Oct 12]"},
 	],
 	1: [
-		{"dur": 6.4, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — \"Reyes — Chen — roll-call check.\" [Miller's exact 17:40 cab tone, zero wind behind it]"},
-		{"dur": 6.0, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — \"Bring horn one online, Vance.\" [one dull click — missing the second key-up]"},
+		{"dur": 6.4, "speaker": "DR. SATO · 148.42 MHz", "line": "\"Do NOT open HF-01 from outside. Route all three relays and burn the east breaker—\" [signal cut]"},
+		{"dur": 6.0, "speaker": "BLACKWOOD · 148.42 MHz", "line": "[loud rhythmic breathing through air ducts, repeating every six seconds]"},
 	],
 	2: [
-		{"dur": 6.8, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — ...*click* — \"Helo 6B descending on red strobe. Affirmative.\" [hesitates half a second between clicks — learning]"},
-		{"dur": 6.6, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — \"HAMMER-0 cleared Gate 01. Send next truck.\" [two spliced voices, exact same pitch]"},
+		{"dur": 6.8, "speaker": "CAPT. BRANDT · 148.42 MHz", "line": "\"Aim high on the pale ones. Antibiotics fail. Kessler left us down here to rot—\" [metallic slam]"},
+		{"dur": 6.6, "speaker": "SUBJECT 01 · 148.42 MHz", "line": "\"...Vance? Corporal Vance? Gate is open. Come down to Level Four...\" [calm flat monotone]"},
 	],
 	3: [
-		{"dur": 7.0, "speaker": "CARRIER · 148.42 MHz", "line": "*click*...*click* — \"Three horns locked. Step into Station HF-01, Vance. Or burn the east breaker.\""},
-		{"dur": 6.6, "speaker": "CARRIER · 148.42 MHz", "line": "*click-click* — [resonant parabolic hum pulsing like slow rotor blades — dead carrier underneath]"},
+		{"dur": 7.0, "speaker": "BLACKWOOD · 148.42 MHz", "line": "\"480V purge grid ARMED. Access Shaft HF-01 live. Choose: TELEMETRY UPLINK or THERMAL PURGE.\""},
+		{"dur": 6.6, "speaker": "SUBJECT 01 · 148.42 MHz", "line": "[low subterranean roar rising behind hatch steel — distant voices repeating HAMMER-1's names]"},
 	],
 }
 
