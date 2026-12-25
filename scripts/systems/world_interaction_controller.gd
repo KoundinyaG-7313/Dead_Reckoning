@@ -23,6 +23,9 @@ var _audio: WorldAudioController
 var _radio_music: RadioMusicSystem
 var _strain_system: MentalStrainSystem
 var _finale_director: FinaleDirector
+var _impacts: SurfaceImpactSystem
+var _knife_cd: float = 0.0
+var _active_projectiles: Array[Dictionary] = []
 var _moon: DirectionalLight3D
 var _rim: DirectionalLight3D
 var _env: WorldEnvironment
@@ -100,7 +103,13 @@ func _on_item_action_sfx(sfx_tag: String, success: bool) -> void:
 		_audio.play_ui_sfx("ui_error", -4.0)
 
 
-func _process(_delta: float) -> void:
+func set_impact_system(p_impacts: SurfaceImpactSystem) -> void:
+	_impacts = p_impacts
+
+
+func _process(delta: float) -> void:
+	_knife_cd = maxf(0.0, _knife_cd - delta)
+	_step_projectiles(delta)
 	if _player == null or _player.controls_locked:
 		if _ui != null:
 			_ui.show_interaction_prompt(false)
@@ -149,7 +158,7 @@ func use_equipped_item() -> void:
 			if _inventory.road_flares <= 0:
 				_inventory.equip_item("", -1)
 		"knife":
-			carve_tree_blaze()
+			perform_knife_slash()
 		"compass":
 			if _ui != null:
 				_ui.toggle_compass()
@@ -169,12 +178,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	var firearm_equipped: bool = (_inventory != null and _inventory.equipped_item_id in ["pistol", "rifle"])
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			if firearm_equipped:
-				return
-			if _ui == null or _ui.active_sheet == DiegeticUIOverlays.ActiveSheet.NONE:
-				use_equipped_item()
-				get_viewport().set_input_as_handled()
+		if mb.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				if firearm_equipped:
+					return
+				if _ui == null or _ui.active_sheet == DiegeticUIOverlays.ActiveSheet.NONE:
+					use_equipped_item()
+					get_viewport().set_input_as_handled()
+			elif mb.button_index == MOUSE_BUTTON_RIGHT and not firearm_equipped:
+				if _ui == null or _ui.active_sheet == DiegeticUIOverlays.ActiveSheet.NONE:
+					if _inventory != null and _inventory.equipped_item_id == "knife":
+						carve_tree_blaze()
+						get_viewport().set_input_as_handled()
 		return
 	if event.is_echo() or not event.is_pressed():
 		return
@@ -217,6 +232,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("throw_flare"):
 			throw_road_flare()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("throw_item"):
+			throw_equipped_or_stone()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("place_item"):
+			place_held_item()
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("carve_blaze"):
 			carve_tree_blaze()
@@ -591,6 +612,241 @@ func drop_inventory_item(item_id: String) -> bool:
 	return true
 
 
+func perform_knife_slash() -> Dictionary:
+	if _inventory == null or not _inventory.has_utility_knife or _player == null or _knife_cd > 0.0:
+		return {"hit": false}
+	_knife_cd = 0.42
+	_player.pulse_held_item_use()
+	var cam := _player.camera
+	var origin: Vector3 = cam.global_position if cam != null else (_player.global_position + Vector3(0.0, 1.35, 0.0))
+	var dir: Vector3 = -cam.global_transform.basis.z.normalized() if cam != null else -Basis(Vector3.UP, _player._yaw).z.normalized()
+	var reach: float = 2.8 if (cam == null or _player.is_first_person) else 4.2
+
+	# Check live entities first (wildlife & threats)
+	var wl := _world_root.get_node_or_null("WildlifeSystem") as WildlifeSystem if _world_root != null else null
+	var th := _world_root.get_node_or_null("ThreatsSystem") as ThreatsSystem if _world_root != null else null
+	var w_res: Dictionary = wl.try_hit_ray(origin, dir, reach, 30.0) if wl != null else {"hit": false}
+	var t_res: Dictionary = th.try_hit_ray(origin, dir, reach, 28.0) if th != null else {"hit": false}
+	if bool(w_res.get("hit", false)) or bool(t_res.get("hit", false)):
+		var res := w_res if (bool(w_res.get("hit", false)) and (not bool(t_res.get("hit", false)) or float(w_res["dist"]) <= float(t_res["dist"]))) else t_res
+		if _impacts != null:
+			_impacts.play_impact_sfx("wood_impact.wav", res["pos"] as Vector3, -1.5, 0.14)
+		return res
+
+	var space := _player.get_world_3d().direct_space_state if _player.get_world_3d() != null else null
+	if space != null:
+		var rq := PhysicsRayQueryParameters3D.create(origin, origin + dir * reach)
+		rq.exclude = [_player.get_rid()]
+		var hit := space.intersect_ray(rq)
+		if not hit.is_empty():
+			var hp: Vector3 = hit["position"]
+			var hn: Vector3 = hit.get("normal", Vector3.UP)
+			var surf := _impacts.register_impact(hp, hn, dir, hit.get("collider", null) as Node, "knife", 30.0) if _impacts != null else "wood"
+			return {"hit": true, "surface": surf, "pos": hp}
+	if _impacts != null:
+		_impacts.play_impact_sfx("knife_slash.wav", origin + dir * 0.9, -4.0, 0.12)
+	return {"hit": false}
+
+
+func place_held_item() -> bool:
+	if _inventory == null or _player == null or _player.camera == null:
+		return false
+	var iid: String = _inventory.equipped_item_id
+	if iid == "" or iid in ["pistol", "rifle", "knife", "compass", "usgs_map", "logbook", "radio", "flashlight"]:
+		if _ui != null:
+			_ui._show_toast("Switch to a consumable, tool, battery, diesel, or flare to place it.")
+		return false
+	var space := _player.get_world_3d().direct_space_state
+	if space == null:
+		return false
+	var cam := _player.camera
+	var from_p := cam.global_position
+	var to_p := from_p + (-cam.global_transform.basis.z * 4.4)
+	var q := PhysicsRayQueryParameters3D.create(from_p, to_p)
+	q.exclude = [_player.get_rid()]
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		if _ui != null:
+			_ui._show_toast("Aim at a table, desk, shelf, or ground spot to place this item.")
+		return false
+	var dropped: Dictionary = _inventory.drop_item(iid)
+	if dropped.is_empty():
+		return false
+	var place_pos: Vector3 = (hit["position"] as Vector3) + (hit.get("normal", Vector3.UP) as Vector3) * 0.015
+	var di_id := String(dropped["item_id"])
+	var di_qty := float(dropped["qty"])
+	var rec_idx: int = -1
+	if _delta_store != null and _origin != null:
+		rec_idx = _delta_store.dropped_items.size()
+		_delta_store.dropped_items.append({"item_id": di_id, "qty": di_qty, "world_pos": _origin.local_to_world(place_pos)})
+	_spawn_dropped_item_node(di_id, di_qty, place_pos, rec_idx)
+	if _impacts != null:
+		_impacts.play_impact_sfx("wood_impact.wav", place_pos, -8.0, 0.12)
+	if _ui != null:
+		_ui._show_toast("Placed %s." % ItemRegistry.get_display_name(di_id))
+	return true
+
+
+func throw_equipped_or_stone() -> bool:
+	if _player == null or _player.camera == null:
+		return false
+	var iid: String = _inventory.equipped_item_id if _inventory != null else ""
+	if iid == "flare":
+		return throw_road_flare()
+	var can_throw_item: bool = iid in ["ration", "water", "canteen", "medkit", "battery", "diesel", "tools", "mechanic_tools"]
+	var is_stone := not can_throw_item
+	var thrown_id := "stone" if is_stone else iid
+	var thrown_qty := 1.0
+	if not is_stone:
+		var dropped: Dictionary = _inventory.drop_item(iid)
+		if dropped.is_empty():
+			return false
+		thrown_id = String(dropped["item_id"])
+		thrown_qty = float(dropped["qty"])
+	_player.pulse_held_item_use()
+	var cam := _player.camera
+	var aim_dir := (-cam.global_transform.basis.z + Vector3(0.0, 0.24, 0.0)).normalized()
+	var spawn_p := cam.global_position + (-cam.global_transform.basis.z * 0.72)
+	var proj := _build_item_visual(thrown_id)
+	proj.name = "Thrown_" + thrown_id
+	proj.position = spawn_p
+	_dropped_items_root.add_child(proj)
+	if _impacts != null:
+		_impacts.play_impact_sfx("knife_slash.wav", spawn_p, -6.0, 0.15)
+	_active_projectiles.append({
+		"node": proj,
+		"vel": aim_dir * (14.5 if is_stone else 11.2),
+		"ang": Vector3(randf_range(-8, 8), randf_range(-6, 6), randf_range(-8, 8)),
+		"kind": "stone" if is_stone else "item",
+		"item_id": thrown_id,
+		"qty": thrown_qty,
+		"bounces": 0,
+		"life": 4.2,
+	})
+	if _ui != null:
+		_ui._show_toast("Threw creek stone." if is_stone else "Threw %s." % ItemRegistry.get_display_name(thrown_id))
+	return true
+
+
+func _build_item_visual(item_id: String) -> Node3D:
+	if item_id == "stone":
+		var smi := MeshInstance3D.new()
+		var sm := SphereMesh.new(); sm.radius = 0.055; sm.height = 0.095; sm.radial_segments = 8; sm.rings = 5
+		smi.mesh = sm
+		var smat := StandardMaterial3D.new(); smat.albedo_color = Color(0.38, 0.37, 0.34); smat.roughness = 0.92
+		smi.material_override = smat
+		return smi
+	var real_mesh := CharacterRig.build_held_item_mesh(item_id, false)
+	if real_mesh != null:
+		return real_mesh
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new(); bm.size = Vector3(0.24, 0.16, 0.24)
+	mi.mesh = bm; mi.position = Vector3(0.0, 0.08, 0.0)
+	var mat := StandardMaterial3D.new()
+	match item_id:
+		"medkit": mat.albedo_color = Color(0.80, 0.18, 0.18)
+		"diesel": mat.albedo_color = Color(0.75, 0.16, 0.12)
+		"battery": mat.albedo_color = Color(0.88, 0.72, 0.16)
+		"flare": mat.albedo_color = Color(0.90, 0.22, 0.14)
+		_: mat.albedo_color = Color(0.36, 0.42, 0.32)
+	mat.roughness = 0.65
+	mi.material_override = mat
+	return mi
+
+
+func _step_projectiles(delta: float) -> void:
+	if _active_projectiles.is_empty():
+		return
+	var space := _player.get_world_3d().direct_space_state if (_player != null and _player.get_world_3d() != null) else null
+	var keep: Array[Dictionary] = []
+	for p in _active_projectiles:
+		var node := p["node"] as Node3D
+		if node == null or not is_instance_valid(node):
+			continue
+		var life := float(p["life"]) - delta
+		if life <= 0.0:
+			_settle_projectile(p)
+			continue
+		p["life"] = life
+		var vel: Vector3 = p["vel"]
+		vel.y -= 14.5 * delta
+		var cur_p := node.global_position
+		var next_p := cur_p + vel * delta
+		if space != null and next_p.distance_squared_to(cur_p) > 0.0001:
+			var q := PhysicsRayQueryParameters3D.create(cur_p, next_p)
+			if _player != null:
+				q.exclude = [_player.get_rid()]
+			var hit := space.intersect_ray(q)
+			if not hit.is_empty():
+				var hp: Vector3 = hit["position"]
+				var hn: Vector3 = hit.get("normal", Vector3.UP)
+				var col_n := hit.get("collider", null) as Node
+				if _impacts != null:
+					var surf := _impacts.register_impact(hp, hn, vel.normalized(), col_n, "blunt", 22.0)
+					# Throwing through glass continues flying cleanly inside!
+					if surf == "glass":
+						node.global_position = hp + vel.normalized() * 0.16
+						vel *= 0.82
+						p["vel"] = vel
+						keep.append(p)
+						continue
+				node.global_position = hp + hn * 0.06
+				vel = vel.bounce(hn) * 0.42
+				p["bounces"] = int(p["bounces"]) + 1
+				# Loud bounce attracts nearby contacts and startles wildlife
+				if int(p["bounces"]) == 1 and _world_root != null:
+					var wl := _world_root.get_node_or_null("WildlifeSystem") as WildlifeSystem
+					var th := _world_root.get_node_or_null("ThreatsSystem") as ThreatsSystem
+					if wl != null: wl.alert_gunshot(hp, 26.0)
+					if th != null: th.alert_gunshot(hp, 30.0)
+				if vel.length() < 1.35 or int(p["bounces"]) >= 3:
+					_settle_projectile(p)
+					continue
+				p["vel"] = vel
+				keep.append(p)
+				continue
+		# Ground safety clamp against streaming gaps
+		if _sampler != null and _origin != null:
+			var wp := _origin.local_to_world(next_p)
+			var gy := _origin.world_to_local(Vector3(wp.x, _sampler.get_height(wp.x, wp.z) + 0.05, wp.z)).y
+			if next_p.y < gy:
+				next_p.y = gy
+				vel.y = absf(vel.y) * 0.35
+				vel.x *= 0.55; vel.z *= 0.55
+				p["bounces"] = int(p["bounces"]) + 1
+				if vel.length() < 1.15 or int(p["bounces"]) >= 3:
+					node.global_position = next_p
+					_settle_projectile(p)
+					continue
+		node.global_position = next_p
+		node.rotation += (p["ang"] as Vector3) * delta
+		p["vel"] = vel
+		keep.append(p)
+	_active_projectiles = keep
+
+
+func _settle_projectile(p: Dictionary) -> void:
+	var node := p["node"] as Node3D
+	if node == null or not is_instance_valid(node):
+		return
+	var kind := String(p["kind"])
+	if kind == "flare":
+		node.rotation = Vector3(PI * 0.5, randf_range(0.0, TAU), 0.0)
+		return
+	if kind == "stone":
+		node.queue_free()
+		return
+	var pos := node.global_position
+	var iid := String(p["item_id"])
+	var qty := float(p["qty"])
+	node.queue_free()
+	var rec_idx: int = -1
+	if _delta_store != null and _origin != null:
+		rec_idx = _delta_store.dropped_items.size()
+		_delta_store.dropped_items.append({"item_id": iid, "qty": qty, "world_pos": _origin.local_to_world(pos)})
+	_spawn_dropped_item_node(iid, qty, pos, rec_idx)
+
+
 func _spawn_dropped_item_node(item_id: String, qty: float, local_pos: Vector3, _record_idx: int = -1) -> void:
 	if _dropped_items_root == null:
 		return
@@ -608,33 +864,23 @@ func _spawn_dropped_item_node(item_id: String, qty: float, local_pos: Vector3, _
 	col.shape = bs; col.position = Vector3(0.0, 0.12, 0.0)
 	holder.add_child(col)
 
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new(); bm.size = Vector3(0.24, 0.16, 0.24)
-	mi.mesh = bm; mi.position = Vector3(0.0, 0.08, 0.0)
-	var mat := StandardMaterial3D.new()
-	match item_id:
-		"medkit": mat.albedo_color = Color(0.80, 0.18, 0.18)
-		"diesel": mat.albedo_color = Color(0.75, 0.16, 0.12)
-		"battery": mat.albedo_color = Color(0.88, 0.72, 0.16)
-		"flare": mat.albedo_color = Color(0.90, 0.22, 0.14)
-		_: mat.albedo_color = Color(0.36, 0.42, 0.32)
-	mat.roughness = 0.65
-	mi.material_override = mat
-	holder.add_child(mi)
+	var vis := _build_item_visual(item_id)
+	if vis.name.begins_with("HeldProp_"):
+		vis.position = Vector3(0.0, 0.10, 0.0)
+	holder.add_child(vis)
 	_dropped_items_root.add_child(holder)
 
 
 func throw_road_flare() -> bool:
 	if _inventory == null or not _inventory.consume_road_flare():
 		return false
+	_player.pulse_held_item_use()
 	var flare := Node3D.new()
 	flare.name = "LitRoadFlare"
-	var forward: Vector3 = -Basis(Vector3.UP, _player.rotation.y).z
-	var drop_local: Vector3 = _player.global_position + forward * 1.4
-	if _sampler != null and _origin != null:
-		var wp := _origin.local_to_world(drop_local)
-		drop_local.y = _origin.world_to_local(Vector3(wp.x, _sampler.get_height(wp.x, wp.z) + 0.04, wp.z)).y
-	flare.position = drop_local
+	var cam := _player.camera
+	var aim_dir: Vector3 = (-cam.global_transform.basis.z + Vector3(0.0, 0.22, 0.0)).normalized() if cam != null else (-Basis(Vector3.UP, _player.rotation.y).z + Vector3(0.0, 0.22, 0.0)).normalized()
+	var spawn_local: Vector3 = (cam.global_position + (-cam.global_transform.basis.z * 0.72)) if cam != null else (_player.global_position + Vector3(0.0, 1.35, 0.0) + aim_dir * 0.8)
+	flare.position = spawn_local
 	_flares_root.add_child(flare)
 
 	var body := MeshInstance3D.new()
@@ -651,9 +897,19 @@ func throw_road_flare() -> bool:
 	lt.omni_range = 24.0
 	lt.shadow_enabled = false
 	flare.add_child(lt)
+	_active_projectiles.append({
+		"node": flare,
+		"vel": aim_dir * 12.2,
+		"ang": Vector3(randf_range(-9, 9), randf_range(-5, 5), randf_range(-9, 9)),
+		"kind": "flare",
+		"item_id": "flare",
+		"qty": 1.0,
+		"bounces": 0,
+		"life": 4.0,
+	})
 	if _audio != null:
-		_audio.play_world_sfx_3d("pickup", drop_local, 1.5, false)
-	_ui._show_toast("Struck emergency magnesium road flare! (%d left)" % _inventory.road_flares)
+		_audio.play_world_sfx_3d("pickup", spawn_local, 1.5, false)
+	_ui._show_toast("Struck & threw magnesium road flare! (%d left)" % _inventory.road_flares)
 	return true
 
 
@@ -759,14 +1015,19 @@ func _spawn_dropped_bag_node(kind: String, local_pos: Vector3, yaw: float) -> vo
 
 func _spawn_blaze_node(blaze: Dictionary) -> void:
 	var wp: Vector3 = blaze["world_pos"]
+	var nrm: Vector3 = blaze.get("normal", Vector3.FORWARD)
 	var key := "%.2f_%.2f_%.2f" % [wp.x, wp.y, wp.z]
 	if _spawned_blaze_keys.has(key) and is_instance_valid(_spawned_blaze_keys[key]):
 		return
 	var n := MeshInstance3D.new()
-	var bm := BoxMesh.new(); bm.size = Vector3(0.18, 0.24, 0.06)
-	n.mesh = bm
-	n.material_override = ForestMaterials.load_pbr_material("brown_planks_03", Vector2(0.5, 0.5), Color(0.95, 0.86, 0.64), 0.72, 0.0)
-	n.position = _origin.world_to_local(wp)
+	var qm := QuadMesh.new(); qm.size = Vector2(0.18, 0.28)
+	n.mesh = qm
+	n.material_override = ForestMaterials.load_pbr_material("brown_planks_03", Vector2(0.5, 0.5), Color(0.95, 0.84, 0.56), 0.82, 0.0)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var up_r := Vector3.RIGHT if absf(nrm.dot(Vector3.UP)) > 0.94 else Vector3.UP
+	var x_a := up_r.cross(nrm).normalized()
+	var y_a := nrm.cross(x_a).normalized()
+	n.transform = Transform3D(Basis(x_a, y_a, nrm), _origin.world_to_local(wp))
 	n.set_meta("world_pos", wp)
 	_active_blazes_root.add_child(n)
 	_spawned_blaze_keys[key] = n

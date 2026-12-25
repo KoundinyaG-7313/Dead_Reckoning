@@ -27,6 +27,7 @@ var radio_music: RadioMusicSystem
 var strain_system: MentalStrainSystem
 var threats_system: ThreatsSystem
 var weapon_system: WeaponSystem
+var surface_impacts: SurfaceImpactSystem
 var finale_director: FinaleDirector
 var sky3d: Node = null
 var rain_particles: GPUParticles3D
@@ -341,6 +342,14 @@ func _setup_phase4_systems(spawn_world: Vector3) -> void:
 	add_child(weapon_system)
 	weapon_system.setup(player, inventory, wildlife_system, threats_system, diegetic_ui)
 	weapon_system.set_strain_system(strain_system)
+
+	surface_impacts = SurfaceImpactSystem.new()
+	surface_impacts.name = "SurfaceImpactSystem"
+	add_child(surface_impacts)
+	surface_impacts.setup(self, floating_origin, sampler, inventory, strain_system, wildlife_system, threats_system, diegetic_ui)
+	_tracked_nodes.append(surface_impacts)
+	weapon_system.set_impact_system(surface_impacts)
+	interaction.set_impact_system(surface_impacts)
 
 	finale_director = FinaleDirector.new()
 	finale_director.name = "FinaleDirector"

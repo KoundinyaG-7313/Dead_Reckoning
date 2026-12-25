@@ -42,6 +42,7 @@ var _wildlife: WildlifeSystem
 var _threats: ThreatsSystem
 var _diegetic_ui: DiegeticUIManager
 var _strain: MentalStrainSystem
+var _impacts: SurfaceImpactSystem
 
 var _fire_cd: float = 0.0
 var _reload_timer: float = 0.0
@@ -455,6 +456,10 @@ func set_strain_system(p_strain: MentalStrainSystem) -> void:
 	_strain = p_strain
 
 
+func set_impact_system(p_impacts: SurfaceImpactSystem) -> void:
+	_impacts = p_impacts
+
+
 func try_fire() -> void:
 	var wid := _equipped_weapon()
 	if wid == "" or _fire_cd > 0.0 or _reload_timer > 0.0:
@@ -547,12 +552,24 @@ func try_fire() -> void:
 			var hit := space.intersect_ray(rq)
 			if not hit.is_empty():
 				end_p = hit["position"] as Vector3
+				var hit_n: Vector3 = hit.get("normal", Vector3.UP)
 				_impact_hit_entity = false
 				_impact_t = 0.28
 				if _impact_mi != null:
-					_impact_mi.global_position = end_p + (hit["normal"] as Vector3) * 0.08
+					_impact_mi.global_position = end_p + hit_n * 0.08
 					_impact_mi.scale = Vector3.ONE * 0.55
 					_impact_mi.visible = true
+				if _impacts != null:
+					var col_node := hit.get("collider", null) as Node
+					var surf_kind := _impacts.register_impact(end_p, hit_n, dir, col_node, "bullet", dmg)
+					# High-velocity rifle rounds pierce through thin glass windows to mark the back wall
+					if surf_kind == "glass" and wid == "rifle" and col_node != null:
+						var rq2 := PhysicsRayQueryParameters3D.create(end_p + dir * 0.12, origin + dir * max_d)
+						rq2.exclude = [_player.get_rid(), (col_node as CollisionObject3D).get_rid()] if col_node is CollisionObject3D else [_player.get_rid()]
+						var hit2 := space.intersect_ray(rq2)
+						if not hit2.is_empty():
+							end_p = hit2["position"] as Vector3
+							_impacts.register_impact(end_p, hit2.get("normal", Vector3.UP), dir, hit2.get("collider", null) as Node, "bullet", dmg * 0.65)
 
 	var seg := end_p - muzzle_pos
 	var slen := seg.length()
