@@ -23,10 +23,19 @@ static func sample_occlusion_to(
 	if dist < 1.2:
 		return 0.0
 	var to_p: Vector3 = from_p + dir.normalized() * (dist - 0.85)
-	var q := PhysicsRayQueryParameters3D.create(from_p, to_p)
-	q.exclude = [player.get_rid()]
-	var hit: Dictionary = space.intersect_ray(q)
-	return 0.0 if hit.is_empty() else 1.0
+	var exclude: Array[RID] = [player.get_rid()]
+	for _attempt in range(3):
+		var q := PhysicsRayQueryParameters3D.create(from_p, to_p)
+		q.exclude = exclude
+		var hit: Dictionary = space.intersect_ray(q)
+		if hit.is_empty():
+			return 0.0
+		var col: Object = hit.get("collider", null)
+		if col is Node and (col as Node).has_meta("interact_type"):
+			exclude.append(hit["rid"])
+			continue
+		return 1.0
+	return 0.0
 
 
 func step_spatial_occlusion(
@@ -57,16 +66,17 @@ func step_spatial_occlusion(
 	var dead_sids: Array = []
 	for sid in gen_hum_players:
 		var rec: Dictionary = gen_hum_players[sid]
-		var gp: AudioStreamPlayer3D = rec.get("player", null)
+		var gp = rec.get("player", null)
 		if gp == null or not is_instance_valid(gp):
 			dead_sids.append(sid)
 			continue
+		var gp3 := gp as AudioStreamPlayer3D
 		if run_rays:
-			rec["tgt_occ"] = sample_occlusion_to(player, pool.listener, gp.global_position)
+			rec["tgt_occ"] = sample_occlusion_to(player, pool.listener, gp3.global_position)
 		var g_occ: float = lerpf(float(rec.get("occ", 0.0)), float(rec.get("tgt_occ", 0.0)), lerp_t)
 		rec["occ"] = g_occ
 		gen_hum_players[sid] = rec
-		gp.attenuation_filter_cutoff_hz = lerpf(4200.0, 880.0, g_occ)
-		gp.volume_db = -14.0 - 8.5 * g_occ
+		gp3.attenuation_filter_cutoff_hz = lerpf(4200.0, 880.0, g_occ)
+		gp3.volume_db = -14.0 - 8.5 * g_occ
 	for dsid in dead_sids:
 		gen_hum_players.erase(dsid)

@@ -66,7 +66,7 @@ func _init_shared_materials() -> void:
 	mat_creosote = ForestMaterials.load_pbr_material("knotted_pine_bark", Vector2(1.0, 3.0), Color(0.32, 0.30, 0.29))
 	mat_dark_wood = ForestMaterials.load_pbr_material("brown_planks_03", Vector2(1.0, 1.0), Color(0.40, 0.37, 0.34))
 	mat_plank = ForestMaterials.load_pbr_material("brown_planks_03", Vector2(2.0, 1.5), Color(0.56, 0.52, 0.48))
-	mat_concrete = ForestMaterials.load_pbr_material("concrete_moss", Vector2(0.45, 0.45), Color(0.70, 0.72, 0.70))
+	mat_concrete = ForestMaterials.load_pbr_material("aerial_rocks_02", Vector2(0.28, 0.28), Color(0.84, 0.83, 0.81), 0.88, 0.02)
 	mat_concrete.uv1_triplanar = true
 	mat_corrugated = ForestMaterials.build_corrugated_iron_material(Color(0.58, 0.56, 0.54), Vector2(2.0, 2.0), true)
 	mat_rusted_iron = ForestMaterials.load_pbr_material("rust_coarse_01", Vector2(2.0, 2.0), Color(0.72, 0.70, 0.68), 0.74, 0.80)

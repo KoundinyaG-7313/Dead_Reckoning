@@ -25,24 +25,36 @@ static func load_pbr_material(
 	mat.normal_texture = load(dir_path + folder_name + "_nor_gl.png")
 	mat.normal_scale = 1.15
 
-	var rough_tex: Texture2D = load(dir_path + folder_name + "_Rough.png")
-	if rough_tex != null:
-		mat.roughness_texture = rough_tex
-		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GRAYSCALE
+	var arm_path: String = dir_path + folder_name + "_arm.png"
+	var arm_tex: Texture2D = load(arm_path) if ResourceLoader.exists(arm_path) else null
+
+	var rough_path: String = dir_path + folder_name + "_Rough.png"
+	if ResourceLoader.exists(rough_path):
+		var rough_tex: Texture2D = load(rough_path)
+		if rough_tex != null:
+			mat.roughness_texture = rough_tex
+			mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GRAYSCALE
+	elif arm_tex != null:
+		mat.roughness_texture = arm_tex
+		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 	mat.roughness = roughness_scale
 
-	var ao_tex: Texture2D = load(dir_path + folder_name + "_AO.png")
-	if ao_tex != null:
+	var ao_path: String = dir_path + folder_name + "_AO.png"
+	if ResourceLoader.exists(ao_path):
+		var ao_tex: Texture2D = load(ao_path)
+		if ao_tex != null:
+			mat.ao_enabled = true
+			mat.ao_texture = ao_tex
+			mat.ao_light_affect = 0.65
+	elif arm_tex != null:
 		mat.ao_enabled = true
-		mat.ao_texture = ao_tex
+		mat.ao_texture = arm_tex
+		mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 		mat.ao_light_affect = 0.65
 
-	var arm_path: String = dir_path + folder_name + "_arm.png"
-	if metallic_val > 0.0 and ResourceLoader.exists(arm_path):
-		var arm_tex: Texture2D = load(arm_path)
-		if arm_tex != null:
-			mat.metallic_texture = arm_tex
-			mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	if metallic_val > 0.0 and arm_tex != null:
+		mat.metallic_texture = arm_tex
+		mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 
 	mat.metallic = metallic_val
 	mat.metallic_specular = 0.52

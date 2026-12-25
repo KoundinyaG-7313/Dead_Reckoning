@@ -11,7 +11,7 @@ Each ADR describes the actual implementation present in the repository rather th
 | [ADR-004](ADR-004-terrain-sampling.md) | Continuous Procedural Terrain Sampling | `scripts/world/terrain_sampler.gd` |
 | [ADR-005](ADR-005-world-generation.md) | Deterministic Macro World Blueprint & Spatial Buckets | `scripts/world/world_blueprint.gd` |
 | [ADR-006](ADR-006-threading-model.md) | Pure-Data Worker Threading Model | `ChunkMesher`, `ChunkStreamer`, `TerrainSampler` |
-| [ADR-007](ADR-007-save-state-architecture.md) | Schema v2 Delta-Based Save State | `scripts/systems/chunk_delta_store.gd`, `scripts/systems/save_slot_manager.gd`, `scripts/systems/inventory/inventory_serializer.gd` |
+| [ADR-007](ADR-007-save-state-architecture.md) | Schema v2 Delta-Based Save State | `scripts/systems/chunk_delta_store.gd`, `scripts/systems/save_slot_manager.gd`, `scripts/systems/survival/persistence/survival_serializer.gd` |
 
 ## Standard Template Sections
 Every ADR contains:

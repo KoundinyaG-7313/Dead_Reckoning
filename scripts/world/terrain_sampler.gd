@@ -130,12 +130,17 @@ func _sample_with_lists(x: float, z: float, enc_list: Array, road_list: Array, r
 		var full_carve: float = 2.6 + riv_hw * 0.25
 		river_water_y = uncarved_y - full_carve * 0.56
 
+	var biome_blight: float = 0.0 if active_biome == BiomeRegistry.Id.GREEN_ISLAND else maxf(float(BiomeRegistry.get_spec(active_biome).get("blight", 0.0)), float(cf["blight"]) * 0.65)
+	var is_road_flag: bool = int(road_info["road_kind"]) >= 0 and float(road_info["road_dist"]) < float(road_info["road_hw"]) + 2.5
+
 	return {
 		"height": h,
 		"biome_id": active_biome,
 		"base_biome_id": base_biome,
 		"enclave_weight": enclave_w,
 		"anomaly": anomaly,
+		"blight": biome_blight,
+		"is_road": is_road_flag,
 		"road_dist": road_info["road_dist"],
 		"road_signed": road_info["road_signed"],
 		"road_kind": road_info["road_kind"],

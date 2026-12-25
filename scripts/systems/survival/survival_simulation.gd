@@ -33,7 +33,8 @@ static func step_simulation(
 	is_raining: bool = false,
 	is_snowing: bool = false,
 	wind_speed: float = 4.0,
-	slope_deg: float = 0.0
+	slope_deg: float = 0.0,
+	is_sheltered: bool = false
 ) -> void:
 	var move_mul: float = 2.1 if is_sprinting else (1.25 if is_moving else 1.0)
 	var load_mul: float = 1.25 if (inv.has_rucksack and inv.has_duffel) else (1.1 if (inv.has_rucksack or inv.has_duffel) else 0.88)
@@ -62,7 +63,8 @@ static func step_simulation(
 		is_raining,
 		is_snowing,
 		wind_speed,
-		slope_deg
+		slope_deg,
+		is_sheltered
 	)
 	gear_sum = ClothingCondition.get_summary(inv)
 
@@ -113,7 +115,7 @@ static func step_simulation(
 			inv.warmth = clampf(inv.warmth - loss, 0.0, 100.0)
 
 	if flashlight_on and inv.flashlight_battery > 0.0:
-		inv.flashlight_battery = maxf(0.0, inv.flashlight_battery - real_delta * 0.0062 * tune.battery_drain_mult)
+		inv.flashlight_battery = maxf(0.0, inv.flashlight_battery - real_delta * 0.032 * tune.battery_drain_mult)
 
 	if inv.hunger <= 0.1 or inv.thirst <= 0.1 or inv.warmth <= 1.0:
 		inv.health = maxf(0.0, inv.health - clock_hours_delta * 4.5)

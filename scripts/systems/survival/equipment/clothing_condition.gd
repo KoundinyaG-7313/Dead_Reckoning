@@ -87,10 +87,11 @@ static func step_gear_weather_and_wear(
 	is_raining: bool,
 	is_snowing: bool,
 	wind_speed: float,
-	slope_deg: float
+	slope_deg: float,
+	is_sheltered: bool = false
 ) -> void:
 	var has_gaiters: bool = String(inv.equipped_gear.get("accessory", "")) == "snow_gaiters"
-	var precip_rate: float = 7.5 if is_raining else (4.2 if is_snowing else 0.0)
+	var precip_rate: float = 0.0 if is_sheltered else (7.5 if is_raining else (4.2 if is_snowing else 0.0))
 	for slot_name in ItemRegistry.GEAR_SLOTS_ORDER:
 		var gid: String = String(inv.equipped_gear.get(slot_name, ""))
 		if gid == "" or not inv.owned_gear.has(gid):

@@ -542,7 +542,7 @@ func refresh_all() -> void:
 		(r["val"] as Label).text = "%d%%" % roundi(lin * 100.0)
 		var muted := bool(gs.get(String(r["mute_prop"])))
 		var mb := r["mute"] as Button
-		mb.text = "MUTED" if muted else "ACTIVE"
+		mb.text = "MUTED" if muted else "ON"
 		DetourUITheme.style_clean_button(mb, DetourUITheme.C_DANGER_RED if muted else DetourUITheme.C_FINE_GREEN, 11)
 
 	if _disp_mode_btn != null:

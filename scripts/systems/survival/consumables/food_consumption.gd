@@ -19,6 +19,8 @@ static func eat_ration(inv: SurvivalInventory) -> bool:
 static func eat_canned_stew(inv: SurvivalInventory, heated: bool = false) -> bool:
 	if inv.canned_stew <= 0:
 		return SurvivalController.emit_result(inv, false, "No Canned Stew remaining.", ItemRegistry.get_sfx("canned_stew", "fail"))
+	if inv.hunger >= 98.0:
+		return SurvivalController.emit_result(inv, false, "Not hungry right now.", ItemRegistry.get_sfx("canned_stew", "fail"))
 	inv.canned_stew -= 1
 	inv.hunger = minf(100.0, inv.hunger + 38.0)
 	inv.thirst = minf(100.0, inv.thirst + 10.0)
@@ -33,6 +35,8 @@ static func eat_canned_stew(inv: SurvivalInventory, heated: bool = false) -> boo
 static func eat_trail_mix(inv: SurvivalInventory) -> bool:
 	if inv.trail_mix <= 0:
 		return SurvivalController.emit_result(inv, false, "No Pemmican & Trail Mix left.", ItemRegistry.get_sfx("trail_mix", "fail"))
+	if inv.hunger >= 98.0:
+		return SurvivalController.emit_result(inv, false, "Not hungry right now.", ItemRegistry.get_sfx("trail_mix", "fail"))
 	inv.trail_mix -= 1
 	inv.hunger = minf(100.0, inv.hunger + 22.0)
 	inv.energy = minf(100.0, inv.energy + 16.0)
@@ -123,5 +127,14 @@ static func rest_outdoor_camp(inv: SurvivalInventory, hours: float, ambient_cold
 		inv.warmth = clampf(inv.warmth + hours * 4.0 - net_cold * hours * 5.0, 12.0, 96.0)
 	else:
 		inv.warmth = clampf(inv.warmth - net_cold * hours * 9.5, 8.0, 88.0)
+	if is_precip:
+		var wet_gain: float = (3.5 if using_bag else 9.0) * hours
+		for slot_name in ItemRegistry.GEAR_SLOTS_ORDER:
+			var gid: String = String(inv.equipped_gear.get(slot_name, ""))
+			if gid != "" and inv.owned_gear.has(gid):
+				var wp: float = float(ItemRegistry.get_gear_spec(gid).get("waterproof", 0.3))
+				inv.owned_gear[gid]["wetness"] = minf(100.0, float(inv.owned_gear[gid].get("wetness", 0.0)) + wet_gain * (1.0 - wp * 0.75))
+		ClothingCondition.sync_legacy_stats(inv)
+		inv.clothing_changed.emit()
 	var gear_name: String = "4-Season Sleeping Bag" if using_bag else "Emergency Bivvy Sack"
 	return SurvivalController.emit_result(inv, true, "Rested %.0fh in %s (Energy %.0f%%, Warmth %.0f%%)." % [hours, gear_name, inv.energy, inv.warmth], "pickup")

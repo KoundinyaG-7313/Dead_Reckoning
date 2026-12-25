@@ -105,6 +105,29 @@ func setup(
 		call_deferred("_start_base_overview_job")
 
 
+func rebind_world_refs(p_bp: WorldBlueprint, p_smp: TerrainSampler, p_store: ChunkDeltaStore) -> void:
+	if _base_job_id >= 0:
+		WorkerThreadPool.wait_for_task_completion(_base_job_id)
+		_base_job_id = -1
+	for k in _tile_jobs.keys():
+		var tid: int = int(_tile_jobs[k]["task_id"])
+		if tid >= 0:
+			WorkerThreadPool.wait_for_task_completion(tid)
+	_tile_jobs.clear()
+	_tile_cache.clear()
+	_base_tex = null
+	_base_started = false
+	_blueprint = p_bp
+	_sampler = p_smp
+	_delta_store = p_store
+	if _blueprint != null:
+		center_uv = world_to_uv(Vector2(_blueprint.crash_site_pos.x, _blueprint.crash_site_pos.z))
+		zoom = 2.2
+		_clamp_view()
+		call_deferred("_start_base_overview_job")
+	queue_redraw()
+
+
 func on_map_opened() -> void:
 	if not _base_started and _sampler != null and _blueprint != null:
 		_start_base_overview_job()
@@ -717,7 +740,9 @@ func _draw_public_survey_landmarks() -> void:
 						if absf(lpos.x - prev_lp.x) < 110.0 and absf(lpos.y - prev_lp.y) < 12.0:
 							lpos.y = prev_lp.y + 12.0
 					placed_labels.append(lpos)
-					draw_string(font, lpos, plbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.16, 0.12, 0.10, 0.92))
+					var lbl_w: float = font.get_string_size(plbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+					draw_rect(Rect2(lpos + Vector2(-3.0, -10.0), Vector2(lbl_w + 6.0, 13.0)), Color(0.92, 0.88, 0.78, 0.84), true)
+					draw_string(font, lpos, plbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.14, 0.10, 0.08, 0.96))
 
 		if show_hf_sector:
 			var fin_sp: Vector2 = world_to_screen(Vector2(_blueprint.finale_cache_pos.x, _blueprint.finale_cache_pos.z))

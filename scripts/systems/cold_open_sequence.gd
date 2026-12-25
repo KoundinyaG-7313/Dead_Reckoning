@@ -72,7 +72,7 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_store: Chunk
 	_audio = p_audio
 	_van_cab_pos = crash_local_origin + Vector3(0.0, 0.35, 0.0)
 	_exit_world_pos = exit_local_pos
-	layer = 40
+	layer = 12
 
 	_build_ui()
 
@@ -135,10 +135,21 @@ func _process(delta: float) -> void:
 			var pulse: float = 0.24 + 0.08 * sin(escape_timer_sec * 4.4)
 			_vignette.color = Color(0.04, 0.015, 0.01, pulse)
 		if _cab_timer_lbl != null:
-			_cab_timer_lbl.text = "CABIN SMOKE · %.1fs" % escape_timer_sec
+			_cab_timer_lbl.text = "SMOKE EXPOSURE · %.1fs" % escape_timer_sec
 		if _smoke_bar != null:
 			_smoke_bar.value = clampf((escape_timer_sec / 26.0) * 100.0, 4.0, 100.0)
 	elif stage == Stage.RADIO_NARRATION:
+		var ui_open: bool = false
+		var pnode := get_parent()
+		if pnode != null and pnode is CascadeWorldBuilder:
+			var dui := (pnode as CascadeWorldBuilder).diegetic_ui
+			if dui != null and dui.active_sheet != DiegeticUIOverlays.ActiveSheet.NONE:
+				ui_open = true
+			var pm := (pnode as CascadeWorldBuilder).pause_menu
+			if pm != null and pm.is_open:
+				ui_open = true
+		if _radio_subtitle_box != null:
+			_radio_subtitle_box.visible = (not ui_open) and UISettingsState.get_state().subtitles_enabled
 		_radio_beat_timer -= delta
 		if _radio_beat_timer <= 0.0:
 			_radio_beat_idx += 1
@@ -162,7 +173,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	match stage:
 		Stage.IMPACT_SEATBELT:
-			if event.is_action_pressed("toggle_flashlight") or (event is InputEventKey and (event as InputEventKey).keycode == KEY_F):
+			if event.is_action_pressed("toggle_flashlight") or event.is_action_pressed("interact") or (event is InputEventKey and (event as InputEventKey).keycode == KEY_F):
 				if _audio != null:
 					_audio.play_gear_sfx("van_seatbelt", 1.0, 1.0)
 				stage = Stage.GRAB_BAGS
@@ -305,8 +316,20 @@ func _step_out_into_rain() -> void:
 		_cab_strip.visible = false
 	if _vignette != null:
 		_vignette.visible = false
+	var pw := get_parent()
+	if pw is CascadeWorldBuilder:
+		SaveSlotManager.save_to_slot("autosave", pw as CascadeWorldBuilder)
 	_radio_beat_idx = 0
 	_apply_radio_beat()
+
+
+func _format_dispatch_line(raw: String) -> String:
+	var inp := InputRebindService.get_service()
+	return (raw
+		.replace("[F]", "[%s]" % inp.get_action_key_label("toggle_flashlight"))
+		.replace("[Tab]", "[%s]" % inp.get_action_key_label("toggle_inventory"))
+		.replace("[H]", "[%s]" % inp.get_action_key_label("toggle_duffel"))
+		.replace("[M]", "[%s]" % inp.get_action_key_label("toggle_map")))
 
 
 func _apply_radio_beat() -> void:
@@ -318,7 +341,7 @@ func _apply_radio_beat() -> void:
 	var beat: Dictionary = DISPATCH_BEATS[_radio_beat_idx]
 	_radio_beat_timer = float(beat["dur"])
 	_radio_speaker_lbl.text = "RADIO CARRIER · 148.42 MHz"
-	_radio_text_lbl.text = String(beat["line"])
+	_radio_text_lbl.text = _format_dispatch_line(String(beat["line"]))
 	_radio_subtitle_box.visible = UISettingsState.get_state().subtitles_enabled
 	_radio_subtitle_box.modulate.a = 1.0
 
@@ -419,8 +442,8 @@ func _build_ui() -> void:
 	timer_hb.add_child(_smoke_bar)
 
 	var sub_wrap := CenterContainer.new()
-	sub_wrap.anchor_left = 0.12; sub_wrap.anchor_right = 0.88
-	sub_wrap.anchor_top = 0.66; sub_wrap.anchor_bottom = 0.82
+	sub_wrap.anchor_left = 0.14; sub_wrap.anchor_right = 0.86
+	sub_wrap.anchor_top = 0.72; sub_wrap.anchor_bottom = 0.84
 	sub_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(sub_wrap)
 

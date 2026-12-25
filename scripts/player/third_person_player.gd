@@ -28,7 +28,7 @@ const STAND_CAM_Y: float = 1.32
 const CROUCH_CAM_Y: float = 0.86
 const STAND_FP_EYE_Y: float = 1.56
 const CROUCH_FP_EYE_Y: float = 1.00
-const FP_EYE_FORWARD_M: float = 0.12
+const FP_EYE_FORWARD_M: float = 0.21
 const COYOTE_TIME_SEC: float = 0.12
 const JUMP_BUFFER_SEC: float = 0.12
 
@@ -97,7 +97,7 @@ func _ready() -> void:
 		camera.near = 0.07
 		_fp_item_anchor = Node3D.new()
 		_fp_item_anchor.name = "FPHeldItemAnchor"
-		_fp_item_anchor.position = Vector3(-0.24, -0.22, -0.44)
+		_fp_item_anchor.position = Vector3(0.22, -0.20, -0.44)
 		camera.add_child(_fp_item_anchor)
 
 	_yaw = rotation.y
@@ -111,6 +111,12 @@ func _ready() -> void:
 	var gs := GameSettingsService.get_service()
 	if gs.default_perspective == "first_person" and not is_first_person:
 		toggle_first_person()
+	elif gs.default_perspective == "remember":
+		var remember_cfg := ConfigFile.new()
+		if remember_cfg.load(GameSettingsService.DEFAULT_CONFIG_PATH) == OK:
+			var last_fp: bool = bool(remember_cfg.get_value("camera_runtime", "last_first_person", false))
+			if last_fp != is_first_person:
+				toggle_first_person()
 	if not gs.settings_changed.is_connected(_on_game_settings_changed):
 		gs.settings_changed.connect(_on_game_settings_changed)
 	if not tree_exiting.is_connected(_on_player_exiting):
@@ -155,11 +161,13 @@ func apply_origin_shift(shift_vec: Vector3) -> void:
 
 
 func set_flashlight_diegetic(has_battery: bool, energy: float, col: Color) -> void:
-	if flashlight == null:
-		return
-	flashlight.visible = flashlight_enabled and has_battery
-	flashlight.light_energy = energy
-	flashlight.light_color = col
+	var lit: bool = flashlight_enabled and has_battery
+	if flashlight != null:
+		flashlight.visible = lit
+		flashlight.light_energy = energy
+		flashlight.light_color = col
+	if rig != null:
+		rig.set_flashlight_visual_state(lit)
 
 
 func set_held_item_visual(item_id: String, force_reset: bool = true) -> void:
@@ -174,7 +182,7 @@ func set_held_item_visual(item_id: String, force_reset: bool = true) -> void:
 		for ch in _fp_item_anchor.get_children():
 			_fp_item_anchor.remove_child(ch)
 			ch.queue_free()
-		_fp_item_anchor.position = Vector3(-0.24, -0.22, -0.44)
+		_fp_item_anchor.position = Vector3(0.22, -0.20, -0.44)
 		_fp_item_anchor.rotation = Vector3.ZERO
 		if item_id != "":
 			var fp_prop: Node3D = CharacterRig.build_held_item_mesh(item_id, true)
@@ -397,34 +405,36 @@ func _update_camera_and_flashlight(delta: float, horiz_speed: float, is_sprintin
 
 	if _fp_item_anchor != null and _fp_item_anchor.visible:
 		var t_idle: float = Time.get_ticks_msec() * 0.0018
-		var bob_x: float = sin(_bob_phase * 0.5) * (0.020 if is_sprinting else 0.010) if horiz_speed > 0.25 else sin(t_idle) * 0.004
-		var bob_y: float = absf(cos(_bob_phase)) * (0.018 if is_sprinting else 0.009) if horiz_speed > 0.25 else cos(t_idle * 0.8) * 0.004
+		var mv_scale: float = clampf(horiz_speed / walk_speed, 0.0, 2.2)
+		var bob_x: float = sin(_bob_phase * 0.5) * (0.044 if is_sprinting else 0.024) * minf(1.0, mv_scale) if horiz_speed > 0.25 else sin(t_idle) * 0.005
+		var bob_y: float = absf(cos(_bob_phase)) * (0.042 if is_sprinting else 0.022) * minf(1.0, mv_scale) if horiz_speed > 0.25 else cos(t_idle * 0.8) * 0.005
+		var stride_fwd: float = sin(_bob_phase) * (0.028 if is_sprinting else 0.012) * minf(1.0, mv_scale) if horiz_speed > 0.25 else 0.0
 		_fp_item_anchor.position = Vector3(
-			-0.24 + bob_x,
-			-0.21 + bob_y - _fp_equip_dip - _cam_land_dip * 0.35 + _fp_use_kick * 0.05,
-			-0.44 - _fp_use_kick * 0.08
+			0.22 + bob_x,
+			-0.20 + bob_y - _fp_equip_dip - _cam_land_dip * 0.45 + _fp_use_kick * 0.05,
+			-0.44 - _fp_use_kick * 0.08 + stride_fwd
 		)
-		_fp_item_anchor.rotation = Vector3(-_fp_equip_dip * 1.4 + _fp_use_kick * 0.28, 0.0, -bob_x * 2.5)
+		_fp_item_anchor.rotation = Vector3(-_fp_equip_dip * 1.4 + _fp_use_kick * 0.28 + stride_fwd * 1.6, 0.0, -bob_x * 2.8)
 
 	if flashlight != null:
 		var mount: Node3D = flashlight.get_parent() as Node3D
 		if mount != null:
-			var sway_x: float = sin(_bob_phase * 0.5) * (0.016 if is_sprinting else (0.006 if is_crouching_now else 0.012)) if horiz_speed > 0.3 else sin(Time.get_ticks_msec() * 0.0012) * 0.004
-			var sway_y: float = absf(cos(_bob_phase)) * (0.022 if is_sprinting else (0.008 if is_crouching_now else 0.016)) if horiz_speed > 0.3 else 0.004
+			var sway_x: float = sin(_bob_phase * 0.5) * (0.024 if is_sprinting else (0.008 if is_crouching_now else 0.014)) if horiz_speed > 0.3 else sin(Time.get_ticks_msec() * 0.0012) * 0.004
+			var sway_y: float = absf(cos(_bob_phase)) * (0.032 if is_sprinting else (0.010 if is_crouching_now else 0.020)) if horiz_speed > 0.3 else 0.004
 			if is_first_person:
-				var aim_rot := Basis.from_euler(Vector3(_pitch + sway_x * 0.5, _yaw, 0.0))
-				var eye_y: float = lerpf(STAND_FP_EYE_Y, CROUCH_FP_EYE_Y, _crouch_blend) - 0.14
-				var hand_off: Vector3 = Basis(Vector3.UP, _yaw) * Vector3(0.20 + sway_x, eye_y + sway_y - _cam_land_dip * 0.5, -0.26)
+				var aim_rot := Basis.from_euler(Vector3(_pitch + sway_x * 0.35, _yaw, 0.0))
+				var eye_y: float = lerpf(STAND_FP_EYE_Y, CROUCH_FP_EYE_Y, _crouch_blend) - 0.16
+				var hand_off: Vector3 = Basis(Vector3.UP, _yaw) * Vector3(0.22 + sway_x, eye_y + sway_y - _cam_land_dip * 0.5, -0.52)
 				mount.global_position = global_position + hand_off
-				mount.global_transform.basis = mount.global_transform.basis.slerp(aim_rot, minf(1.0, 18.0 * delta))
+				mount.global_transform.basis = mount.global_transform.basis.slerp(aim_rot, minf(1.0, 22.0 * delta))
 			else:
-				var rel_yaw: float = clampf(wrapf(_yaw - rotation.y, -PI, PI), -deg_to_rad(52.0), deg_to_rad(52.0))
+				var rel_yaw: float = clampf(wrapf(_yaw - rotation.y, -PI, PI), -deg_to_rad(58.0), deg_to_rad(58.0))
 				var beam_yaw: float = rotation.y + rel_yaw
-				var aim_rot := Basis.from_euler(Vector3(_pitch + sway_x * 0.7, beam_yaw, 0.0))
-				var chest_y: float = lerpf(1.40, 0.94, _crouch_blend)
-				var chest_pos: Vector3 = global_position + (Basis(Vector3.UP, rotation.y) * Vector3(-0.14 + sway_x, chest_y + sway_y - _cam_land_dip * 0.5, -0.26))
-				mount.global_position = chest_pos + (-aim_rot.z * 0.24)
-				mount.global_transform.basis = mount.global_transform.basis.slerp(aim_rot, minf(1.0, 10.0 * delta))
+				var aim_rot := Basis.from_euler(Vector3(_pitch + sway_x * 0.5, beam_yaw, 0.0))
+				var chest_y: float = lerpf(1.36, 0.94, _crouch_blend)
+				var chest_pos: Vector3 = global_position + (Basis(Vector3.UP, rotation.y) * Vector3(-0.18 + sway_x, chest_y + sway_y - _cam_land_dip * 0.5, -0.44))
+				mount.global_position = chest_pos + (-aim_rot.z * 0.28)
+				mount.global_transform.basis = mount.global_transform.basis.slerp(aim_rot, minf(1.0, 12.0 * delta))
 
 
 func _apply_camera_mode() -> void:
@@ -445,4 +455,9 @@ func _apply_camera_mode() -> void:
 		_pitch = clampf(_pitch, deg_to_rad(-58.0), deg_to_rad(52.0))
 	if _held_item_id != "":
 		set_held_item_visual(_held_item_id, true)
+	if is_inside_tree():
+		var rcfg := ConfigFile.new()
+		rcfg.load(GameSettingsService.DEFAULT_CONFIG_PATH)
+		rcfg.set_value("camera_runtime", "last_first_person", is_first_person)
+		rcfg.save(GameSettingsService.DEFAULT_CONFIG_PATH)
 	camera_mode_changed.emit(String(cfg["name"]), is_first_person)

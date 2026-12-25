@@ -83,6 +83,7 @@ func setup(p_world: CascadeWorldBuilder, p_player: ThirdPersonPlayer, p_inv: Sur
 
 	_sync_all_active_landmarks()
 	_restore_dropped_bags()
+	_restore_dropped_items()
 
 
 func _on_item_action_sfx(sfx_tag: String, success: bool) -> void:
@@ -268,7 +269,7 @@ func _format_interact_prompt(target: Node, dist_m: float) -> String:
 	match kind:
 		"pickup":
 			var lkind: String = String(target.get_meta("loot_kind", "ration"))
-			var dname: String = ItemRegistry.get_display_name(lkind)
+			var dname: String = "Diesel Fuel (5L)" if lkind == "diesel" else ItemRegistry.get_display_name(lkind)
 			var chk: Dictionary = _inventory.can_accept_pickup(lkind) if _inventory != null else {"ok": true}
 			if not bool(chk.get("ok", true)):
 				return "%s (%s) · %s" % [dname, dist_str, String(chk.get("reason", "Full"))]
@@ -355,14 +356,13 @@ func _try_interact_hovered() -> void:
 				if msg != "":
 					_delta_store.mark_pickup_collected(pid)
 					_ui._show_toast(msg)
-					_hovered_target.visible = false
-					if _hovered_target.has_node("CollisionShape3D"):
-						(_hovered_target.get_node("CollisionShape3D") as CollisionShape3D).disabled = true
+					_hide_pickup_visual(_hovered_target)
 		"dropped_item":
 			var ikind: String = String(_hovered_target.get_meta("loot_kind", "ration"))
 			var iqty: float = float(_hovered_target.get_meta("loot_qty", 1.0))
 			var msg: String = _inventory.grant_pickup(ikind, iqty)
 			if msg != "":
+				_remove_dropped_item_record(_hovered_target)
 				_ui._show_toast(msg)
 				_hovered_target.queue_free()
 		"generator":
@@ -435,7 +435,11 @@ func _try_interact_hovered() -> void:
 			_inventory.vitals_changed.emit()
 			if _strain_system != null:
 				_strain_system.apply_recovery(12.0)
-			if not _inventory.boil_raw_water():
+			if _inventory.boil_raw_water():
+				pass
+			elif _inventory.alpine_meals > 0 and _inventory.clean_water_liters >= 0.35:
+				_inventory.cook_alpine_meal(true)
+			else:
 				if _audio != null:
 					_audio.play_gear_sfx("pickup", -6.0)
 				_ui._show_toast("Warmed beside lit cabin woodstove (Site #%d)." % _stove_site)
@@ -522,7 +526,8 @@ func _handle_body_inspect(target: Node, target_pos: Vector3) -> void:
 
 	if not _delta_store.is_pickup_collected(pid):
 		var loot_msg: String = _inventory.grant_pickup(lkind)
-		_delta_store.mark_pickup_collected(pid)
+		if loot_msg != "":
+			_delta_store.mark_pickup_collected(pid)
 		_delta_store.discovered_clues[pid] = {
 			"clue_key": pid,
 			"title": btitle,
@@ -568,11 +573,17 @@ func drop_inventory_item(item_id: String) -> bool:
 	if dropped.is_empty():
 		return false
 	var drop_pos: Vector3 = _ground_offset_pos(-Basis(Vector3.UP, _player.rotation.y).z * 0.95 + Vector3(randf_range(-0.2, 0.2), 0.0, randf_range(-0.2, 0.2)))
-	_spawn_dropped_item_node(String(dropped["item_id"]), float(dropped["qty"]), drop_pos)
+	var di_id: String = String(dropped["item_id"])
+	var di_qty: float = float(dropped["qty"])
+	var rec_idx: int = -1
+	if _delta_store != null and _origin != null:
+		rec_idx = _delta_store.dropped_items.size()
+		_delta_store.dropped_items.append({"item_id": di_id, "qty": di_qty, "world_pos": _origin.local_to_world(drop_pos)})
+	_spawn_dropped_item_node(di_id, di_qty, drop_pos, rec_idx)
 	return true
 
 
-func _spawn_dropped_item_node(item_id: String, qty: float, local_pos: Vector3) -> void:
+func _spawn_dropped_item_node(item_id: String, qty: float, local_pos: Vector3, _record_idx: int = -1) -> void:
 	if _dropped_items_root == null:
 		return
 	var holder := StaticBody3D.new()
@@ -581,6 +592,7 @@ func _spawn_dropped_item_node(item_id: String, qty: float, local_pos: Vector3) -
 	holder.set_meta("interact_type", "dropped_item")
 	holder.set_meta("loot_kind", item_id)
 	holder.set_meta("loot_qty", qty)
+	holder.set_meta("drop_record_pos", _origin.local_to_world(local_pos) if _origin != null else local_pos)
 	holder.set_meta("interact_label", "Recover " + ItemRegistry.get_display_name(item_id))
 
 	var col := CollisionShape3D.new()
@@ -640,8 +652,26 @@ func throw_road_flare() -> bool:
 func carve_tree_blaze() -> bool:
 	if _inventory == null or not _inventory.has_utility_knife or _player == null or _origin == null:
 		return false
-	var wp: Vector3 = _origin.local_to_world(_player.global_position + Vector3(0, 1.15, 0) - Basis(Vector3.UP, _player.rotation.y).z * 0.85)
-	var blaze := _delta_store.add_carved_blaze(wp, Basis(Vector3.UP, _player.rotation.y).z)
+	var space := _player.get_world_3d().direct_space_state if _player.get_world_3d() != null else null
+	if space == null:
+		return false
+	var aim_fwd: Vector3 = -Basis(Vector3.UP, _player._yaw).z
+	var from_p: Vector3 = _player.global_position + Vector3(0.0, 1.25, 0.0)
+	var to_p: Vector3 = from_p + aim_fwd * 2.8
+	var q := PhysicsRayQueryParameters3D.create(from_p, to_p)
+	q.exclude = [_player.get_rid()]
+	var hit: Dictionary = space.intersect_ray(q)
+	if hit.is_empty():
+		if _ui != null:
+			_ui._show_toast("Stand closer to a tree trunk or surface to carve a blaze.")
+		return false
+	var hit_n: Vector3 = hit.get("normal", Vector3.UP)
+	if absf(hit_n.y) > 0.72:
+		if _ui != null:
+			_ui._show_toast("Aim at a vertical tree trunk or post to carve a trail blaze.")
+		return false
+	var wp: Vector3 = _origin.local_to_world((hit["position"] as Vector3) + hit_n * 0.03)
+	var blaze := _delta_store.add_carved_blaze(wp, hit_n)
 	_spawn_blaze_node(blaze)
 	if _audio != null:
 		_audio.play_gear_sfx("pickup", -2.0, 1.18)
@@ -653,9 +683,9 @@ func toggle_drop_bag(kind: String) -> bool:
 	if kind == "rucksack":
 		if _inventory.has_rucksack:
 			if _inventory.drop_bag("rucksack"):
-				var drop_p: Vector3 = _ground_offset_pos(-Basis(Vector3.UP, _player.rotation.y).x * 0.85)
-				_delta_store.set_dropped_bag("rucksack", _origin.local_to_world(drop_p), _player.rotation.y)
-				_spawn_dropped_bag_node("rucksack", drop_p, _player.rotation.y)
+				var drop_p: Vector3 = _ground_offset_pos(-Basis(Vector3.UP, _player._yaw).x * 0.85)
+				_delta_store.set_dropped_bag("rucksack", _origin.local_to_world(drop_p), _player._yaw)
+				_spawn_dropped_bag_node("rucksack", drop_p, _player._yaw)
 				return true
 		elif _dropped_bag_nodes.has("rucksack") and is_instance_valid(_dropped_bag_nodes["rucksack"]):
 			var bn: Node3D = _dropped_bag_nodes["rucksack"]
@@ -664,12 +694,14 @@ func toggle_drop_bag(kind: String) -> bool:
 				bn.queue_free()
 				_dropped_bag_nodes.erase("rucksack")
 				return true
+			elif _ui != null:
+				_ui._show_toast("Too far from your Rucksack to pick it up.")
 	elif kind == "duffel":
 		if _inventory.has_duffel:
 			if _inventory.drop_bag("duffel"):
-				var drop_p: Vector3 = _ground_offset_pos(Basis(Vector3.UP, _player.rotation.y).x * 0.85)
-				_delta_store.set_dropped_bag("duffel", _origin.local_to_world(drop_p), _player.rotation.y)
-				_spawn_dropped_bag_node("duffel", drop_p, _player.rotation.y)
+				var drop_p: Vector3 = _ground_offset_pos(Basis(Vector3.UP, _player._yaw).x * 0.85)
+				_delta_store.set_dropped_bag("duffel", _origin.local_to_world(drop_p), _player._yaw)
+				_spawn_dropped_bag_node("duffel", drop_p, _player._yaw)
 				return true
 		elif _dropped_bag_nodes.has("duffel") and is_instance_valid(_dropped_bag_nodes["duffel"]):
 			var bn_d: Node3D = _dropped_bag_nodes["duffel"]
@@ -678,6 +710,8 @@ func toggle_drop_bag(kind: String) -> bool:
 				bn_d.queue_free()
 				_dropped_bag_nodes.erase("duffel")
 				return true
+			elif _ui != null:
+				_ui._show_toast("Too far from your Duffel Bag to pick it up.")
 	return false
 
 
@@ -736,6 +770,59 @@ func _restore_dropped_bags() -> void:
 		_spawn_dropped_bag_node(String(k), _origin.world_to_local(bg["world_pos"]), float(bg["yaw"]))
 
 
+func _restore_dropped_items() -> void:
+	if _dropped_items_root == null or _delta_store == null or _origin == null:
+		return
+	for ch in _dropped_items_root.get_children():
+		ch.queue_free()
+	for di in _delta_store.dropped_items:
+		if di is Dictionary and (di as Dictionary).has("world_pos"):
+			_spawn_dropped_item_node(String(di["item_id"]), float(di.get("qty", 1.0)), _origin.world_to_local(di["world_pos"]))
+
+
+func _remove_dropped_item_record(node: Node) -> void:
+	if _delta_store == null:
+		return
+	var rkind: String = String(node.get_meta("loot_kind", ""))
+	var rpos: Vector3 = node.get_meta("drop_record_pos", Vector3.ZERO)
+	for i in range(_delta_store.dropped_items.size()):
+		var di: Dictionary = _delta_store.dropped_items[i]
+		if String(di.get("item_id", "")) == rkind and (di.get("world_pos", Vector3.INF) as Vector3).distance_to(rpos) < 0.75:
+			_delta_store.dropped_items.remove_at(i)
+			return
+
+
+func _hide_pickup_visual(hitbox_node: Node) -> void:
+	if hitbox_node == null or not is_instance_valid(hitbox_node):
+		return
+	if hitbox_node is Node3D:
+		(hitbox_node as Node3D).visible = false
+	if hitbox_node.has_node("CollisionShape3D"):
+		(hitbox_node.get_node("CollisionShape3D") as CollisionShape3D).disabled = true
+	var parent_n: Node = hitbox_node.get_parent()
+	if parent_n == null:
+		return
+	var linked_name: String = String(hitbox_node.get_meta("linked_visual", ""))
+	if linked_name != "":
+		var vn: Node = parent_n.get_node_or_null(linked_name)
+		if vn is Node3D:
+			(vn as Node3D).visible = false
+		return
+	# Fallback: hide matching non-interactable sibling prop within 0.65m XZ
+	if hitbox_node is Node3D:
+		var hp := (hitbox_node as Node3D).position
+		for sib in parent_n.get_children():
+			if sib == hitbox_node or sib.has_meta("interact_type") or not (sib is Node3D):
+				continue
+			var sn := String(sib.name).to_lower()
+			if sn.contains("floor") or sn.contains("wall") or sn.contains("roof") or sn.contains("desk") or sn.contains("table") or sn.contains("slab") or sn.contains("col"):
+				continue
+			var sp := (sib as Node3D).position
+			if Vector2(sp.x - hp.x, sp.z - hp.z).length() < 0.45 and absf(sp.y - hp.y) < 0.55:
+				(sib as Node3D).visible = false
+				break
+
+
 func _on_chunk_loaded(coord: Vector2i, _lod: int, _meta: Dictionary) -> void:
 	_sync_all_active_landmarks()
 	for b in _delta_store.get_blazes_in_chunk(coord):
@@ -772,10 +859,7 @@ func _sync_all_active_landmarks() -> void:
 			_apply_tower_visuals(sid)
 		for child in _collect_all_nodes(lnode):
 			if child.has_meta("pickup_id") and _delta_store.is_pickup_collected(String(child.get_meta("pickup_id"))):
-				if child is Node3D:
-					(child as Node3D).visible = false
-				if child.has_node("CollisionShape3D"):
-					(child.get_node("CollisionShape3D") as CollisionShape3D).disabled = true
+				_hide_pickup_visual(child)
 
 
 func _apply_site_power_visuals(sid: int) -> void:
@@ -801,6 +885,10 @@ func _apply_tower_visuals(sid: int) -> void:
 				var l: OmniLight3D = b["light"]
 				if is_instance_valid(l):
 					l.light_color = Color(0.25, 1.0, 0.55)
+				var bm = b.get("mat", null)
+				if bm is StandardMaterial3D:
+					(bm as StandardMaterial3D).albedo_color = Color(0.25, 1.0, 0.55)
+					(bm as StandardMaterial3D).emission = Color(0.25, 1.0, 0.55)
 
 
 func _collect_all_nodes(root: Node) -> Array[Node]:

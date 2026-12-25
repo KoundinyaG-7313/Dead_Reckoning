@@ -6,7 +6,7 @@ extends RefCounted
 
 
 static func apply_cold_open_escape_time(inv: SurvivalInventory, seconds: float) -> void:
-	var penalty: float = clampf((seconds - 8.0) * 1.4, 0.0, 34.0)
+	var penalty: float = clampf((seconds - 8.0) * 1.4, 0.0, 38.0)
 	inv.health = clampf(100.0 - penalty, 62.0, 100.0)
 	inv.vitals_changed.emit()
 
@@ -97,6 +97,7 @@ static func apply_fall_damage(inv: SurvivalInventory, impact_speed: float) -> fl
 		return 0.0
 	var dmg: float = clampf((impact_speed - 8.8) * 5.6, 3.0, 52.0)
 	inv.health = maxf(0.0, inv.health - dmg)
+	inv.last_damage_source = "FALL IMPACT"
 	var notes: Array[String] = ["-%.0f HP" % dmg]
 	if impact_speed >= 9.6 and (InventoryCapacity.is_overloaded(inv) or inv.roll_survival_chance() < 0.55):
 		inv.sprain_hours = maxf(inv.sprain_hours, 4.5)

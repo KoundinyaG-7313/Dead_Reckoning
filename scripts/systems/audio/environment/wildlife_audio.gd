@@ -28,7 +28,7 @@ func step_healthy_canopy_wildlife_sfx(
 	var b_spec: Dictionary = BiomeRegistry.get_spec(int(sp.get("biome_id", 0)))
 	if float(b_spec.get("blight", 1.0)) >= 0.28:
 		return
-	if clock != null and clock._wind_speed_cur > 11.5:
+	if clock != null and clock.get_wind_speed() > 11.5:
 		return
 	var btag: String = "wildlife_birds" if randf() < 0.55 else "wildlife_breeze"
 	if sfx_banks.has(btag):

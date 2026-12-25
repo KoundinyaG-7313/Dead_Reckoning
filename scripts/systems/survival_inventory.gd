@@ -50,9 +50,9 @@ var has_rucksack: bool = true
 var has_duffel: bool = true
 var active_tool: int = ToolSlot.FLASHLIGHT
 
-var rations: int = 7
-var canned_stew: int = 2
-var trail_mix: int = 3
+var rations: int = 4
+var canned_stew: int = 1
+var trail_mix: int = 2
 var alpine_meals: int = 1
 var purification_tabs: int = 4
 var has_water_filter: bool = false
@@ -64,14 +64,14 @@ var has_sleeping_bag: bool = false
 var comfort_bonus_hours: float = 0.0
 var waterborne_illness_hours: float = 0.0
 var near_heat_source_now: bool = false
-var clean_water_liters: float = 3.5
+var clean_water_liters: float = 2.0
 var raw_water_liters: float = 0.0
-var medkits: int = 2
-var bandages: int = 3
+var medkits: int = 1
+var bandages: int = 2
 var splints: int = 1
-var antibiotics: int = 2
-var electrolytes: int = 2
-var hand_warmers: int = 2
+var antibiotics: int = 1
+var electrolytes: int = 1
+var hand_warmers: int = 1
 var bleeding_severity: float = 0.0
 var sprain_hours: float = 0.0
 var hypothermia_stage: int = 0
@@ -179,7 +179,8 @@ func step_simulation(
 	is_raining: bool = false,
 	is_snowing: bool = false,
 	wind_speed: float = 4.0,
-	slope_deg: float = 0.0
+	slope_deg: float = 0.0,
+	is_sheltered: bool = false
 ) -> void:
 	SurvivalSimulation.step_simulation(
 		self,
@@ -193,7 +194,8 @@ func step_simulation(
 		is_raining,
 		is_snowing,
 		wind_speed,
-		slope_deg
+		slope_deg,
+		is_sheltered
 	)
 
 

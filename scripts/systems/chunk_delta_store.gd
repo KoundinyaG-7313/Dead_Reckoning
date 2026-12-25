@@ -30,6 +30,7 @@ var activated_towers: Dictionary = {}    # site_id(int) -> {"pos": Vector3, "nam
 var collected_pickups: Dictionary = {}   # pickup_id(String) -> bool
 var carved_blazes: Array = []            # Array[{"chunk": Vector2i, "world_pos": Vector3, "normal": Vector3}]
 var dropped_bags: Dictionary = {}        # bag_kind("rucksack"|"duffel") -> {"world_pos": Vector3, "yaw": float, "placed": bool}
+var dropped_items: Array = []            # Array[{"item_id": String, "qty": float, "world_pos": Vector3}]
 var map_strokes: Array = []              # Array[{"color_idx": int, "points": Array[Vector2], "stamp": String, "space": "world"|"px"}]
 var logbook_entries: Array = []          # Array[{"date": String, "time": String, "weather": String, "title": String, "body": String}]
 var cold_open_completed: bool = false
@@ -208,6 +209,11 @@ func save_to_disk(path: String = "user://detour_world_delta.json") -> Error:
 		var wp: Vector3 = bg["world_pos"]
 		ser_bags[bk] = {"placed": true, "world_pos": [wp.x, wp.y, wp.z], "yaw": float(bg["yaw"])}
 
+	var ser_dropped_items: Array = []
+	for di in dropped_items:
+		var di_wp: Vector3 = di["world_pos"]
+		ser_dropped_items.append({"item_id": String(di["item_id"]), "qty": float(di["qty"]), "world_pos": [di_wp.x, di_wp.y, di_wp.z]})
+
 	var ser_strokes: Array = []
 	for st in map_strokes:
 		var pts_ser: Array = []
@@ -238,6 +244,7 @@ func save_to_disk(path: String = "user://detour_world_delta.json") -> Error:
 		"collected_pickups": collected_pickups,
 		"carved_blazes": ser_blazes,
 		"dropped_bags": ser_bags,
+		"dropped_items": ser_dropped_items,
 		"map_strokes": ser_strokes,
 		"logbook_entries": logbook_entries,
 		"cold_open_completed": cold_open_completed,
@@ -293,6 +300,11 @@ func load_from_disk(path: String = "user://detour_world_delta.json") -> bool:
 		var bg: Dictionary = d["dropped_bags"][bk]
 		var wp: Array = bg["world_pos"]
 		dropped_bags[String(bk)] = {"placed": true, "world_pos": Vector3(wp[0], wp[1], wp[2]), "yaw": float(bg["yaw"])}
+	dropped_items.clear()
+	for di in d.get("dropped_items", []):
+		if di is Dictionary and (di as Dictionary).has("world_pos"):
+			var dwp: Array = di["world_pos"]
+			dropped_items.append({"item_id": String(di["item_id"]), "qty": float(di.get("qty", 1.0)), "world_pos": Vector3(float(dwp[0]), float(dwp[1]), float(dwp[2]))})
 	map_strokes.clear()
 	for st in d.get("map_strokes", []):
 		var space_str: String = String(st.get("space", "px"))

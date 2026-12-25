@@ -10,11 +10,13 @@ func sync_generator_hum(site_id: int, anchor_node: Node3D, sfx_banks: Dictionary
 	if anchor_node == null or not is_instance_valid(anchor_node):
 		return
 	if gen_hum_players.has(site_id):
-		var old_p: AudioStreamPlayer3D = gen_hum_players[site_id].get("player", null)
-		if old_p != null and is_instance_valid(old_p):
+		var old_raw = gen_hum_players[site_id].get("player", null)
+		if old_raw != null and is_instance_valid(old_raw):
+			var old_p := old_raw as AudioStreamPlayer3D
 			if not old_p.playing and old_p.stream != null:
 				old_p.play()
 			return
+		gen_hum_players.erase(site_id)
 	var hum_bank: Array = sfx_banks.get("van_warning", [])
 	if hum_bank.is_empty():
 		return

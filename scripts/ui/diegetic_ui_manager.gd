@@ -106,6 +106,14 @@ func _on_overlays_exiting() -> void:
 		inp_svc.bindings_changed.disconnect(_on_input_bindings_changed)
 
 
+func rebind_world_refs(p_bp: WorldBlueprint, p_smp: TerrainSampler, p_store: ChunkDeltaStore) -> void:
+	_blueprint = p_bp
+	_sampler = p_smp
+	_delta_store = p_store
+	if _map_panel.usgs_map != null:
+		_map_panel.usgs_map.rebind_world_refs(_blueprint, _sampler, _delta_store)
+
+
 func bind_late_systems(p_radio: RadioMusicSystem, p_strain: MentalStrainSystem, p_threats: ThreatsSystem) -> void:
 	_radio_music_ref = p_radio
 	_strain_ref = p_strain
@@ -330,9 +338,9 @@ func _sync_header_tabs() -> void:
 	var tabs := [ActiveSheet.USGS_MAP, ActiveSheet.BAG_INSPECT, ActiveSheet.LOGBOOK]
 	DetourUITheme.style_tab_button(_tab_map_btn, active_sheet == ActiveSheet.USGS_MAP)
 	DetourUITheme.style_tab_button(_tab_inv_btn, active_sheet == ActiveSheet.BAG_INSPECT)
-	DetourUITheme.style_tab_button(_tab_files_btn, active_sheet == ActiveSheet.LOGBOOK or active_sheet == ActiveSheet.RADIO_FACE)
+	DetourUITheme.style_tab_button(_tab_files_btn, active_sheet == ActiveSheet.LOGBOOK)
 	for i in range(mini(3, _tab_dots.size())):
-		var is_cur: bool = (active_sheet == tabs[i]) or (i == 2 and active_sheet == ActiveSheet.RADIO_FACE)
+		var is_cur: bool = (active_sheet == tabs[i])
 		_tab_dots[i].color = DetourUITheme.C_BONE if is_cur else Color(0.42, 0.45, 0.48, 0.65)
 		_tab_dots[i].custom_minimum_size = Vector2(6, 6) if is_cur else Vector2(4, 4)
 

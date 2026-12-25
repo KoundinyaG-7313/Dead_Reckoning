@@ -57,6 +57,10 @@ var _wind_speed_cur: float = 6.5
 var _last_synced_day_index: int = -1
 
 
+func get_wind_speed() -> float:
+	return _wind_speed_cur
+
+
 func bind_water_material(smat: ShaderMaterial) -> void:
 	_water_shader_mat = smat
 

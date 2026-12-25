@@ -1,14 +1,15 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-// Terrain surface shader for 64 km streamed chunks.
-// Inputs: 5 PBR texture sets (albedo, OpenGL normal, ARM), vertex COLOR (mud, leaf, rock, wet),
-// UV2 (ash, myco), CUSTOM0 (asphalt, gravel, signed highway offset, reserved), snow_cover,
-// rain_wetness, rain_ripple_strength.
-// Outputs: ALBEDO, NORMAL_MAP, NORMAL_MAP_DEPTH, AO, ROUGHNESS, METALLIC, SPECULAR, CLEARCOAT,
-// EMISSION (bioluminescent rot accent and snow glint).
-// Stability: uses quintic-interpolated hash fBM to avoid trigonometric stripes and cell steps,
-// triplanar rock projection on steep slopes, clamps all weights/roughness, and avoids negative pow().
+// Photorealistic Pacific Northwest terrain shader for 64 km streamed chunks.
+// Texture sets (2K CC0 Poly Haven photogrammetry, matched to real-world scan dimensions):
+//   floor   = forrest_ground_01 (2.0 m mossy conifer soil & twigs)
+//   leaf    = forest_leaves_02  (3.0 m pillowy moss, cedar twigs & autumn leaves)
+//   mud     = brown_mud_rocks_01 (1.3-1.9 m damp rocky forest mud & grit)
+//   rock    = aerial_rocks_02   (triplanar mossy cliff rock strata + close detail)
+//   asphalt = asphalt_01        (2.08 m coarse weathered dark highway tarmac)
+// Uses sharp single-sample photogrammetry up close (0..14 m) transitioning to rotated
+// anti-tiling breakup at mid/far distance (14..55 m), plus AO/height-aware splat blending.
 
 uniform sampler2D floor_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D floor_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -38,12 +39,15 @@ varying vec4 terrain_extra;
 varying vec3 v_chunk_pos;
 varying vec3 v_world_nrm;
 varying float v_world_ny;
+varying float v_cam_dist;
 
 void vertex() {
 	terrain_extra = CUSTOM0;
 	v_chunk_pos = VERTEX;
 	v_world_nrm = normalize(NORMAL);
 	v_world_ny = clamp(v_world_nrm.y, 0.0, 1.0);
+	vec3 view_pos = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_cam_dist = length(view_pos);
 }
 
 float hash21(vec2 p) {
@@ -53,7 +57,6 @@ float hash21(vec2 p) {
 }
 
 float value_noise(vec2 p) {
-	// Quintic-interpolated lattice value noise (C2 continuous, zero trigonometric stripes)
 	vec2 i = floor(p);
 	vec2 f = fract(p);
 	vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
@@ -76,7 +79,16 @@ float fbm3(vec2 p) {
 	return clamp(v, 0.0, 1.0);
 }
 
-// Procedural concentric raindrop ripple normal perturbation for puddles (smoothly windowed inside cell)
+// Height-biased blend using AO/crevice channel so mud/leaves collect naturally in hollows
+float height_weight(float w, float h_base, float h_top, float sharpness) {
+	float w_c = clamp(w, 0.0, 1.0);
+	if (w_c <= 0.001) return 0.0;
+	if (w_c >= 0.999) return 1.0;
+	float d = (h_top + w_c) - (h_base + (1.0 - w_c));
+	return clamp(smoothstep(-sharpness, sharpness, d), 0.0, 1.0);
+}
+
+// Concentric raindrop ripple normal perturbation for puddles
 vec2 compute_rain_ripples(vec2 uv, float t) {
 	vec2 total = vec2(0.0);
 	for (int layer = 0; layer < 2; layer++) {
@@ -99,86 +111,111 @@ vec2 compute_rain_ripples(vec2 uv, float t) {
 }
 
 void fragment() {
-	// Dual-octave anti-tiling stochastic blend across albedo, normal, and ARM
-	vec2 uv_fine = UV * 1.85;
-	vec2 uv_rot = vec2(UV.x * 0.866 - UV.y * 0.5, UV.x * 0.5 + UV.y * 0.866) * 1.29 + vec2(0.37, 0.61);
-	vec2 uv_macro = UV * 0.22;
-	float break_n = fbm3(uv_macro * 2.1);
-	float fine_var = value_noise(UV * 1.7 + vec2(11.3, 4.9));
-	float tile_mix = smoothstep(0.24, 0.76, fbm3(UV * 0.52 + vec2(3.7, 9.1)));
+	// True physical scan scale up close; rotated anti-tiling ONLY blends in beyond 14m
+	// so twigs, pine needles, stones, and moss tufts stay razor-sharp underfoot!
+	vec2 uv_rot_base = vec2(UV.x * 0.866 - UV.y * 0.5, UV.x * 0.5 + UV.y * 0.866) + vec2(0.37, 0.61);
+	float far_fade = smoothstep(14.0, 56.0, v_cam_dist);
+	float tile_break = smoothstep(0.25, 0.75, fbm3(UV * 0.42 + vec2(3.7, 9.1)));
+	float far_m = far_fade * tile_break * 0.72;
+
+	float break_n = fbm3(UV * 0.46);
+	float macro_n = fbm3(UV * 0.11 + vec2(12.7, 5.4));
+	float fine_var = value_noise(UV * 1.9 + vec2(11.3, 4.9));
 
 	float w_mud = clamp(COLOR.r + (break_n - 0.5) * 0.28 * step(0.04, COLOR.r), 0.0, 1.0);
-	float w_leaf = clamp(COLOR.g + (break_n - 0.5) * 0.36 * step(0.05, COLOR.g), 0.0, 1.0);
-	float w_rock = clamp(COLOR.b + (break_n - 0.5) * 0.30 * step(0.05, COLOR.b), 0.0, 1.0);
-	float dry_gate = mix(0.24, 1.0, rain_wetness);
-	float w_wet = clamp(max(COLOR.a * dry_gate, rain_wetness * 0.64), 0.0, 1.0);
+	float w_leaf = clamp(COLOR.g + (break_n - 0.5) * 0.38 * step(0.04, COLOR.g), 0.0, 1.0);
+	float w_rock = clamp(COLOR.b + (break_n - 0.5) * 0.30 * step(0.04, COLOR.b), 0.0, 1.0);
+	float dry_gate = mix(0.18, 1.0, rain_wetness);
+	float w_wet = clamp(max(COLOR.a * dry_gate, rain_wetness * 0.62), 0.0, 1.0);
 	float w_ash = clamp(UV2.x, 0.0, 1.0);
 	float w_myco = clamp(UV2.y, 0.0, 1.0);
 	float w_asphalt = clamp(terrain_extra.x, 0.0, 1.0);
 	float w_gravel = clamp(terrain_extra.y, 0.0, 1.0);
 
-	float t_m = tile_mix * 0.55;
-	vec3 a_floor = mix(texture(floor_albedo, uv_fine).rgb, texture(floor_albedo, uv_rot).rgb, t_m) * 0.82;
-	vec3 n_floor = mix(texture(floor_normal, uv_fine).rgb, texture(floor_normal, uv_rot).rgb, t_m);
-	vec3 arm_floor = mix(texture(floor_arm, uv_fine).rgb, texture(floor_arm, uv_rot).rgb, t_m);
+	// 1. Forest floor (~2.0m scan -> UV * 4.0)
+	vec2 uv_fl = UV * 4.0;
+	vec2 uv_fl_far = uv_rot_base * 1.45;
+	vec3 a_floor = mix(texture(floor_albedo, uv_fl).rgb, texture(floor_albedo, uv_fl_far).rgb, far_m);
+	vec3 n_floor = mix(texture(floor_normal, uv_fl).rgb, texture(floor_normal, uv_fl_far).rgb, far_m);
+	vec3 arm_floor = mix(texture(floor_arm, uv_fl).rgb, texture(floor_arm, uv_fl_far).rgb, far_m);
 
-	vec3 a_leaf = mix(texture(leaf_albedo, uv_fine * 1.12).rgb, texture(leaf_albedo, uv_rot * 1.08).rgb, t_m) * 0.80;
-	vec3 n_leaf = mix(texture(leaf_normal, uv_fine * 1.12).rgb, texture(leaf_normal, uv_rot * 1.08).rgb, t_m);
-	vec3 arm_leaf = mix(texture(leaf_arm, uv_fine * 1.12).rgb, texture(leaf_arm, uv_rot * 1.08).rgb, t_m);
+	// 2. Pillowy moss & autumn leaves (~3.0m scan -> UV * 2.67)
+	vec2 uv_lf = UV * 2.67;
+	vec2 uv_lf_far = uv_rot_base * 1.15;
+	vec3 a_leaf = mix(texture(leaf_albedo, uv_lf).rgb, texture(leaf_albedo, uv_lf_far).rgb, far_m);
+	vec3 n_leaf = mix(texture(leaf_normal, uv_lf).rgb, texture(leaf_normal, uv_lf_far).rgb, far_m);
+	vec3 arm_leaf = mix(texture(leaf_arm, uv_lf).rgb, texture(leaf_arm, uv_lf_far).rgb, far_m);
 
-	vec3 a_mud = mix(texture(mud_albedo, uv_fine * 1.25).rgb, texture(mud_albedo, uv_rot * 1.18).rgb, t_m) * 0.78;
-	vec3 n_mud = mix(texture(mud_normal, uv_fine * 1.25).rgb, texture(mud_normal, uv_rot * 1.18).rgb, t_m);
-	vec3 arm_mud = mix(texture(mud_arm, uv_fine * 1.25).rgb, texture(mud_arm, uv_rot * 1.18).rgb, t_m);
+	// 3. Wet muddy forest soil & gravel (~1.9m -> UV * 4.2)
+	vec2 uv_md = UV * 4.2;
+	vec2 uv_md_far = uv_rot_base * 1.65;
+	vec3 a_mud = mix(texture(mud_albedo, uv_md).rgb, texture(mud_albedo, uv_md_far).rgb, far_m);
+	vec3 n_mud = mix(texture(mud_normal, uv_md).rgb, texture(mud_normal, uv_md_far).rgb, far_m);
+	vec3 arm_mud = mix(texture(mud_arm, uv_md).rgb, texture(mud_arm, uv_md_far).rgb, far_m);
 
-	vec3 a_rock = mix(texture(rock_albedo, uv_fine * 0.72).rgb, texture(rock_albedo, uv_rot * 0.58).rgb, t_m * 0.8) * 0.86;
-	vec3 n_rock = mix(texture(rock_normal, uv_fine * 0.72).rgb, texture(rock_normal, uv_rot * 0.58).rgb, t_m * 0.8);
-	vec3 arm_rock = mix(texture(rock_arm, uv_fine * 0.72).rgb, texture(rock_arm, uv_rot * 0.58).rgb, t_m * 0.8);
+	// 4. Mossy cliff rock (macro + sharp detail triplanar on slopes!)
+	vec2 uv_rk = UV * 1.8;
+	vec2 uv_rk_far = uv_rot_base * 0.55;
+	vec3 a_rock = mix(texture(rock_albedo, uv_rk).rgb, texture(rock_albedo, uv_rk_far).rgb, far_m);
+	vec3 n_rock = mix(texture(rock_normal, uv_rk).rgb, texture(rock_normal, uv_rk_far).rgb, far_m);
+	vec3 arm_rock = mix(texture(rock_arm, uv_rk).rgb, texture(rock_arm, uv_rk_far).rgb, far_m);
 
-	// Triplanar rock projection on steep cliffs and cutbanks (zero vertical UV stretching)
-	float tri_slope = smoothstep(0.84, 0.62, v_world_ny);
+	float tri_slope = smoothstep(0.86, 0.64, v_world_ny);
 	if (tri_slope > 0.02) {
-		vec3 tri_w = pow(max(abs(v_world_nrm), vec3(0.0001)), vec3(4.0));
+		vec3 tri_w = pow(max(abs(v_world_nrm), vec3(0.0001)), vec3(5.0));
 		tri_w /= max(0.0001, tri_w.x + tri_w.y + tri_w.z);
-		vec2 uv_x = v_chunk_pos.zy * 0.125;
-		vec2 uv_y = v_chunk_pos.xz * 0.125;
-		vec2 uv_z = v_chunk_pos.xy * 0.125;
-		vec3 r_ax = texture(rock_albedo, uv_x).rgb;
-		vec3 r_ay = texture(rock_albedo, uv_y).rgb;
-		vec3 r_az = texture(rock_albedo, uv_z).rgb;
-		vec3 r_tri_a = (r_ax * tri_w.x + r_ay * tri_w.y + r_az * tri_w.z) * 0.84;
-		vec3 r_tri_n = texture(rock_normal, uv_x).rgb * tri_w.x + texture(rock_normal, uv_y).rgb * tri_w.y + texture(rock_normal, uv_z).rgb * tri_w.z;
-		vec3 r_tri_arm = texture(rock_arm, uv_x).rgb * tri_w.x + texture(rock_arm, uv_y).rgb * tri_w.y + texture(rock_arm, uv_z).rgb * tri_w.z;
+		vec2 uv_x_d = v_chunk_pos.zy * 0.22;
+		vec2 uv_y_d = v_chunk_pos.xz * 0.22;
+		vec2 uv_z_d = v_chunk_pos.xy * 0.22;
+		vec2 uv_x_m = v_chunk_pos.zy * 0.055;
+		vec2 uv_y_m = v_chunk_pos.xz * 0.055;
+		vec2 uv_z_m = v_chunk_pos.xy * 0.055;
+		float det_fade = 1.0 - smoothstep(18.0, 75.0, v_cam_dist) * 0.55;
+		vec3 r_da = texture(rock_albedo, uv_x_d).rgb * tri_w.x + texture(rock_albedo, uv_y_d).rgb * tri_w.y + texture(rock_albedo, uv_z_d).rgb * tri_w.z;
+		vec3 r_ma = texture(rock_albedo, uv_x_m).rgb * tri_w.x + texture(rock_albedo, uv_y_m).rgb * tri_w.y + texture(rock_albedo, uv_z_m).rgb * tri_w.z;
+		vec3 r_tri_a = mix(r_ma, r_da, det_fade * 0.68);
+		vec3 r_dn = texture(rock_normal, uv_x_d).rgb * tri_w.x + texture(rock_normal, uv_y_d).rgb * tri_w.y + texture(rock_normal, uv_z_d).rgb * tri_w.z;
+		vec3 r_mn = texture(rock_normal, uv_x_m).rgb * tri_w.x + texture(rock_normal, uv_y_m).rgb * tri_w.y + texture(rock_normal, uv_z_m).rgb * tri_w.z;
+		vec3 r_tri_n = mix(r_mn, r_dn, det_fade * 0.72);
+		vec3 r_tri_arm = texture(rock_arm, uv_x_d).rgb * tri_w.x + texture(rock_arm, uv_y_d).rgb * tri_w.y + texture(rock_arm, uv_z_d).rgb * tri_w.z;
 		a_rock = mix(a_rock, r_tri_a, tri_slope);
 		n_rock = mix(n_rock, r_tri_n, tri_slope);
 		arm_rock = mix(arm_rock, r_tri_arm, tri_slope);
 	}
 
-	vec3 a_asph = mix(texture(asphalt_albedo, uv_fine * 1.35).rgb, texture(asphalt_albedo, uv_rot * 1.21).rgb, t_m * 0.35) * 0.64;
-	vec3 n_asph = mix(texture(asphalt_normal, uv_fine * 1.35).rgb, texture(asphalt_normal, uv_rot * 1.21).rgb, t_m * 0.35);
-	vec3 arm_asph = mix(texture(asphalt_arm, uv_fine * 1.35).rgb, texture(asphalt_arm, uv_rot * 1.21).rgb, t_m * 0.35);
+	// 5. Coarse weathered highway asphalt (~2.08m scan -> UV * 3.85)
+	vec2 uv_as = UV * 3.85;
+	vec2 uv_as_far = uv_rot_base * 1.85;
+	vec3 a_asph = mix(texture(asphalt_albedo, uv_as).rgb, texture(asphalt_albedo, uv_as_far).rgb, far_m * 0.65) * 0.78;
+	vec3 n_asph = mix(texture(asphalt_normal, uv_as).rgb, texture(asphalt_normal, uv_as_far).rgb, far_m * 0.65);
+	vec3 arm_asph = mix(texture(asphalt_arm, uv_as).rgb, texture(asphalt_arm, uv_as_far).rgb, far_m * 0.65);
 
-	float leaf_m = clamp(w_leaf * (1.0 - w_mud * 0.65) * (1.0 - w_rock * 0.70), 0.0, 1.0);
-	float rock_blend = max(w_rock, max(w_gravel * 0.80, tri_slope * 0.85));
-
+	// Height-biased realistic material layering (symmetric AO weights so mud/rock don't smother forest floor)
+	float forest_patch = smoothstep(0.32, 0.72, fbm3(UV * 0.24 + vec2(4.3, 11.9))) * (1.0 - w_rock * 0.85) * (1.0 - w_asphalt);
+	float leaf_eff = clamp(max(w_leaf, forest_patch * 0.62) * (1.0 - w_mud * 0.46) * (1.0 - w_rock * 0.72), 0.0, 1.0);
+	float leaf_m = height_weight(leaf_eff, arm_floor.r * 0.35, arm_leaf.r * 0.35, 0.28);
 	vec3 albedo_mix = mix(a_floor, a_leaf, leaf_m);
-	albedo_mix = mix(albedo_mix, a_mud, w_mud * (1.0 - rock_blend * 0.55));
-	albedo_mix = mix(albedo_mix, a_rock, rock_blend);
-
 	vec3 normal_mix = mix(n_floor, n_leaf, leaf_m);
-	normal_mix = mix(normal_mix, n_mud, w_mud * (1.0 - rock_blend * 0.55));
-	normal_mix = mix(normal_mix, n_rock, rock_blend);
-
 	vec3 arm_mix = mix(arm_floor, arm_leaf, leaf_m);
-	arm_mix = mix(arm_mix, arm_mud, w_mud * (1.0 - rock_blend * 0.55));
-	arm_mix = mix(arm_mix, arm_rock, rock_blend);
 
-	// Cracked 2K highway asphalt
-	float asph_m = clamp(w_asphalt * (1.0 - w_mud * 0.30), 0.0, 1.0);
+	float rock_w_raw = max(w_rock, max(w_gravel * 0.75, tri_slope * 0.90));
+	float mud_eff = w_mud * (1.0 - rock_w_raw * 0.55) * mix(0.68, 1.0, smoothstep(0.28, 0.76, break_n));
+	float mud_m = height_weight(mud_eff, arm_mix.r * 0.35, arm_mud.r * 0.35, 0.26);
+	albedo_mix = mix(albedo_mix, a_mud, mud_m);
+	normal_mix = mix(normal_mix, n_mud, mud_m);
+	arm_mix = mix(arm_mix, arm_mud, mud_m);
+
+	float rock_m = height_weight(rock_w_raw, arm_mix.r * 0.35, arm_rock.r * 0.35, 0.22);
+	albedo_mix = mix(albedo_mix, a_rock, rock_m);
+	normal_mix = mix(normal_mix, n_rock, rock_m);
+	arm_mix = mix(arm_mix, arm_rock, rock_m);
+
+	float asph_m = clamp(w_asphalt * (1.0 - w_mud * 0.24), 0.0, 1.0);
 	albedo_mix = mix(albedo_mix, a_asph, asph_m);
 	normal_mix = mix(normal_mix, n_asph, asph_m);
 	arm_mix = mix(arm_mix, arm_asph, asph_m);
 
-	// Painted 2-lane forest highway stripes + rain-filled wheel tire track channels
+	// Painted 2-lane forest highway stripes + wheel tire track channels
 	float road_signed = terrain_extra.z;
 	float tire_rut = 0.0;
 	if (asph_m > 0.42 && abs(road_signed) < 5.6) {
@@ -199,60 +236,55 @@ void fragment() {
 	// Burn Scar & Pale Bonewood ash desaturation
 	float ash_eff = w_ash * (1.0 - asph_m * 0.72);
 	float luma = dot(albedo_mix, vec3(0.299, 0.587, 0.114));
-	vec3 ash_tone = mix(vec3(luma * 0.42), vec3(luma * 0.92, luma * 0.88, luma * 0.80), smoothstep(0.35, 0.78, break_n));
+	vec3 ash_tone = mix(vec3(luma * 0.40), vec3(luma * 0.90, luma * 0.86, luma * 0.78), smoothstep(0.35, 0.78, break_n));
 	albedo_mix = mix(albedo_mix, ash_tone, ash_eff * 0.85);
 
 	// Mycorrhizal rot shift
 	vec3 myco_tone = vec3(luma * 0.78 + 0.04, luma * 0.48 + 0.01, luma * 0.58 + 0.03);
 	albedo_mix = mix(albedo_mix, myco_tone, w_myco * (1.0 - asph_m * 0.65) * 0.72);
 
-	// Weather-driven standing rain-puddles + animated concentric raindrop ripples
-	float puddle_n = fbm3(UV * 1.65 + vec2(5.2, 2.7));
-	float flat_mask = smoothstep(0.84, 0.97, v_world_ny);
+	// Standing rain puddles + concentric ripples (strictly gated on rain_wetness!)
+	float puddle_n = fbm3(UV * 1.45 + vec2(5.2, 2.7));
+	float flat_mask = smoothstep(0.87, 0.98, v_world_ny);
 	float damp_driver = max(w_wet, asph_m * rain_wetness);
-	float puddle = clamp((smoothstep(0.54, 0.74, puddle_n) * smoothstep(0.42, 0.82, damp_driver) * flat_mask + tire_rut * rain_wetness * 0.75) * (1.0 - snow_cover * 0.88), 0.0, 1.0);
+	float puddle = clamp((smoothstep(0.58, 0.76, puddle_n) * smoothstep(0.45, 0.84, damp_driver) * flat_mask + tire_rut * rain_wetness * 0.62) * (1.0 - snow_cover * 0.90), 0.0, 1.0);
 
-	// Subtle mossy Pacific Northwest ground tone breakup + physically accurate wet darkening
-	float moss_mask = (1.0 - asph_m) * (1.0 - rock_blend * 0.65) * (1.0 - w_ash * 0.85) * smoothstep(0.32, 0.78, break_n);
-	vec3 macro_tint = mix(vec3(0.90, 0.92, 0.86), vec3(1.04, 1.02, 0.95), break_n);
-	albedo_mix = mix(albedo_mix, albedo_mix * vec3(0.76, 0.96, 0.68), moss_mask * 0.42);
-	albedo_mix *= macro_tint * mix(1.0, 0.64, max(w_wet * 0.80, puddle));
-	albedo_mix *= mix(1.0, 0.80, puddle);
-	float macro_var = mix(0.86, 1.12, fbm3(UV * 0.58 + vec2(19.1, 7.3)) * 0.7 + fine_var * 0.3);
+	// Subtle macro tonal variation without crushing daylight photogrammetry color
+	float macro_var = mix(0.88, 1.14, macro_n * 0.65 + fine_var * 0.35);
+	albedo_mix *= mix(1.0, 0.64, max(w_wet * 0.62, puddle * 0.88));
 
-	// Flatten normal in puddles + layer live raindrop ripple rings
+	// Flatten normal in puddles + live raindrop ripple rings
 	vec3 puddle_nrm = vec3(0.5, 0.5, 1.0);
-	if (puddle > 0.08 && rain_ripple_strength > 0.02) {
+	if (puddle > 0.10 && rain_ripple_strength > 0.02) {
 		vec2 rip = compute_rain_ripples(UV * 12.0, TIME) * rain_ripple_strength;
 		puddle_nrm = normalize(vec3(rip.x, rip.y, 1.0)) * 0.5 + 0.5;
 	}
-	normal_mix = mix(normal_mix, puddle_nrm, puddle * 0.92);
+	normal_mix = mix(normal_mix, puddle_nrm, puddle * 0.90);
 
-	// Seasonal snowpack with crisp slope accumulation and subtle view-dependent glint
-	float frost_w = snow_cover * smoothstep(0.60, 0.92, v_world_ny) * (0.58 + break_n * 0.42);
-	frost_w = clamp(frost_w * (1.0 - max(asph_m * 0.42, tire_rut * 0.65)) * (1.0 - puddle * 0.75), 0.0, 0.92);
-	vec3 snow_col = mix(vec3(0.72, 0.78, 0.86), vec3(0.90, 0.92, 0.96), v_world_ny * break_n);
+	// Seasonal snowpack with crisp slope accumulation and smooth frost sheen
+	float frost_w = snow_cover * smoothstep(0.62, 0.93, v_world_ny) * (0.55 + break_n * 0.45);
+	frost_w = clamp(frost_w * (1.0 - max(asph_m * 0.42, tire_rut * 0.65)) * (1.0 - puddle * 0.78), 0.0, 0.92);
+	vec3 snow_col = mix(vec3(0.74, 0.80, 0.87), vec3(0.92, 0.94, 0.97), v_world_ny * break_n);
 	albedo_mix = mix(albedo_mix, snow_col, frost_w);
 
-	// Smooth view-dependent snow frost sheen (replaces chunky pixel grid dots)
 	float gl_base = max(0.0001, 1.0 - abs(dot(NORMAL, VIEW)));
 	float view_glint = gl_base * gl_base;
 	float glint_n = value_noise(UV * 22.0 + VIEW.xz * 0.35) * value_noise(UV * 47.0 - VIEW.xz * 0.25);
-	float snow_sparkle = smoothstep(0.56, 0.88, glint_n) * frost_w * (0.015 + view_glint * 0.06);
+	float snow_sparkle = smoothstep(0.58, 0.88, glint_n) * frost_w * (0.015 + view_glint * 0.05);
 
 	ALBEDO = albedo_mix * macro_var;
 	NORMAL_MAP = normal_mix;
-	NORMAL_MAP_DEPTH = mix(mix(1.22, 1.55, max(rock_blend, w_ash)), 0.45, max(puddle * 0.85, frost_w * 0.50));
-	AO = clamp(arm_mix.r * mix(0.88, 1.0, v_world_ny), 0.15, 1.0);
-	AO_LIGHT_AFFECT = 0.78;
+	NORMAL_MAP_DEPTH = mix(mix(1.38, 1.78, max(rock_m, w_ash)), 0.42, max(puddle * 0.85, frost_w * 0.50));
+	AO = clamp(arm_mix.r * mix(0.84, 1.0, v_world_ny), 0.14, 1.0);
+	AO_LIGHT_AFFECT = 0.82;
 	float base_rough = mix(arm_mix.g, 0.95, ash_eff * 0.45);
-	base_rough = mix(base_rough, 0.34, w_wet * 0.65);
-	base_rough = mix(base_rough, 0.72, frost_w);
-	ROUGHNESS = clamp(mix(base_rough, mix(0.14, 0.05, asph_m), puddle), 0.045, 0.98);
-	METALLIC = mix(0.0, 0.04, puddle * asph_m);
-	SPECULAR = mix(mix(0.34, 0.42, asph_m * rain_wetness + w_wet * 0.65), mix(0.58, 0.84, asph_m), puddle);
-	CLEARCOAT = clamp(puddle * mix(0.42, 0.78, asph_m) + w_wet * 0.12 * (1.0 - frost_w), 0.0, 1.0);
-	CLEARCOAT_ROUGHNESS = mix(0.32, 0.06, puddle);
+	base_rough = mix(base_rough, 0.38, w_wet * 0.62);
+	base_rough = mix(base_rough, 0.74, frost_w);
+	ROUGHNESS = clamp(mix(base_rough, mix(0.18, 0.09, asph_m), puddle), 0.08, 0.98);
+	METALLIC = 0.0;
+	SPECULAR = mix(mix(0.32, 0.40, asph_m * rain_wetness + w_wet * 0.55), mix(0.50, 0.68, asph_m), puddle);
+	CLEARCOAT = clamp(puddle * mix(0.32, 0.58, asph_m) * (1.0 - frost_w), 0.0, 1.0);
+	CLEARCOAT_ROUGHNESS = mix(0.34, 0.10, puddle);
 	float myco_glow = smoothstep(0.60, 0.94, w_myco) * smoothstep(0.62, 0.88, break_n) * (1.0 - frost_w);
 	EMISSION = vec3(0.06, 0.24, 0.20) * myco_glow * 0.42 + vec3(0.82, 0.88, 1.0) * snow_sparkle;
 }

@@ -141,13 +141,18 @@ func setup(
 	_mat_blight_dark.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	_mat_being_bark = StandardMaterial3D.new()
-	_mat_being_bark.albedo_color = Color(0.085, 0.088, 0.094)
-	_mat_being_bark.roughness = 0.90
+	_mat_being_bark.albedo_color = Color(0.038, 0.040, 0.044)
+	_mat_being_bark.roughness = 0.96
 	_mat_being_bark.metallic = 0.0
 	_mat_being_bark.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat_being_bark.rim_enabled = true
-	_mat_being_bark.rim = 0.38
-	_mat_being_bark.rim_tint = 0.30
+	_mat_being_bark.rim = 0.08
+	_mat_being_bark.rim_tint = 0.15
+	var bark_norm_path := "res://assets/textures/knotted_pine_bark/knotted_pine_bark_nor_gl.png"
+	if ResourceLoader.exists(bark_norm_path):
+		_mat_being_bark.normal_enabled = true
+		_mat_being_bark.normal_texture = ResourceLoader.load(bark_norm_path) as Texture2D
+		_mat_being_bark.normal_scale = 1.4
 
 	if _strain != null and not _strain.hallucination_glimpse_requested.is_connected(_on_hallucination_glimpse):
 		_strain.hallucination_glimpse_requested.connect(_on_hallucination_glimpse)
@@ -364,9 +369,9 @@ func spawn_hf01_perimeter_ring(center_world: Vector3, radius_m: float = 16.5, co
 
 func clear_all_beings() -> void:
 	for b in active_beings:
-		var n: Node3D = b.get("node", null)
-		if n != null and is_instance_valid(n):
-			n.queue_free()
+		var n_raw = b.get("node", null)
+		if n_raw != null and is_instance_valid(n_raw):
+			(n_raw as Node3D).queue_free()
 	active_beings.clear()
 
 
@@ -410,7 +415,7 @@ func _step_tendril_spawning(delta: float, p_world: Vector3, bid: int) -> void:
 
 
 func _step_tendrils(delta: float, p_world: Vector3) -> void:
-	var forward_dir := -Basis(Vector3.UP, _player.rotation.y).z.normalized()
+	var forward_dir := -Basis(Vector3.UP, _player._yaw).z.normalized()
 	var safe_warm := (_inventory != null and _inventory.warmth > 95.0)
 	var keep: Array[Dictionary] = []
 
@@ -535,13 +540,13 @@ func _step_being_spawning(delta: float, p_world: Vector3, bid: int, tier: int) -
 	var ang := _player.rotation.y + (randf_range(-0.95, 0.95) if tier <= 1 else randf_range(1.6, 4.6))
 	var wx := p_world.x - sin(ang) * dist
 	var wz := p_world.z - cos(ang) * dist
-	if _too_close_to_structure(wx, wz, 10.5):
+	if _too_close_to_structure(wx, wz, 18.0):
 		return
 	spawn_woodland_being(Vector3(wx, _sampler.get_height(wx, wz), wz), false, false)
 
 
 func _step_beings(delta: float, p_world: Vector3, tier: int) -> void:
-	var forward_dir := -Basis(Vector3.UP, _player.rotation.y).z.normalized()
+	var forward_dir := -Basis(Vector3.UP, _player._yaw).z.normalized()
 	var radio_mask: float = _radio_music.current_masking_factor if _radio_music != null else 0.0
 	var keep: Array[Dictionary] = []
 
@@ -616,17 +621,21 @@ func _step_beings(delta: float, p_world: Vector3, tier: int) -> void:
 					wp.y = _sampler.get_height(wp.x, wp.z)
 				if ap != null and ap.has_animation("walk") and ap.current_animation != "walk":
 					ap.play("walk")
-				var sfx := b["sfx"] as AudioStreamPlayer3D
-				if sfx != null and sfx.stream != null and not sfx.playing and dist < 24.0:
-					sfx.play()
-			if _world_audio != null:
-				var bsfx := b.get("sfx") as AudioStreamPlayer3D
-				if bsfx != null and is_instance_valid(bsfx) and bsfx.playing:
-					var b_occ := _world_audio.sample_occlusion_to(bsfx.global_position)
-					bsfx.attenuation_filter_cutoff_hz = lerpf(4200.0, 920.0, b_occ)
-					bsfx.volume_db = lerpf(-10.0, -18.0, b_occ)
+				var sfx_raw = b.get("sfx", null)
+				if sfx_raw != null and is_instance_valid(sfx_raw):
+					var sfx := sfx_raw as AudioStreamPlayer3D
+					if sfx.stream != null and not sfx.playing and dist < 24.0:
+						sfx.play()
 			elif ap != null and ap.has_animation("idle") and ap.current_animation != "idle":
 				ap.play("idle")
+			if _world_audio != null:
+				var bsfx_raw = b.get("sfx", null)
+				if bsfx_raw != null and is_instance_valid(bsfx_raw):
+					var bsfx := bsfx_raw as AudioStreamPlayer3D
+					if bsfx.playing:
+						var b_occ := _world_audio.sample_occlusion_to(bsfx.global_position)
+						bsfx.attenuation_filter_cutoff_hz = lerpf(4200.0, 920.0, b_occ)
+						bsfx.volume_db = lerpf(-10.0, -18.0, b_occ)
 			if dist < 2.2 and _being_attack_cooldown <= 0.0 and not bool(b["hit_done"]):
 				_being_attack_cooldown = 8.0
 				b["hit_done"] = (mode == "stalk")

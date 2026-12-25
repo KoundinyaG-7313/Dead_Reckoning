@@ -193,6 +193,13 @@ func _input(event: InputEvent) -> void:
 	if ek.keycode == KEY_ESCAPE:
 		if _world != null and _world.cold_open != null and _world.cold_open.is_active and not is_open:
 			return
+		if _world != null and _world.finale_director != null and _world.finale_director.stage in [
+			FinaleDirector.ClimaxStage.BLACKOUT_SILENCE,
+			FinaleDirector.ClimaxStage.ESCAPE_FADE,
+			FinaleDirector.ClimaxStage.GAME_OVER,
+			FinaleDirector.ClimaxStage.DEBRIEF_SHOWN,
+		]:
+			return
 		if not is_open and _world != null and _world.diegetic_ui != null and _world.diegetic_ui.active_sheet != DiegeticUIOverlays.ActiveSheet.NONE:
 			return
 		if not is_open and _world != null and _world.dev_harness != null and _world.dev_harness.freecam_active:

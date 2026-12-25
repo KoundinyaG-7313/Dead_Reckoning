@@ -132,7 +132,7 @@ func _build_content_advisory() -> void:
 	var wrap := ColorRect.new()
 	wrap.name = "ContentAdvisorySplash"
 	wrap.set_anchors_preset(Control.PRESET_FULL_RECT)
-	wrap.color = Color(0.012, 0.015, 0.020, 0.98)
+	wrap.color = Color(0.012, 0.015, 0.020, 1.0)
 	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
 	wrap.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
@@ -326,7 +326,7 @@ func _build_ui() -> void:
 
 	# Left Dossier Nav Column
 	var left_panel := PanelContainer.new()
-	left_panel.custom_minimum_size = Vector2(360, 0)
+	left_panel.custom_minimum_size = Vector2(400, 0)
 	left_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.026, 0.032, 0.040, 0.92), DetourUITheme.C_BORDER_SUBTLE, 24, 22))
 	main_hb.add_child(left_panel)

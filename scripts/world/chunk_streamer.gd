@@ -627,11 +627,11 @@ func _ensure_shared_materials() -> void:
 	if _terrain_material == null:
 		var smat := ShaderMaterial.new()
 		smat.shader = load(TERRAIN_SHADER_PATH)
-		_bind_pbr_set(smat, "floor", "forest_ground_04")
-		_bind_pbr_set(smat, "leaf", "forest_leaves_04")
-		_bind_pbr_set(smat, "mud", "brown_mud_02")
-		_bind_pbr_set(smat, "rock", "mossy_rock")
-		_bind_pbr_set(smat, "asphalt", "asphalt_02")
+		_bind_pbr_set(smat, "floor", "forrest_ground_01")
+		_bind_pbr_set(smat, "leaf", "forest_leaves_02")
+		_bind_pbr_set(smat, "mud", "brown_mud_rocks_01")
+		_bind_pbr_set(smat, "rock", "aerial_rocks_02")
+		_bind_pbr_set(smat, "asphalt", "asphalt_01")
 		_terrain_material = smat
 	if _water_material == null:
 		_water_material = ForestMaterials.build_cascade_river_material()

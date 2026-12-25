@@ -53,6 +53,7 @@ func build(inv_root: Control) -> void:
 		var btn := Button.new()
 		btn.position = Vector2(float(c * (CELL_W + GAP)), float(r * (CELL_H + GAP)))
 		btn.size = Vector2(float(sp * CELL_W + (sp - 1) * GAP), float(CELL_H))
+		btn.clip_contents = true
 		btn.flat = false
 		btn.focus_mode = Control.FOCUS_ALL
 		grid_holder.add_child(btn)
@@ -60,21 +61,36 @@ func build(inv_root: Control) -> void:
 		var icon_tr := TextureRect.new()
 		icon_tr.anchor_left = 0.08
 		icon_tr.anchor_right = 0.92
-		icon_tr.anchor_top = 0.10
-		icon_tr.anchor_bottom = 0.88
+		icon_tr.anchor_top = 0.14
+		icon_tr.anchor_bottom = 0.72
 		icon_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(icon_tr)
 
+		var qty_bg := PanelContainer.new()
+		qty_bg.anchor_left = 0.08
+		qty_bg.anchor_right = 0.94
+		qty_bg.anchor_top = 0.72
+		qty_bg.anchor_bottom = 0.96
+		qty_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var qsb := StyleBoxFlat.new()
+		qsb.bg_color = Color(0.02, 0.024, 0.03, 0.72)
+		qsb.content_margin_left = 3
+		qsb.content_margin_right = 3
+		qsb.corner_radius_top_left = 2
+		qsb.corner_radius_top_right = 2
+		qsb.corner_radius_bottom_left = 2
+		qsb.corner_radius_bottom_right = 2
+		qty_bg.add_theme_stylebox_override("panel", qsb)
+		btn.add_child(qty_bg)
+
 		var qty_lbl := Label.new()
-		qty_lbl.anchor_left = 0.50
-		qty_lbl.anchor_right = 0.94
-		qty_lbl.anchor_top = 0.72
-		qty_lbl.anchor_bottom = 0.96
 		qty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		DetourUITheme.style_label(qty_lbl, DetourUITheme.FONT_TECH, 13, DetourUITheme.C_BONE)
-		btn.add_child(qty_lbl)
+		qty_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		qty_lbl.clip_text = true
+		DetourUITheme.style_label(qty_lbl, DetourUITheme.FONT_TECH, 11, DetourUITheme.C_BONE)
+		qty_bg.add_child(qty_lbl)
 
 		var eq_lbl := Label.new()
 		eq_lbl.text = "E"

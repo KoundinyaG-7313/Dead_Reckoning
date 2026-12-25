@@ -34,6 +34,8 @@ var snow_particles: GPUParticles3D
 var _tracked_nodes: Array = []
 var _anim_elapsed: float = 0.0
 var session_playtime_sec: float = 0.0
+var _heat_check_timer: float = 0.0
+var _near_stove_cached: bool = false
 
 
 func _ready() -> void:
@@ -137,6 +139,29 @@ func load_world_snapshot(path: String = "user://detour_world_delta.json") -> Dic
 		return {"ok": false, "message": "World state unavailable."}
 	if not delta_store.load_from_disk(path):
 		return {"ok": false, "message": "No compatible saved world state found."}
+	if delta_store.world_seed != world_seed:
+		world_seed = delta_store.world_seed
+		blueprint = WorldBlueprint.new(world_seed)
+		sampler = TerrainSampler.new(blueprint)
+		if chunk_streamer != null:
+			chunk_streamer.clear_all_chunks()
+			chunk_streamer.setup(sampler, floating_origin, Vector3.ZERO)
+		if diegetic_ui != null:
+			diegetic_ui.rebind_world_refs(blueprint, sampler, delta_store)
+		if interaction != null:
+			interaction._sampler = sampler
+		if world_audio != null:
+			world_audio._sampler = sampler
+		if radio_music != null:
+			radio_music._sampler = sampler
+		if strain_system != null:
+			strain_system._sampler = sampler
+		if wildlife_system != null:
+			wildlife_system._sampler = sampler
+			wildlife_system._blueprint = blueprint
+		if threats_system != null:
+			threats_system._sampler = sampler
+			threats_system._blueprint = blueprint
 	session_playtime_sec = delta_store.playtime_sec
 	var ps: Dictionary = delta_store.player_state
 	if ps.has("world_pos") and (ps["world_pos"] as Array).size() >= 3:
@@ -156,6 +181,8 @@ func load_world_snapshot(path: String = "user://detour_world_delta.json") -> Dic
 		clock_weather.advance(0.0, get_node_or_null("MoonlightKey") as DirectionalLight3D, get_node_or_null("CanopySkyRim") as DirectionalLight3D, get_node_or_null("CascadeAtmosphere") as WorldEnvironment, rain_particles, snow_particles)
 	if interaction != null:
 		interaction._sync_all_active_landmarks()
+		interaction._restore_dropped_bags()
+		interaction._restore_dropped_items()
 	if strain_system != null:
 		strain_system.strain = clampf(float(delta_store.finale_state.get("mental_strain", 6.0)), 0.0, 100.0)
 	return {"ok": true, "message": "Loaded saved field state (Schema v%d)." % ChunkDeltaStore.SAVE_SCHEMA_VERSION}
@@ -212,10 +239,15 @@ func _physics_process(_delta: float) -> void:
 		var rim := get_node_or_null("CanopySkyRim") as DirectionalLight3D
 		var env_n := get_node_or_null("CascadeAtmosphere") as WorldEnvironment
 		var sim_hrs: float = clock_weather.advance(_delta, moon, rim, env_n, rain_particles, snow_particles)
-		var near_stove: bool = inventory.warmth > 95.0
+		_heat_check_timer -= _delta
+		if _heat_check_timer <= 0.0:
+			_heat_check_timer = 0.25
+			_near_stove_cached = _is_player_near_lit_stove(5.8)
+		var near_stove: bool = _near_stove_cached
+		var is_sheltered_now: bool = world_audio != null and world_audio.is_sheltered()
 		var is_rain: bool = (clock_weather.weather == WorldClockWeather.WeatherState.DRIZZLE or clock_weather.weather == WorldClockWeather.WeatherState.HEAVY_RAIN or clock_weather.weather == WorldClockWeather.WeatherState.SLEET)
 		var is_snow: bool = (clock_weather.weather == WorldClockWeather.WeatherState.WINTER_BLIZZARD or clock_weather.weather == WorldClockWeather.WeatherState.SLEET)
-		inventory.step_simulation(_delta, sim_hrs, player.is_moving_now, player.is_sprinting_now, player.flashlight_enabled, clock_weather.ambient_cold_rate, near_stove, is_rain, is_snow, clock_weather._wind_speed_cur, player.current_slope_deg)
+		inventory.step_simulation(_delta, sim_hrs, player.is_moving_now, player.is_sprinting_now, player.flashlight_enabled, clock_weather.ambient_cold_rate, near_stove, is_rain, is_snow, clock_weather.get_wind_speed(), player.current_slope_deg, is_sheltered_now)
 		player.external_speed_mult = inventory.get_move_speed_multiplier()
 		player.sprint_locked_by_injury = not inventory.can_sprint()
 		player.limp_intensity = inventory.get_limp_intensity()
@@ -356,6 +388,29 @@ func _on_world_exiting() -> void:
 	var gs := GameSettingsService.get_service()
 	if gs.settings_changed.is_connected(_on_world_settings_changed):
 		gs.settings_changed.disconnect(_on_world_settings_changed)
+
+
+func _is_player_near_lit_stove(radius_m: float) -> bool:
+	if player == null or chunk_streamer == null:
+		return false
+	var pp: Vector3 = player.global_position
+	var r2: float = radius_m * radius_m
+	for lm in chunk_streamer.get_active_landmarks():
+		var lnode: Variant = lm.get("node", null)
+		if lnode == null or not is_instance_valid(lnode):
+			continue
+		var lnode3 := lnode as Node3D
+		if lnode3 == null or lnode3.global_position.distance_squared_to(pp) > (radius_m + 22.0) * (radius_m + 22.0):
+			continue
+		var stack: Array[Node] = [lnode3]
+		while not stack.is_empty():
+			var cur: Node = stack.pop_back()
+			if cur is Node3D and cur.has_meta("interact_type") and String(cur.get_meta("interact_type")) == "stove":
+				if (cur as Node3D).global_position.distance_squared_to(pp) <= r2:
+					return true
+			for ch in cur.get_children():
+				stack.append(ch)
+	return false
 
 
 func _build_weather_particles() -> void:

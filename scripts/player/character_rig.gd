@@ -47,6 +47,11 @@ var _use_look_idle: bool = false
 var _crouch_visual: float = 0.0
 var _is_first_person: bool = false
 var _held_item_id: String = ""
+var _flashlight_on_visual: bool = true
+var _chest_torch_lens_mat: StandardMaterial3D = null
+var _move_speed_visual: float = 0.0
+var _is_sprinting_visual: bool = false
+var _loco_phase: float = 0.0
 var _cloth_mats: Dictionary = {}
 var _headgear_mesh: Node3D = null
 var _headgear_mat: StandardMaterial3D = null
@@ -63,14 +68,37 @@ func _process(delta: float) -> void:
 			skeleton.set_bone_pose_scale(_head_bone_idx, Vector3(0.001, 0.001, 0.001))
 		else:
 			skeleton.set_bone_pose_scale(_head_bone_idx, Vector3.ONE)
+	var spd_norm: float = clampf(_move_speed_visual / 4.5, 0.0, 1.25)
+	if _move_speed_visual > 0.2:
+		_loco_phase += delta * (11.2 if _is_sprinting_visual else (5.2 if _crouch_visual > 0.5 else 7.4)) * maxf(0.65, spd_norm)
+	else:
+		_loco_phase += delta * 1.4
 	if _duffel_mesh != null and _duffel_anchor != null and _duffel_mesh.visible:
-		# Keep duffel suspended horizontally below hand_r with natural pendulum sway (no diagonal pipe!)
-		_duffel_sway_phase += delta * 5.2
 		var hand_gp: Vector3 = _duffel_anchor.global_position
-		var sway_p: float = sin(_duffel_sway_phase) * clampf(_crouch_visual * 0.015 + 0.012, 0.01, 0.04)
 		var body_y: float = global_rotation.y
-		_duffel_mesh.global_position = hand_gp + Vector3(0.0, -0.02, 0.0)
-		_duffel_mesh.global_rotation = Vector3(sway_p, body_y, 0.0)
+		var amp_p: float = 0.015 if _move_speed_visual <= 0.2 else (0.28 if _is_sprinting_visual else 0.14)
+		var amp_r: float = 0.008 if _move_speed_visual <= 0.2 else (0.14 if _is_sprinting_visual else 0.06)
+		var sway_p: float = sin(_loco_phase) * amp_p
+		var sway_r: float = cos(_loco_phase * 0.5) * amp_r
+		var bob_y: float = absf(sin(_loco_phase)) * (0.045 if _is_sprinting_visual else (0.020 if _move_speed_visual > 0.2 else 0.004))
+		_duffel_mesh.global_position = hand_gp + Vector3(0.0, -0.02 + bob_y, 0.0)
+		_duffel_mesh.global_rotation = Vector3(sway_p, body_y, sway_r)
+	if _rucksack_mesh != null and _rucksack_mesh.visible:
+		var r_bob: float = absf(sin(_loco_phase)) * (0.032 if _is_sprinting_visual else (0.014 if _move_speed_visual > 0.2 else 0.002))
+		var r_tilt: float = sin(_loco_phase * 0.5) * (0.065 if _is_sprinting_visual else (0.032 if _move_speed_visual > 0.2 else 0.004))
+		_rucksack_mesh.position = Vector3(0.0, 0.02 + r_bob, -0.105)
+		_rucksack_mesh.rotation = Vector3(0.06 + (0.08 if _is_sprinting_visual else 0.0), r_tilt * 0.6, r_tilt)
+	if _hand_item_mount != null and _hand_item_mount.visible and _move_speed_visual > 0.2:
+		var h_sway: float = sin(_loco_phase) * (0.14 if _is_sprinting_visual else 0.06)
+		_hand_item_mount.rotation = Vector3(h_sway, 0.0, h_sway * 0.4)
+	elif _hand_item_mount != null:
+		_hand_item_mount.rotation = _hand_item_mount.rotation.lerp(Vector3.ZERO, minf(1.0, delta * 8.0))
+	if chest_lamp_mount != null and is_instance_valid(chest_lamp_mount):
+		# Only ONE flashlight exists on the player: show chest-strapped torch ONLY when not held in hand
+		chest_lamp_mount.visible = (not _is_first_person) and (_held_item_id != "flashlight")
+	if _chest_torch_lens_mat != null:
+		_chest_torch_lens_mat.emission_energy_multiplier = 4.2 if _flashlight_on_visual else 0.0
+		_chest_torch_lens_mat.albedo_color = Color(1.0, 0.94, 0.82) if _flashlight_on_visual else Color(0.18, 0.19, 0.20)
 
 
 func _assemble_character() -> void:
@@ -297,6 +325,10 @@ func _attach_hand_item_socket() -> void:
 	attach.add_child(_hand_item_mount)
 
 
+func set_flashlight_visual_state(is_on: bool) -> void:
+	_flashlight_on_visual = is_on
+
+
 func update_locomotion(
 	delta: float,
 	horiz_speed: float,
@@ -305,6 +337,8 @@ func update_locomotion(
 	vel_y: float,
 	is_crouching: bool = false
 ) -> void:
+	_move_speed_visual = horiz_speed
+	_is_sprinting_visual = is_sprinting
 	if anim_player == null:
 		return
 
@@ -408,27 +442,26 @@ func _attach_chest_flashlight_socket() -> void:
 	chest_lamp_mount.bone_name = "spine_03"
 	skeleton.add_child(chest_lamp_mount)
 
-	var body := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.022
-	cyl.bottom_radius = 0.026
-	cyl.height = 0.13
-	body.mesh = cyl
-	body.rotation.x = PI * 0.5
-	body.position = Vector3(-0.11, 0.09, 0.175)
-	body.material_override = ForestMaterials.build_dark_metal_material(Color(0.14, 0.15, 0.16), 0.55, 0.85)
-	chest_lamp_mount.add_child(body)
+	# Single-flashlight rule: mount the SAME 6V torch model clipped to the chest strap ONLY when
+	# another item occupies the player's hand (_held_item_id != "flashlight").
+	var stowed_torch: Node3D = build_held_item_mesh("flashlight", false)
+	if stowed_torch != null:
+		stowed_torch.position = Vector3(-0.08, 0.08, 0.16)
+		stowed_torch.scale = Vector3.ONE * 0.72
+		chest_lamp_mount.add_child(stowed_torch)
 
 	var lens := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
-	disc.top_radius = 0.021
-	disc.bottom_radius = 0.021
-	disc.height = 0.012
+	disc.top_radius = 0.029
+	disc.bottom_radius = 0.029
+	disc.height = 0.008
 	lens.mesh = disc
 	lens.rotation.x = PI * 0.5
-	lens.position = Vector3(-0.11, 0.09, 0.245)
-	lens.material_override = ForestMaterials.build_emissive_material(Color(1.0, 0.94, 0.82), 5.0)
+	lens.position = Vector3(-0.08, 0.08, 0.254)
+	_chest_torch_lens_mat = ForestMaterials.build_emissive_material(Color(1.0, 0.94, 0.82), 4.2).duplicate() as StandardMaterial3D
+	lens.material_override = _chest_torch_lens_mat
 	chest_lamp_mount.add_child(lens)
+	chest_lamp_mount.visible = false
 
 
 func _attach_bag_mounts() -> void:

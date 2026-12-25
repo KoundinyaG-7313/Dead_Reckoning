@@ -394,19 +394,25 @@ func trigger_game_over(cause_text: String = "") -> void:
 	var parent_hb := _debrief_panel.find_children("*", "HBoxContainer", true, false)
 	if not parent_hb.is_empty():
 		var hb := parent_hb[0] as HBoxContainer
-		if hb.get_node_or_null("LoadLastSaveBtn") == null:
+		var recent := SaveSlotManager.get_most_recent_slot()
+		var has_save: bool = bool(recent.get("exists", false))
+		var existing_btn := hb.get_node_or_null("LoadLastSaveBtn") as Button
+		if existing_btn == null:
 			var load_b := Button.new()
 			load_b.name = "LoadLastSaveBtn"
 			load_b.text = "LOAD LAST SAVE"
 			DetourUITheme.style_clean_button(load_b, DetourUITheme.C_CAUTION_AMBER, 12)
+			load_b.disabled = not has_save
 			load_b.pressed.connect(func():
-				var recent := SaveSlotManager.get_most_recent_slot()
-				if bool(recent.get("exists", false)):
-					SaveSlotManager.pending_launch = {"mode": "load", "slot_id": String(recent["slot_id"]), "seed": int(recent.get("world_seed", 4041994)), "skip_cold_open": true}
+				var rec := SaveSlotManager.get_most_recent_slot()
+				if bool(rec.get("exists", false)):
+					SaveSlotManager.pending_launch = {"mode": "load", "slot_id": String(rec["slot_id"]), "seed": int(rec.get("world_seed", 4041994)), "skip_cold_open": true}
 					get_tree().change_scene_to_file("res://scenes/CascadeWorld.tscn")
 			)
 			hb.add_child(load_b)
 			hb.move_child(load_b, 0)
+		else:
+			existing_btn.disabled = not has_save
 	debrief_opened.emit()
 
 
@@ -430,21 +436,29 @@ func show_debrief_now() -> void:
 	var calls := int(_delta_store.finale_state.get("radio_calls_answered", 0))
 	var b_hits := int(_delta_store.finale_state.get("blight_hits", 0))
 	var sightings := int(_delta_store.finale_state.get("being_sightings", 0))
-	var hatch_txt := "YES (hex bolts photographed in descending order)" if bool(_delta_store.finale_state.get("hf_hatch_inspected", false)) else "NO"
+	var hatch_txt := "YES (hex bolts logged in descending order)" if bool(_delta_store.finale_state.get("hf_hatch_inspected", false)) else "NO"
 	var ptime := SaveSlotManager.format_playtime(_world.session_playtime_sec if _world != null else 0.0)
+	var bearing_parts: Array[String] = []
+	var origin_cp: Vector3 = _world.blueprint.crash_site_pos if (_world != null and _world.blueprint != null) else Vector3.ZERO
+	for tk in _delta_store.activated_towers.keys():
+		var tw: Dictionary = _delta_store.activated_towers[tk]
+		var tp: Vector3 = tw["pos"]
+		var deg: int = posmod(int(round(rad_to_deg(atan2(tp.x - origin_cp.x, -(tp.z - origin_cp.z))))), 360)
+		bearing_parts.append("%03d°" % deg)
+	var bearings_str: String = (" (%s)" % " / ".join(bearing_parts)) if not bearing_parts.is_empty() else ""
 
 	_debrief_rtl.text = (
 		"[color=#f0ad38][b]STATUS:[/b] UNIT-4 UNACCOUNTED FOR — NO RECOVERY FLIGHT DISPATCHED[/color]\n\n"
 		+ "[b]DEBRIEF RECORD[/b]\n"
 		+ "• Days Logged in Basin: [b]%d[/b]  ·  Real Time: [b]%s[/b]\n"
-		+ "• RF Relays Energized: [b]%d / 3[/b] (014° / 322° / 248°)\n"
+		+ "• RF Relays Energized: [b]%d / 3[/b]%s\n"
 		+ "• Field Clues Archived: [b]%d[/b]  ·  HF-01 Hatch Inspected: [b]%s[/b]\n"
 		+ "• Off-Grid 148.42 MHz Transmissions Logged: [b]%d[/b]\n"
 		+ "• Blight Contacts: [b]%d[/b]  ·  Treeline Sightings: [b]%d[/b]\n\n"
 		+ "[i]Search note appended to District 4 file, Nov 02, 1998:[/i]\n"
 		+ "Found three valley repeaters humming at idle with fresh diesel poured straight into dry housings. No aircraft entered the basin. At Station HF-01, Unit-4's halogen torch stood upright on the dead console desk beside an empty duffel strap and six bolts lined up neatly by size.\n\n"
 		+ "Receiver dial remained locked at [b]148.42 MHz[/b]. Battery warm. Single click logged at 04:11."
-	) % [days, ptime, relays, clues, hatch_txt, calls, b_hits, sightings]
+	) % [days, ptime, relays, bearings_str, clues, hatch_txt, calls, b_hits, sightings]
 	debrief_opened.emit()
 
 
@@ -454,9 +468,9 @@ func _physics_process(delta: float) -> void:
 
 	# Subtle progressive fog/atmosphere oppression from relay_escalation_tier (1 -> 3)
 	var tier: int = _delta_store.relay_escalation_tier
-	if _env != null and _env.environment != null and tier > 0:
+	if _env != null and _env.environment != null:
 		var target_fog := _base_fog_density + float(tier) * 0.0014
-		_env.environment.fog_density = lerpf(_env.environment.fog_density, maxf(_env.environment.fog_density, target_fog), delta * 0.25)
+		_env.environment.fog_density = lerpf(_env.environment.fog_density, target_fog, minf(1.0, delta * 0.45))
 
 	if stage == ClimaxStage.NONE and tier >= 3 and _player != null and _world != null and _world.floating_origin != null:
 		var wp := _world.floating_origin.local_to_world(_player.global_position)

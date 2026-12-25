@@ -29,4 +29,4 @@ func emit_sfx_caption(tag: String) -> void:
 	if now_ms - prev_ms < 1400:
 		return
 	_caption_cooldowns[tag] = now_ms
-	UISettingsState.get_state().emit_caption("SFX", String(SFX_CAPTIONS[tag]), "sfx", 2.4)
+	UISettingsState.get_state().emit_caption("SFX", String(SFX_CAPTIONS[tag]), "sfx", 1.6)

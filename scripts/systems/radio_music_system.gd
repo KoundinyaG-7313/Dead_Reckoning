@@ -325,8 +325,9 @@ func toggle_world_radio_box(radio_id: String, node_3d: Node3D) -> bool:
 func _sync_world_radio_audio(radio_id: String, node_3d: Node3D, is_on: bool) -> void:
 	var rec: Dictionary = active_world_radios.get(radio_id, {})
 	if is_on:
-		var p3: AudioStreamPlayer3D = rec.get("player", null)
-		if p3 == null or not is_instance_valid(p3):
+		var p3_raw = rec.get("player", null)
+		var p3: AudioStreamPlayer3D = (p3_raw as AudioStreamPlayer3D) if (p3_raw != null and is_instance_valid(p3_raw)) else null
+		if p3 == null:
 			p3 = AudioStreamPlayer3D.new()
 			p3.name = "WorldRadio3D_" + radio_id
 			p3.bus = &"Radio" if AudioServer.get_bus_index("Radio") >= 0 else &"Master"
@@ -500,10 +501,14 @@ func _physics_process(delta: float) -> void:
 
 	# Occlude deployed/world cassette radios realistically behind walls & terrain
 	if _world_audio != null and not active_world_radios.is_empty():
-		for rid in active_world_radios:
+		for rid in active_world_radios.keys():
 			var rrec: Dictionary = active_world_radios[rid]
-			var rp: AudioStreamPlayer3D = rrec.get("player", null)
-			if rp != null and is_instance_valid(rp) and rp.playing:
+			var rp_raw = rrec.get("player", null)
+			if rp_raw == null or not is_instance_valid(rp_raw):
+				active_world_radios.erase(rid)
+				continue
+			var rp := rp_raw as AudioStreamPlayer3D
+			if rp.playing:
 				var target_occ := _world_audio.sample_occlusion_to(rp.global_position)
 				var cur_occ := lerpf(float(rrec.get("occ", 0.0)), target_occ, clampf(delta * 6.0, 0.05, 1.0))
 				rrec["occ"] = cur_occ
