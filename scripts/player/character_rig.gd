@@ -109,14 +109,12 @@ func _process(delta: float) -> void:
 		var show_duffel: bool = _has_duffel_visual and not (_is_first_person and (_held_item_id != "" or _is_sprinting_visual))
 		_duffel_mesh.visible = show_duffel
 		if show_duffel:
-			var hand_gp: Vector3 = _duffel_anchor.global_position
 			var body_y: float = global_rotation.y
-			var amp_p: float = 0.015 if _move_speed_visual <= 0.2 else (0.28 if _is_sprinting_visual else 0.14)
-			var amp_r: float = 0.008 if _move_speed_visual <= 0.2 else (0.14 if _is_sprinting_visual else 0.06)
+			var amp_p: float = 0.015 if _move_speed_visual <= 0.2 else (0.24 if _is_sprinting_visual else 0.12)
+			var amp_r: float = 0.008 if _move_speed_visual <= 0.2 else (0.12 if _is_sprinting_visual else 0.05)
 			var sway_p: float = sin(_loco_phase) * amp_p
 			var sway_r: float = cos(_loco_phase * 0.5) * amp_r
-			var bob_y: float = absf(sin(_loco_phase)) * (0.045 if _is_sprinting_visual else (0.020 if _move_speed_visual > 0.2 else 0.004))
-			_duffel_mesh.global_position = hand_gp + Vector3(0.0, -0.02 + bob_y, 0.0)
+			_duffel_mesh.position = Vector3.ZERO
 			_duffel_mesh.global_rotation = Vector3(sway_p, body_y, sway_r)
 	if _rucksack_mesh != null and _rucksack_mesh.visible:
 		var r_bob: float = absf(sin(_loco_phase)) * (0.032 if _is_sprinting_visual else (0.014 if _move_speed_visual > 0.2 else 0.002))
@@ -918,22 +916,31 @@ func _attach_bag_mounts() -> void:
 		_duffel_anchor.position = Vector3(0.02, 0.02, 0.0)
 		hand_attach.add_child(_duffel_anchor)
 
-		# Detailed strapped canvas holdall hanging upright beneath right palm (world-aligned in _process)
+		# Parent directly under DuffelAnchor so hand position never lags 1 frame behind sprint velocity
 		_duffel_mesh = Node3D.new()
 		_duffel_mesh.name = "HeldDuffelBag"
-		_duffel_mesh.top_level = true
-		add_child(_duffel_mesh)
+		_duffel_anchor.add_child(_duffel_mesh)
 
 		var d_mat := StandardMaterial3D.new()
 		d_mat.albedo_texture = leather_tex
 		d_mat.albedo_color = Color(0.24, 0.27, 0.20, 1.0)
-		d_mat.roughness = 0.84
+		d_mat.roughness = 0.88
+		var d_nor := ResourceLoader.load("res://assets/textures/rough_linen/rough_linen_nor_gl.png") as Texture2D
+		if d_nor != null:
+			d_mat.normal_enabled = true
+			d_mat.normal_texture = d_nor
+			d_mat.normal_scale = 0.85
+			d_mat.uv1_scale = Vector3(3.0, 3.0, 3.0)
 		var d_trim := StandardMaterial3D.new()
 		d_trim.albedo_color = Color(0.11, 0.09, 0.08, 1.0)
 		d_trim.roughness = 0.72
+		var d_brass := StandardMaterial3D.new()
+		d_brass.albedo_color = Color(0.62, 0.48, 0.22, 1.0)
+		d_brass.metallic = 0.82
+		d_brass.roughness = 0.34
 
 		var d_body := MeshInstance3D.new()
-		var dcm := CapsuleMesh.new(); dcm.radius = 0.088; dcm.height = 0.44; dcm.radial_segments = 14
+		var dcm := CylinderMesh.new(); dcm.top_radius = 0.086; dcm.bottom_radius = 0.086; dcm.height = 0.36; dcm.radial_segments = 16
 		d_body.mesh = dcm
 		d_body.rotation.x = PI * 0.5
 		d_body.position = Vector3(0.05, -0.17, 0.0)
@@ -941,9 +948,33 @@ func _attach_bag_mounts() -> void:
 		d_body.material_override = d_mat
 		_duffel_mesh.add_child(d_body)
 
+		for ez in [-0.18, 0.18]:
+			var cap := MeshInstance3D.new()
+			var ecm := SphereMesh.new(); ecm.radius = 0.086; ecm.height = 0.09; ecm.radial_segments = 16; ecm.rings = 8
+			cap.mesh = ecm
+			cap.rotation.x = PI * 0.5
+			cap.position = Vector3(0.05, -0.17, ez)
+			cap.scale = Vector3(0.92, 0.55, 0.96)
+			cap.material_override = d_trim
+			_duffel_mesh.add_child(cap)
+
+		var zip_strip := MeshInstance3D.new()
+		var zbm := BoxMesh.new(); zbm.size = Vector3(0.014, 0.008, 0.34)
+		zip_strip.mesh = zbm
+		zip_strip.position = Vector3(0.05, -0.087, 0.0)
+		zip_strip.material_override = d_brass
+		_duffel_mesh.add_child(zip_strip)
+
+		var pocket := MeshInstance3D.new()
+		var pbm := BoxMesh.new(); pbm.size = Vector3(0.024, 0.085, 0.16)
+		pocket.mesh = pbm
+		pocket.position = Vector3(0.128, -0.175, 0.0)
+		pocket.material_override = d_mat
+		_duffel_mesh.add_child(pocket)
+
 		for sz in [-0.11, 0.11]:
 			var cinch := MeshInstance3D.new()
-			var c_mesh := CylinderMesh.new(); c_mesh.top_radius = 0.091; c_mesh.bottom_radius = 0.091; c_mesh.height = 0.026; c_mesh.radial_segments = 14
+			var c_mesh := CylinderMesh.new(); c_mesh.top_radius = 0.091; c_mesh.bottom_radius = 0.091; c_mesh.height = 0.026; c_mesh.radial_segments = 16
 			cinch.mesh = c_mesh
 			cinch.rotation.x = PI * 0.5
 			cinch.position = Vector3(0.05, -0.17, sz)
