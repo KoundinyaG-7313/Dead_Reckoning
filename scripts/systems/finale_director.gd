@@ -22,41 +22,41 @@ enum ClimaxStage {
 const FINALE_BEATS_STANDARD: Array[Dictionary] = [
 	{
 		"dur": 5.6,
-		"speaker": "STATION HF-01 · 148.42 MHz",
-		"line": "*click* — \"North Switchback—\" [Miller's 17:40 cab tone, zero engine rumble] \"—three horns locked. Concrete bowl resonant.\""
+		"speaker": "ALDER-VANE NET · 148.42 MHz",
+		"line": "\"Telemetry received. Director Kessler confirms Sub-Level 04 hatch status: UNSEALED.\""
 	},
 	{
 		"dur": 6.0,
-		"speaker": "STATION HF-01 · 148.42 MHz",
-		"line": "*click* — \"Reyes — Chen — roll-call check.\" [wet static pop] \"No Yakima desk on this band since Oct 18. No chopper inbound.\""
+		"speaker": "ALDER-VANE NET · 148.42 MHz",
+		"line": "\"Abort rescue approach. Wildfire sterilization drop shifted to 06:00 hrs. Thank you, Corporal.\""
 	},
 	{
 		"dur": 5.8,
-		"speaker": "STATION HF-01 · 148.42 MHz",
-		"line": "*click* — \"Set the lantern down, Vance. Step past the six bolts.\""
+		"speaker": "SUBJECT 01 · 148.42 MHz",
+		"line": "[metal studs groan beneath the hatch] \"...Gate is open now. Please send a medic. It's cold.\""
 	},
 	{
 		"dur": 5.2,
-		"speaker": "CARRIER · 148.42 MHz",
-		"line": "*click* — [three slow taps across steel lattice — exact rhythm of your watch stopped at 17:42] \"...Copy.\""
+		"speaker": "BLACKWOOD · 148.42 MHz",
+		"line": "[heavy steel hinges slam upward behind your lantern — breathing closes in from the fog]"
 	},
 ]
 
 const FINALE_BEATS_CARRIER_LOCK: Array[Dictionary] = [
 	{
 		"dur": 5.8,
-		"speaker": "STATION HF-01 · 148.42 MHz",
-		"line": "*click*...*click* — \"HAMMER-1 check-in complete.\" [your own voice — slightly flat, zero breath between words]"
+		"speaker": "BIO-SCREEN · 148.42 MHz",
+		"line": "\"ALERT — HAMMER-1 telemetry flags VANCE, D. — POSITIVE. Elevated BW-9 neural spore load detected.\""
 	},
 	{
 		"dur": 6.0,
-		"speaker": "STATION HF-01 · 148.42 MHz",
-		"line": "*click-click* — \"Highway 9 clear. Sector 04 quiet. Request follow-up element HAMMER-2.\""
+		"speaker": "ALDER-VANE NET · 148.42 MHz",
+		"line": "\"Evacuation LOCKED. Specimen reclassified: SUBJECT 08. Maintain perimeter lights.\""
 	},
 	{
 		"dur": 5.2,
-		"speaker": "CARRIER · 148.42 MHz",
-		"line": "*click-click* — [it finally learned the second click] \"...Good luck.\""
+		"speaker": "SUBJECT 01 · 148.42 MHz",
+		"line": "[tall pale silhouettes step quietly inside the beam without squinting] \"...Welcome down to Level Four.\""
 	},
 ]
 
@@ -179,7 +179,7 @@ func _build_debrief_overlay() -> void:
 	_debrief_panel.add_child(vb)
 
 	var hdr := Label.new()
-	hdr.text = "INCIDENT FILE CLOSED · CASCADE DISTRICT 4 (OCT 1998)"
+	hdr.text = "ALDER-VANE INCIDENT FILE · SITE BLACKWOOD (OCT 1998)"
 	DetourUITheme.style_label(hdr, DetourUITheme.FONT_STAMP, 20, DetourUITheme.C_CAUTION_AMBER)
 	vb.add_child(hdr)
 	vb.add_child(DetourUITheme.make_hairline(660.0, Color(0.75, 0.62, 0.36, 0.35)))
@@ -233,7 +233,7 @@ func trigger_purge_ending() -> bool:
 	var tier: int = _delta_store.relay_escalation_tier
 	if tier < 3:
 		if _ui != null:
-			_ui._show_toast("Main purge breaker cold — bring all 3 ridge relays online (%d / 3) to overload the loop." % tier)
+			_ui._show_toast("Thermal purge breaker cold — bring all 3 relays online (%d / 3) to load Sub-Level 04." % tier)
 		return false
 	if stage in [ClimaxStage.CONSOLE_EXCHANGE, ClimaxStage.BLACKOUT_SILENCE, ClimaxStage.PURGE_FADE, ClimaxStage.ESCAPE_FADE, ClimaxStage.DEBRIEF_SHOWN]:
 		return false
@@ -256,7 +256,7 @@ func trigger_purge_ending() -> bool:
 		_start_ending_camera(Vector3(0.0, 2.2, 1.8), Vector3(-6.0, 7.5, 11.0), Vector3(0.0, 1.6, 0.0))
 	if _ui != null:
 		_ui.hide_broadcast_caption()
-		_ui._show_toast("Breaker thrown — parabolic feed arcing dead across all three ridge horns...")
+		_ui._show_toast("Thermal purge fired — 480V arcing down into Sub-Level 04 diesel tanks...")
 	return true
 
 
@@ -282,18 +282,18 @@ func inspect_hf01_hatch() -> void:
 	if _delta_store == null:
 		return
 	_delta_store.finale_state["hf_hatch_inspected"] = true
-	var msg := "Six heavy 1962 hex bolts lie in descending size order on damp concrete beside the steel hatch. Outer padlock remains snapped shut."
+	var msg := "Steel studs around the Sub-Level 04 hatch are sheared upward from underneath. Warm vapor smelling of formaldehyde curls through the split gasket."
 	if not _delta_store.discovered_clues.has("hf01_hatch_bolts"):
 		_delta_store.discovered_clues["hf01_hatch_bolts"] = {
 			"clue_key": "hf01_hatch_bolts",
-			"title": "STATION HF-01 HATCH BOLTS",
-			"pin_label": "UNBOLTED LOCKED HATCH",
+			"title": "SUB-LEVEL 04 ACCESS HATCH",
+			"pin_label": "BREACHED FROM BELOW",
 			"category": "triangulation",
 			"reveals_hf": true,
 			"world_pos": [finale_world_pos.x, finale_world_pos.y, finale_world_pos.z],
 		}
 		if _clock != null:
-			_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), "STATION HF-01 INSPECTION HATCH", msg)
+			_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), "SUB-LEVEL 04 ACCESS HATCH", msg)
 	if _ui != null:
 		_ui._show_toast(msg)
 
@@ -302,8 +302,9 @@ func _begin_climax_sequence() -> void:
 	stage = ClimaxStage.CONSOLE_EXCHANGE
 	_beat_idx = 0
 	var calls := int(_delta_store.finale_state.get("radio_calls_answered", 0)) if _delta_store != null else 0
+	var b_hits := int(_delta_store.finale_state.get("blight_hits", 0)) if _delta_store != null else 0
 	var st_val := _strain.strain if _strain != null else 0.0
-	_carrier_lock_route = (st_val >= 60.0 or calls >= 3)
+	_carrier_lock_route = (st_val >= 60.0 or b_hits >= 2 or calls >= 3)
 	_active_beats = FINALE_BEATS_CARRIER_LOCK if _carrier_lock_route else FINALE_BEATS_STANDARD
 	_delta_store.finale_state["stage"] = "climax_active"
 	if _inventory != null:
@@ -397,26 +398,26 @@ func show_escape_debrief_now() -> void:
 	var sightings := int(_delta_store.finale_state.get("being_sightings", 0))
 	var ptime := SaveSlotManager.format_playtime(_world.session_playtime_sec if _world != null else 0.0)
 
-	var ending_header := "STATUS: HAMMER-1 (CPL. D. VANCE) RECOVERED — OUTER PASS WALKOUT"
+	var ending_header := "ENDING: QUARANTINE FUGITIVE — SITE BLACKWOOD UNRESOLVED"
 	var ending_note := ""
 	if relays == 0:
 		ending_note = (
-			"Flagged down west of Yakima at first light after hiking past Gate 01 alone, soaked and silent. "
-			+ "Reported Miller, Reyes, and Chen killed in the Km 0 rollover — refused to walk back toward the District 4 repeaters.\n\n"
-			+ "All three ridge horns stayed cold. Yet when the state patrolman turned off his cruiser ignition, his dash receiver clicked once on [b]148.42 MHz[/b]."
+			"Broke out past Capt. Brandt's north gate barricade before dawn without lighting a single relay. "
+			+ "Military police picked Vance up on Highway 9 with mud-caked boots and zero paperwork.\n\n"
+			+ "Forty-eight hours later, yellow ochre mold bloomed across the Yakima motor-pool drainage grate."
 		)
 	elif relays < 3:
 		ending_note = (
-			"Cleared the north pass before bringing the full loop up, leaving %d ridge repeater(s) humming into the fog behind him. "
-			+ "Treated for frostbite at Yakima General; declined debriefing on why Command used a retired 1996 clearance slip.\n\n"
-			+ "County dispatch logged an intermittent off-grid carrier pulsing between dusk and 04:00 every night since."
+			"Escaped past the north checkpoint leaving %d perimeter relay(s) humming inside the fog. "
+			+ "Alder-Vane burned the triage tents the next afternoon and sealed the file under chemical spill.\n\n"
+			+ "Bloodwork drawn at quarantine triage flagged trace BW-9 spores beneath Vance's fingernails."
 		) % relays
 	else:
-		ending_header = "STATUS: HAMMER-1 RECOVERED ALIVE — LOOP LEFT HOT"
+		ending_header = "ENDING: QUARANTINE FUGITIVE — OUTBREAK ESCAPED"
 		ending_note = (
-			"Reached the Yakima ridge road shaking at dawn, hours after energizing all three ridge horns. "
-			+ "He swore nobody answered the desk when he climbed out — yet every truck in the Sector lot heard faint rotor resonance drifting west over the crest.\n\n"
-			+ "Vance survived. Whatever sits down in Station HF-01 still has the concrete bowl humming."
+			"Powered all three Blackwood relays and bolted north before pulling either HF-01 switch. "
+			+ "By morning, motorists on Interstate 82 reported pale deer standing motionless past the exit ramps.\n\n"
+			+ "Vance made it out alive. So did what was underneath the concrete hatch."
 		)
 
 	_debrief_rtl.text = (
@@ -471,11 +472,11 @@ func trigger_game_over(cause_text: String = "") -> void:
 	var clues := _delta_store.discovered_clues.size() if _delta_store != null else 0
 	var ptime := SaveSlotManager.format_playtime(_world.session_playtime_sec if _world != null else 0.0)
 	_debrief_rtl.text = (
-		"[color=#d94b3d][b]SIGNAL LOST — HAMMER-1 DOWN[/b][/color]\n\n"
+		"[color=#d94b3d][b]SIGNAL LOST — HAMMER-1 KIA[/b][/color]\n\n"
 		+ "[b]CAUSE:[/b] %s\n" % cause
 		+ "• Days Survived: [b]%d[/b]  ·  Real Time: [b]%s[/b]\n" % [days, ptime]
-		+ "• RF Relays Online: [b]%d / 3[/b]  ·  Clues Archived: [b]%d[/b]\n\n" % [relays, clues]
-		+ "[i]Carrier on 148.42 MHz dropped back to flat static. Load your latest field save or start a new deployment.[/i]"
+		+ "• Perimeter Relays Online: [b]%d / 3[/b]  ·  Alder-Vane Files: [b]%d[/b]\n\n" % [relays, clues]
+		+ "[i]Project Blackwood remains uncontained. Load your latest field save or redeploy.[/i]"
 	)
 	var parent_hb := _debrief_panel.find_children("*", "HBoxContainer", true, false)
 	if not parent_hb.is_empty():
@@ -523,15 +524,15 @@ func show_purge_debrief_now() -> void:
 	var sightings := int(_delta_store.finale_state.get("being_sightings", 0))
 	var ptime := SaveSlotManager.format_playtime(_world.session_playtime_sec if _world != null else 0.0)
 	_debrief_rtl.text = (
-		"[color=#9fd3b4][b]STATUS: CARRIER BURNED — BASIN SEALED (ENDING: SEAL THE BASIN)[/b][/color]\n\n"
-		+ "[b]DEBRIEF RECORD · HAMMER-1[/b]\n"
-		+ "• Days Logged in Basin: [b]%d[/b]  ·  Real Time: [b]%s[/b]\n" % [days, ptime]
-		+ "• RF Relays Overloaded: [b]3 / 3 BURNED FLAT[/b]\n"
-		+ "• Field Clues Archived: [b]%d[/b]  ·  148.42 MHz Calls Logged: [b]%d[/b]\n" % [clues, calls]
-		+ "• Blight Contacts: [b]%d[/b]  ·  Treeline Sightings: [b]%d[/b]\n\n" % [b_hits, sightings]
-		+ "[i]Yakima Sector Log, Nov 04, 1998:[/i]\n"
-		+ "Nightly carrier on 148.42 MHz went dead flat at 03:14 following a sulfur-basin power arc visible twenty miles west. Command cancelled Element HAMMER-2 at the gate.\n\n"
-		+ "Nobody ever walked back out of Station HF-01. All three ridge receivers tested cold and silent."
+		"[color=#9fd3b4][b]ENDING: BLACKWOOD STERILIZED — SITE 04 BURNED CLEAN[/b][/color]\n\n"
+		+ "[b]DEBRIEF RECORD · HAMMER-1 (CPL. D. VANCE)[/b]\n"
+		+ "• Days Survived: [b]%d[/b]  ·  Real Time: [b]%s[/b]\n" % [days, ptime]
+		+ "• Purge Manifold: [b]480V THERMAL OVERLOAD FIRED[/b]\n"
+		+ "• Alder-Vane Files Recovered: [b]%d[/b]  ·  148.42 MHz Intercepts: [b]%d[/b]\n" % [clues, calls]
+		+ "• BW-9 Contacts: [b]%d[/b]  ·  Vector Sightings: [b]%d[/b]\n\n" % [b_hits, sightings]
+		+ "[i]Declassified Annex Summary, Nov 04, 1998:[/i]\n"
+		+ "Thermal purge beneath Station HF-01 collapsed Sub-Level 04 at 03:14, turning the mycelial core to dry ash and severing all three perimeter relays permanently. The wildfire drop was cancelled.\n\n"
+		+ "Project Blackwood is dead. No remains of Cpl. D. Vance were ever recovered from the basin."
 	)
 	debrief_opened.emit()
 
@@ -556,7 +557,7 @@ func show_debrief_now() -> void:
 	var calls := int(_delta_store.finale_state.get("radio_calls_answered", 0))
 	var b_hits := int(_delta_store.finale_state.get("blight_hits", 0))
 	var sightings := int(_delta_store.finale_state.get("being_sightings", 0))
-	var hatch_txt := "YES (hex bolts logged in descending order)" if bool(_delta_store.finale_state.get("hf_hatch_inspected", false)) else "NO"
+	var hatch_txt := "YES (studs bent upward from below)" if bool(_delta_store.finale_state.get("hf_hatch_inspected", false)) else "NO"
 	var ptime := SaveSlotManager.format_playtime(_world.session_playtime_sec if _world != null else 0.0)
 	var bearing_parts: Array[String] = []
 	var origin_cp: Vector3 = _world.blueprint.crash_site_pos if (_world != null and _world.blueprint != null) else Vector3.ZERO
@@ -569,29 +570,27 @@ func show_debrief_now() -> void:
 
 	if _carrier_lock_route:
 		_debrief_rtl.text = (
-			"[color=#e8a84a][b]STATUS: SIGNAL CORRUPTED — CARRIER LOCKED (ENDING: THE THIRD CLICK)[/b][/color]\n\n"
-			+ "[b]DEBRIEF RECORD · HAMMER-1[/b]\n"
-			+ "• Days Logged in Basin: [b]%d[/b]  ·  Real Time: [b]%s[/b]\n" % [days, ptime]
-			+ "• RF Relays Energized: [b]%d / 3[/b]%s\n" % [relays, bearings_str]
-			+ "• Field Clues Archived: [b]%d[/b]  ·  HF-01 Hatch Inspected: [b]%s[/b]\n" % [clues, hatch_txt]
-			+ "• 148.42 MHz Transmissions Answered: [b]%d[/b]\n" % calls
-			+ "• Blight Contacts: [b]%d[/b]  ·  Treeline Sightings: [b]%d[/b]\n\n" % [b_hits, sightings]
-			+ "[i]Yakima Sector Watch Log, Oct 31, 1998:[/i]\n"
-			+ "At 02:18, 148.42 MHz keyed twice — crisp human spacing — and cleared Cpl. D. Vance for extraction. Dispatch stamped Element HAMMER-2 to roll out at dawn.\n\n"
-			+ "No second voice breathed on the tape. The double-click finally worked."
+			"[color=#e8a84a][b]ENDING: SUBJECT 08 — BW-9 INFECTION CONFIRMED[/b][/color]\n\n"
+			+ "[b]DEBRIEF RECORD · HAMMER-1 (QUARANTINE HOLD)[/b]\n"
+			+ "• Days Survived: [b]%d[/b]  ·  Real Time: [b]%s[/b]\n" % [days, ptime]
+			+ "• Perimeter Relays Energized: [b]%d / 3[/b]%s\n" % [relays, bearings_str]
+			+ "• Alder-Vane Files: [b]%d[/b]  ·  Hatch Inspected: [b]%s[/b]\n" % [clues, hatch_txt]
+			+ "• 148.42 MHz Intercepts: [b]%d[/b]  ·  BW-9 Contacts: [b]%d[/b]\n\n" % [calls, b_hits]
+			+ "[i]Alder-Vane Bio-Screening Log, Oct 31, 1998:[/i]\n"
+			+ "Remote telemetry from Station HF-01 returned positive neural-mycelial load for Cpl. D. Vance. Evacuation denied. Specimen locked inside Sector 04 as Subject 08.\n\n"
+			+ "Two weeks later, Subject 08 began repeating Sgt. Miller's callsign cleanly across 148.42 MHz."
 		)
 	else:
 		_debrief_rtl.text = (
-			"[color=#f0ad38][b]STATUS:[/b] HAMMER-1 (CPL. D. VANCE) UNACCOUNTED FOR — NO FLIGHT DISPATCHED[/color]\n\n"
-			+ "[b]DEBRIEF RECORD[/b]\n"
-			+ "• Days Logged in Basin: [b]%d[/b]  ·  Real Time: [b]%s[/b]\n" % [days, ptime]
-			+ "• RF Relays Energized: [b]%d / 3[/b]%s\n" % [relays, bearings_str]
-			+ "• Field Clues Archived: [b]%d[/b]  ·  HF-01 Hatch Inspected: [b]%s[/b]\n" % [clues, hatch_txt]
-			+ "• Off-Grid 148.42 MHz Transmissions Logged: [b]%d[/b]\n" % calls
-			+ "• Blight Contacts: [b]%d[/b]  ·  Treeline Sightings: [b]%d[/b]\n\n" % [b_hits, sightings]
-			+ "[i]Search note appended to Sector 04 file, Nov 02, 1998:[/i]\n"
-			+ "Three valley horns hummed idle above dry housings. At Station HF-01, Vance's field lantern stood upright beside six hex bolts laid largest to smallest and a wristwatch cracked at [b]17:42[/b].\n\n"
-			+ "Receiver remained warm on [b]148.42 MHz[/b]. Single dull click logged at 04:11."
+			"[color=#f0ad38][b]ENDING: CONTAINMENT BREACHED — SITE 04 UNSEALED[/b][/color]\n\n"
+			+ "[b]DEBRIEF RECORD · HAMMER-1[/b]\n"
+			+ "• Days Survived: [b]%d[/b]  ·  Real Time: [b]%s[/b]\n" % [days, ptime]
+			+ "• Perimeter Relays Energized: [b]%d / 3[/b]%s\n" % [relays, bearings_str]
+			+ "• Alder-Vane Files: [b]%d[/b]  ·  Hatch Inspected: [b]%s[/b]\n" % [clues, hatch_txt]
+			+ "• 148.42 MHz Intercepts: [b]%d[/b]  ·  Vector Sightings: [b]%d[/b]\n\n" % [calls, sightings]
+			+ "[i]Pentagon After-Action File, Nov 02, 1998:[/i]\n"
+			+ "Transmitting telemetry from HF-01 tripped Kessler's sterilization abort window. By the time clean-up crews reached Highway 9, the Sub-Level 04 hatch stood folded backward into the rain.\n\n"
+			+ "Six pale figures were spotted crossing the river bridge south toward town. Zero bodies found."
 		)
 	debrief_opened.emit()
 
