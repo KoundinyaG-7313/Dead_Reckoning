@@ -166,9 +166,12 @@ func use_equipped_item() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _player == null or _player.controls_locked:
 		return
+	var firearm_equipped: bool = (_inventory != null and _inventory.equipped_item_id in ["pistol", "rifle"])
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			if firearm_equipped:
+				return
 			if _ui == null or _ui.active_sheet == DiegeticUIOverlays.ActiveSheet.NONE:
 				use_equipped_item()
 				get_viewport().set_input_as_handled()
@@ -186,6 +189,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_ui.open_sheet(DiegeticUIOverlays.ActiveSheet.LOGBOOK)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_radio"):
+		if firearm_equipped and (_ui == null or _ui.active_sheet == DiegeticUIOverlays.ActiveSheet.NONE):
+			return
 		if _inventory != null and not _inventory.has_radio:
 			_ui._show_toast("No VHF transceiver carried.")
 		else:

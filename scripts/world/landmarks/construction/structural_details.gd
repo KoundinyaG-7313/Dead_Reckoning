@@ -115,15 +115,23 @@ static func build_simple_shack_shell(parent: Node3D, w: float, d: float, h: floa
 		var porch_gap_half: float = minf(1.24, w * 0.30) * 0.5 + 0.18
 		var rail_span: float = maxf(0.40, w * 0.44 - porch_gap_half)
 		var rail_cx: float = porch_gap_half + rail_span * 0.5
-		var porch_rail_l := LandmarkGeometry.make_box(Vector3(rail_span, 0.08, 0.08), assets.mat_creosote)
-		porch_rail_l.position = Vector3(-rail_cx, 0.88, porch_z)
-		parent.add_child(porch_rail_l)
-		LandmarkCollision.attach_box_col(parent, Vector3(-rail_cx, 0.48, porch_z), Vector3(rail_span, 0.96, 0.12), Vector3.ZERO)
-		var porch_rail_r := LandmarkGeometry.make_box(Vector3(rail_span, 0.08, 0.08), assets.mat_creosote)
-		porch_rail_r.position = Vector3(rail_cx, 0.88, porch_z)
-		parent.add_child(porch_rail_r)
-		LandmarkCollision.attach_box_col(parent, Vector3(rail_cx, 0.48, porch_z), Vector3(rail_span, 0.96, 0.12), Vector3.ZERO)
-		AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_ladder/wooden_ladder.gltf", parent, "CabinWallLadder", Vector3(w * 0.5 + 0.18, 0.0, -1.32), Vector3(0.0, PI * 0.5, -0.18), Vector3(0.88, 2.20, 0.88))
+		for side_s in [-1.0, 1.0]:
+			var top_rail := LandmarkGeometry.make_box(Vector3(rail_span, 0.08, 0.09), assets.mat_creosote)
+			top_rail.position = Vector3(side_s * rail_cx, 0.88, porch_z)
+			parent.add_child(top_rail)
+			var bot_rail := LandmarkGeometry.make_box(Vector3(rail_span, 0.06, 0.07), assets.mat_creosote)
+			bot_rail.position = Vector3(side_s * rail_cx, 0.18, porch_z)
+			parent.add_child(bot_rail)
+			var end_post := LandmarkGeometry.make_box(Vector3(0.10, 0.94, 0.10), assets.mat_creosote)
+			end_post.position = Vector3(side_s * porch_gap_half, 0.47, porch_z)
+			parent.add_child(end_post)
+			for b_idx in range(1, 4):
+				var bx: float = side_s * (porch_gap_half + rail_span * (float(b_idx) / 4.0))
+				var baluster := LandmarkGeometry.make_box(Vector3(0.05, 0.72, 0.05), assets.mat_creosote)
+				baluster.position = Vector3(bx, 0.52, porch_z)
+				parent.add_child(baluster)
+			LandmarkCollision.attach_box_col(parent, Vector3(side_s * rail_cx, 0.48, porch_z), Vector3(rail_span, 0.96, 0.12), Vector3.ZERO)
+		AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_ladder/wooden_ladder.gltf", parent, "CabinWallLadder", Vector3(w * 0.5 + 0.52, 0.0, -1.32), Vector3(-0.14, PI * 0.5, 0.0), Vector3(0.88, 2.25, 0.88))
 
 	var roof := LandmarkGeometry.make_box(Vector3(w + 0.95, 0.10, d + 2.15), assets.mat_corrugated)
 	roof.position = Vector3(0.0, h + 0.06, 0.42)

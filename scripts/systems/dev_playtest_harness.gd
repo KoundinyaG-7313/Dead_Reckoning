@@ -158,7 +158,7 @@ func toggle_freecam() -> void:
 		if _world.player.camera != null:
 			_world.player.camera.current = true
 		if _world.player.rig != null:
-			_world.player.rig.visible = not _world.player.is_first_person
+			_world.player.rig.visible = _prev_rig_visible
 		_world.player.controls_locked = false
 		_freecam_hud_lbl.visible = false
 		_set_feedback("DEV FREECAM OFF")

@@ -25,8 +25,8 @@ const HELD_MODEL_SPECS: Dictionary = {
 	"battery": {"path": "res://assets/models/props/ammo_box/ammo_box.gltf", "size": 0.14, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.15, 0.3, 0.0), "off_3p": Vector3(0.0, 0.02, 0.02)},
 	"usgs_map": {"path": "res://assets/models/props_hd/clipboard/clipboard.gltf", "size": 0.24, "rot_3p": Vector3(0.35, 0.0, 0.0), "rot_fp": Vector3(0.50, 0.0, 0.0), "off_3p": Vector3(0.0, 0.03, 0.04)},
 	"logbook": {"path": "res://assets/models/props_hd/clipboard/clipboard.gltf", "size": 0.22, "rot_3p": Vector3(0.35, 0.0, 0.0), "rot_fp": Vector3(0.50, 0.0, 0.0), "off_3p": Vector3(0.0, 0.03, 0.04)},
-	"pistol": {"path": "res://assets/models/props_hd/service_pistol/service_pistol.gltf", "size": 0.24, "rot_3p": Vector3(0.0, -PI * 0.5, 0.0), "rot_fp": Vector3(0.02, PI * 0.5, 0.0), "off_3p": Vector3(0.0, 0.02, 0.08)},
-	"rifle": {"path": "res://assets/models/props_hd/bolt_action_rifle_7_62/bolt_action_rifle_7_62.gltf", "size": 0.96, "rot_3p": Vector3(0.0, -PI * 0.5, 0.0), "rot_fp": Vector3(0.02, PI * 0.5, 0.0), "off_3p": Vector3(0.0, 0.03, 0.14)},
+	"pistol": {"path": "res://assets/models/props_hd/service_pistol/service_pistol.gltf", "size": 0.24, "rot_3p": Vector3(0.45, -PI * 0.5, 0.15), "rot_fp": Vector3(0.02, PI * 0.5, 0.0), "off_3p": Vector3(-0.04, 0.04, 0.08)},
+	"rifle": {"path": "res://assets/models/props_hd/bolt_action_rifle_7_62/bolt_action_rifle_7_62.gltf", "size": 0.96, "rot_3p": Vector3(-0.22, PI * 0.5, -0.35), "rot_fp": Vector3(0.02, PI * 0.5, 0.0), "off_3p": Vector3(-0.10, 0.10, 0.20)},
 }
 
 static var _held_scene_cache: Dictionary = {}
@@ -328,6 +328,18 @@ static func build_held_item_mesh(item_id: String, for_first_person: bool = false
 				if sub_n.get_parent() != null:
 					sub_n.get_parent().remove_child(sub_n)
 				sub_n.free()
+		for mi in _collect_meshes_static(inst):
+			if mi.mesh == null:
+				continue
+			for s in range(mi.mesh.get_surface_count()):
+				var sm := mi.get_active_material(s)
+				if sm is StandardMaterial3D:
+					var m := (sm as StandardMaterial3D).duplicate() as StandardMaterial3D
+					m.roughness = maxf(m.roughness, 0.48)
+					m.metallic = minf(m.metallic, 0.65)
+					m.metallic_specular = minf(m.metallic_specular, 0.28)
+					m.clearcoat_enabled = false
+					mi.set_surface_override_material(s, m)
 
 	# Wrap in a pivot so hierarchical glTF child transforms are centered accurately in the palm
 	var pivot := Node3D.new()

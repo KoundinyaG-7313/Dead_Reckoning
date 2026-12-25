@@ -46,6 +46,10 @@ var _radio_panel := UIRadioPanel.new()
 var _inline_error := UIInlineErrorDialog.new()
 var _confirm_dialog := UIConfirmationDialog.new()
 var _thumb_studio: UIThumbnailStudio
+var _hurt_rect: ColorRect
+var _hurt_mat: ShaderMaterial
+var _hurt_flash: float = 0.0
+var _last_hp: float = 100.0
 
 
 func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_clock: WorldClockWeather, p_store: ChunkDeltaStore, p_bp: WorldBlueprint, p_smp: TerrainSampler, p_org: FloatingOrigin) -> void:
@@ -59,6 +63,7 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_clock: World
 	layer = 25
 
 	if _inventory != null:
+		_last_hp = _inventory.health
 		_inventory.action_feedback.connect(_on_inventory_action_feedback)
 		_inventory.clothing_changed.connect(func():
 			if active_sheet == ActiveSheet.BAG_INSPECT:
@@ -310,6 +315,13 @@ func _process(delta: float) -> void:
 	if _clock_meta_lbl != null and _clock != null and active_sheet != ActiveSheet.NONE:
 		_clock_meta_lbl.text = "%s  ·  %s  ·  %s" % [_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string()]
 	_hud.compass.update(_player, _origin, _sampler, _strain_ref)
+	if _hurt_mat != null:
+		_hurt_flash = maxf(0.0, _hurt_flash - delta * 2.2)
+		var low_hp_pulse: float = 0.0
+		if _inventory != null and _inventory.health < 38.0 and _inventory.health > 0.0:
+			var low_t: float = clampf((38.0 - _inventory.health) / 38.0, 0.0, 1.0)
+			low_hp_pulse = low_t * (0.28 + 0.14 * sin(Time.get_ticks_msec() * 0.0055))
+		_hurt_mat.set_shader_parameter("intensity", clampf(maxf(_hurt_flash, low_hp_pulse), 0.0, 0.92))
 	if active_sheet == ActiveSheet.RADIO_FACE:
 		_radio_panel.refresh(_inventory, _delta_store, _radio_music_ref)
 	if active_sheet == ActiveSheet.BAG_INSPECT:
@@ -453,6 +465,31 @@ func _build_sheet_header() -> void:
 	DetourUITheme.style_label(_clock_meta_lbl, DetourUITheme.FONT_TECH, 12, DetourUITheme.C_DIM)
 	_sheets_safe_frame.add_child(_clock_meta_lbl)
 
+	var hurt_layer := CanvasLayer.new()
+	hurt_layer.name = "DamageVignetteLayer"
+	hurt_layer.layer = 20
+	add_child(hurt_layer)
+	_hurt_rect = ColorRect.new()
+	_hurt_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hurt_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hurt_rect.color = Color(0.65, 0.06, 0.05, 0.0)
+	var hsh := Shader.new()
+	hsh.code = """
+shader_type canvas_item;
+uniform float intensity : hint_range(0.0, 1.0) = 0.0;
+void fragment() {
+	vec2 uv = UV - vec2(0.5);
+	float dist = length(uv * vec2(1.22, 1.05));
+	float edge = smoothstep(0.26, 0.80, dist);
+	float a = clamp(edge * intensity * 0.78, 0.0, 0.74);
+	COLOR = vec4(0.58, 0.045, 0.035, a);
+}
+"""
+	_hurt_mat = ShaderMaterial.new()
+	_hurt_mat.shader = hsh
+	_hurt_rect.material = _hurt_mat
+	hurt_layer.add_child(_hurt_rect)
+
 
 func _init_3d_thumbnail_studio() -> void:
 	_thumb_studio = UIThumbnailStudio.new()
@@ -472,6 +509,18 @@ func _get_item_icon(iid: String) -> Texture2D:
 
 
 func _on_vitals_changed() -> void:
+	if _inventory != null:
+		var drop: float = _last_hp - _inventory.health
+		if drop >= 2.0:
+			_hurt_flash = clampf(maxf(_hurt_flash, 0.50 + drop * 0.018), 0.0, 0.94)
+			if _player != null:
+				_player.add_camera_shake(clampf(0.32 + drop * 0.022, 0.25, 0.90))
+			var par := get_parent()
+			if par != null:
+				var aud := par.get_node_or_null("WorldAudioController") as WorldAudioController
+				if aud != null:
+					aud.play_voice_tag("land_pain", -3.0, randf_range(0.92, 1.05))
+		_last_hp = _inventory.health
 	if active_sheet == ActiveSheet.BAG_INSPECT:
 		_inv_view.refresh()
 

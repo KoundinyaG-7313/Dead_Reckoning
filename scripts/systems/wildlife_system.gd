@@ -364,6 +364,8 @@ func _step_live_animals(delta: float) -> void:
 			ent["state"] = "warn"
 			ent["state_timer"] = 2.6
 			_play_loop_anim(ap, "roar")
+			if _audio != null:
+				_audio.play_world_sfx_3d("wolf_howl", holder.global_position, -1.5)
 			st = "warn"
 		elif st == "warn":
 			var face_p := Vector3(-to_animal.x, 0.0, -to_animal.y).normalized()
@@ -523,6 +525,10 @@ func try_hit_ray(ray_origin_local: Vector3, ray_dir: Vector3, max_dist: float, d
 	if species == "bear" or species == "wolf":
 		ent["state"] = "charge"
 		ent["state_timer"] = 12.0
+		if _audio != null:
+			var holder_n := ent.get("node") as Node3D
+			if holder_n != null:
+				_audio.play_world_sfx_3d("wolf_howl", holder_n.global_position, 0.0)
 	else:
 		ent["state"] = "flee"
 		ent["state_timer"] = 9.0

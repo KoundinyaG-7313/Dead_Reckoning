@@ -55,6 +55,8 @@ var _fp_viewmodel: FPViewmodelRig = null
 var _held_item_id: String = ""
 var _fp_equip_dip: float = 0.0
 var _fp_use_kick: float = 0.0
+var _damage_shake: float = 0.0
+var ads_fov_override: float = -1.0
 
 var controls_locked: bool = false
 var mouse_look_locked: bool = false
@@ -209,6 +211,10 @@ func pulse_held_item_use() -> void:
 	_fp_use_kick = 1.0
 	if _fp_viewmodel != null:
 		_fp_viewmodel.trigger_use_pulse()
+
+
+func add_camera_shake(amount: float) -> void:
+	_damage_shake = clampf(maxf(_damage_shake, amount), 0.0, 1.0)
 
 
 func toggle_first_person() -> void:
@@ -401,6 +407,7 @@ func _update_camera_and_flashlight(delta: float, horiz_speed: float, is_sprintin
 	_cam_land_dip = lerpf(_cam_land_dip, 0.0, minf(1.0, 10.0 * delta))
 	_fp_equip_dip = lerpf(_fp_equip_dip, 0.0, minf(1.0, 8.5 * delta))
 	_fp_use_kick = lerpf(_fp_use_kick, 0.0, minf(1.0, 12.0 * delta))
+	_damage_shake = lerpf(_damage_shake, 0.0, minf(1.0, 7.5 * delta))
 
 	if horiz_speed > 0.25 and is_on_floor():
 		var bob_rate: float = 11.8 if is_sprinting else (5.4 if is_crouching_now else 7.4)
@@ -420,12 +427,18 @@ func _update_camera_and_flashlight(delta: float, horiz_speed: float, is_sprintin
 		var pivot_target: Vector3 = global_position + fp_fwd + Vector3(0.0, base_cam_y + cam_bob_y - _cam_land_dip * bob_scale, 0.0)
 		var follow_spd: float = 28.0 if is_first_person else 16.0
 		camera_pivot.global_position = camera_pivot.global_position.lerp(pivot_target, minf(1.0, follow_spd * delta))
-		camera_pivot.rotation = Vector3(_pitch, _yaw, 0.0)
+		var shake_t: float = Time.get_ticks_msec() * 0.045
+		var shake_p: float = sin(shake_t * 1.13) * _damage_shake * 0.055 * bob_scale
+		var shake_y: float = cos(shake_t * 0.89) * _damage_shake * 0.042 * bob_scale
+		var shake_r: float = sin(shake_t * 1.47) * _damage_shake * 0.048 * bob_scale
+		camera_pivot.rotation = Vector3(_pitch + shake_p, _yaw + shake_y, shake_r)
 
 	if camera != null:
 		var cfg: Dictionary = CAMERA_MODES[_cam_mode_idx]
 		var fov_delta: float = 5.0 if (is_sprinting and horiz_speed > 2.5) else (-2.5 if is_crouching_now else 0.0)
-		camera.fov = lerpf(camera.fov, clampf(float(cfg["fov"]) + gs_cam.fov_offset_deg + fov_delta, 48.0, 105.0), minf(1.0, 6.0 * delta))
+		var target_fov: float = ads_fov_override if ads_fov_override > 0.0 else clampf(float(cfg["fov"]) + gs_cam.fov_offset_deg + fov_delta, 48.0, 105.0)
+		var fov_rate: float = 12.0 if ads_fov_override > 0.0 else 6.5
+		camera.fov = lerpf(camera.fov, target_fov, minf(1.0, fov_rate * delta))
 
 	if _fp_item_anchor != null and _fp_item_anchor.visible:
 		var t_idle: float = Time.get_ticks_msec() * 0.0018

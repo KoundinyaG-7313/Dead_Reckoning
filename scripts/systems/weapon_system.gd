@@ -46,13 +46,16 @@ var _fire_cd: float = 0.0
 var _reload_timer: float = 0.0
 var _reloading_id: String = ""
 var _ads_active: bool = false
-var _base_fov: float = 68.0
 var _hit_marker_t: float = 0.0
 var _hit_kill: bool = false
 var _flash_t: float = 0.0
+var _flash_frames: int = 0
 var _tracer_t: float = 0.0
+var _tracer_frames: int = 0
 
 var _muzzle_light: OmniLight3D
+var _muzzle_flash_mi: MeshInstance3D
+var _muzzle_flash_mat: StandardMaterial3D
 var _tracer_mi: MeshInstance3D
 var _tracer_mat: StandardMaterial3D
 var _spark_mi: MeshInstance3D
@@ -73,8 +76,6 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_wild: Wildli
 	_wildlife = p_wild
 	_threats = p_threats
 	_diegetic_ui = p_ui
-	if _player != null and _player.camera != null:
-		_base_fov = _player.camera.fov
 
 	for path in [
 		"res://assets/audio/sfx/weapons/pistol_shot.wav",
@@ -92,17 +93,50 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_wild: Wildli
 
 	_muzzle_light = OmniLight3D.new()
 	_muzzle_light.light_color = Color(1.0, 0.78, 0.42)
-	_muzzle_light.light_energy = 7.5
-	_muzzle_light.omni_range = 9.0
+	_muzzle_light.light_energy = 8.5
+	_muzzle_light.omni_range = 10.5
 	_muzzle_light.visible = false
 	add_child(_muzzle_light)
 
+	var mf_grad := Gradient.new()
+	mf_grad.offsets = PackedFloat32Array([0.0, 0.28, 0.62, 1.0])
+	mf_grad.colors = PackedColorArray([
+		Color(1.0, 0.96, 0.78, 1.0),
+		Color(1.0, 0.66, 0.18, 0.78),
+		Color(0.95, 0.30, 0.05, 0.22),
+		Color(0.0, 0.0, 0.0, 0.0),
+	])
+	var mf_tex := GradientTexture2D.new()
+	mf_tex.gradient = mf_grad
+	mf_tex.fill = GradientTexture2D.FILL_RADIAL
+	mf_tex.fill_from = Vector2(0.5, 0.5)
+	mf_tex.fill_to = Vector2(1.0, 0.5)
+	mf_tex.width = 64
+	mf_tex.height = 64
+	_muzzle_flash_mat = StandardMaterial3D.new()
+	_muzzle_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_muzzle_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_muzzle_flash_mat.albedo_texture = mf_tex
+	_muzzle_flash_mat.albedo_color = Color(1.0, 0.92, 0.72, 0.95)
+	_muzzle_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_muzzle_flash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_muzzle_flash_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_muzzle_flash_mat.billboard_keep_scale = true
+	_muzzle_flash_mi = MeshInstance3D.new()
+	var mf_quad := QuadMesh.new()
+	mf_quad.size = Vector2(0.30, 0.30)
+	_muzzle_flash_mi.mesh = mf_quad
+	_muzzle_flash_mi.material_override = _muzzle_flash_mat
+	_muzzle_flash_mi.visible = false
+	add_child(_muzzle_flash_mi)
+
 	_tracer_mat = StandardMaterial3D.new()
 	_tracer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_tracer_mat.albedo_color = Color(1.0, 0.88, 0.56, 0.92)
+	_tracer_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_tracer_mat.albedo_color = Color(1.0, 0.86, 0.48, 0.95)
 	_tracer_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_tracer_mi = MeshInstance3D.new()
-	var t_box := BoxMesh.new(); t_box.size = Vector3(0.012, 0.012, 1.0)
+	var t_box := BoxMesh.new(); t_box.size = Vector3(0.022, 0.022, 1.0)
 	_tracer_mi.mesh = t_box
 	_tracer_mi.material_override = _tracer_mat
 	_tracer_mi.visible = false
@@ -197,13 +231,19 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_fire_cd = maxf(0.0, _fire_cd - delta)
-	if _flash_t > 0.0:
-		_flash_t -= delta
-		if _flash_t <= 0.0 and _muzzle_light != null:
-			_muzzle_light.visible = false
-	if _tracer_t > 0.0:
-		_tracer_t -= delta
-		if _tracer_t <= 0.0:
+	if _flash_t > 0.0 or _flash_frames > 0:
+		_flash_t = maxf(0.0, _flash_t - delta)
+		_flash_frames = maxi(0, _flash_frames - 1)
+		var show_flash: bool = (_flash_t > 0.0 or _flash_frames > 0)
+		if _muzzle_flash_mi != null:
+			_muzzle_flash_mi.visible = show_flash
+		if _muzzle_light != null:
+			_muzzle_light.visible = show_flash
+	if _tracer_t > 0.0 or _tracer_frames > 0:
+		_tracer_t = maxf(0.0, _tracer_t - delta)
+		_tracer_frames = maxi(0, _tracer_frames - 1)
+		var show_tracer: bool = (_tracer_t > 0.0 or _tracer_frames > 0)
+		if not show_tracer:
 			if _tracer_mi != null: _tracer_mi.visible = false
 			if _spark_mi != null: _spark_mi.visible = false
 	if _hit_marker_t > 0.0:
@@ -232,13 +272,18 @@ func _process(delta: float) -> void:
 		else:
 			_ammo_lbl.text = "%d / %d" % [_inventory.mag_762, _inventory.ammo_762]
 
-	# Smooth ADS FOV zoom on RMB
+	# Delegate ALL camera.fov ownership to ThirdPersonPlayer to avoid FOV fighting
 	_ads_active = show_hud and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-	if _player != null and _player.camera != null and not _player.controls_locked:
-		var target_fov: float = _base_fov
-		if _ads_active and wid != "":
-			target_fov = float(WEAPON_SPECS[wid]["ads_fov"])
-		_player.camera.fov = lerpf(_player.camera.fov, target_fov, minf(1.0, delta * 12.0))
+	if _player != null:
+		if _ads_active and wid != "" and not _player.controls_locked:
+			_player.ads_fov_override = float(WEAPON_SPECS[wid]["ads_fov"])
+		else:
+			_player.ads_fov_override = -1.0
+
+
+func _exit_tree() -> void:
+	if _player != null and is_instance_valid(_player):
+		_player.ads_fov_override = -1.0
 
 
 func try_fire() -> void:
@@ -261,15 +306,26 @@ func try_fire() -> void:
 
 	# Muzzle flash + viewmodel punch + camera recoil
 	var cam := _player.camera
-	var origin := cam.global_position
+	var cam_origin := cam.global_position
 	var fwd := -cam.global_transform.basis.z.normalized()
 	var spread: float = float(sp["spread_ads"] if _ads_active else sp["spread_hip"])
 	var dir := (fwd + cam.global_transform.basis.x * randf_range(-spread, spread) + cam.global_transform.basis.y * randf_range(-spread, spread)).normalized()
 
+	# In third-person, start the ballistic ray past the player plane so walls behind the camera never eat shots
+	var min_cam_dist: float = 0.0 if _player.is_first_person else maxf(0.0, (_player.global_position - cam_origin).dot(fwd) + 0.25)
+	var origin := cam_origin + dir * min_cam_dist
+	var muzzle_pos: Vector3 = (cam_origin + fwd * (1.20 if wid == "rifle" else 0.68) + cam.global_transform.basis.x * (0.20 if wid == "rifle" else 0.22) + cam.global_transform.basis.y * (-0.055 if wid == "rifle" else -0.075)) if _player.is_first_person else (_player.global_position + Vector3(0.0, 1.32, 0.0) + cam.global_transform.basis.x * 0.24 + fwd * 0.72)
+
 	if _muzzle_light != null:
-		_muzzle_light.global_position = origin + fwd * 0.55 + cam.global_transform.basis.y * -0.06
+		_muzzle_light.global_position = muzzle_pos
 		_muzzle_light.visible = true
-		_flash_t = 0.055
+	if _muzzle_flash_mi != null:
+		_muzzle_flash_mi.global_position = muzzle_pos
+		var mf_s: float = randf_range(0.85, 1.25) * (1.15 if wid == "rifle" else 0.72)
+		_muzzle_flash_mi.scale = Vector3(mf_s, mf_s, mf_s)
+		_muzzle_flash_mi.visible = true
+	_flash_t = 0.095
+	_flash_frames = 2
 	_player._pitch = clampf(_player._pitch + deg_to_rad(float(sp["recoil_p"])), deg_to_rad(-82.0), deg_to_rad(80.0))
 	_player._yaw += deg_to_rad(randf_range(-float(sp["recoil_y"]), float(sp["recoil_y"])))
 	_player.pulse_held_item_use()
@@ -303,7 +359,7 @@ func try_fire() -> void:
 				_spark_mi.global_position = end_p
 				_spark_mi.visible = true
 
-	var t_start := origin + fwd * 0.65 + cam.global_transform.basis.x * 0.08 + cam.global_transform.basis.y * -0.06
+	var t_start := muzzle_pos
 	var seg := end_p - t_start
 	var slen := minf(seg.length(), 65.0)
 	if slen > 0.2 and _tracer_mi != null:
@@ -311,7 +367,8 @@ func try_fire() -> void:
 		_tracer_mi.global_position = t_start + seg.normalized() * (slen * 0.5)
 		_tracer_mi.look_at(end_p, Vector3.UP)
 		_tracer_mi.visible = true
-		_tracer_t = 0.055
+		_tracer_t = 0.095
+		_tracer_frames = 2
 
 
 func start_reload() -> void:

@@ -35,14 +35,22 @@ static func build(root: Node3D, site_id: int, assets: CascadeAssetBank, elevated
 
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "barrel_stove/barrel_stove.gltf", deck, "CabinStove", Vector3(-1.55, 0.10, -1.15), Vector3(0.0, 0.45, 0.0), Vector3.ONE, 0)
 	LandmarkCollision.tag_interactable(deck, Vector3(-1.55, 0.52, -1.15), Vector3(0.85, 0.90, 0.85), "stove", "Warm / Boil Water at Woodstove", {"site_id": site_id})
-	var stove_glow := LandmarkGeometry.make_box(Vector3(0.24, 0.12, 0.04), ForestMaterials.build_emissive_material(Color(1.0, 0.42, 0.10), 4.5))
-	stove_glow.position = Vector3(-1.50, 0.48, -0.84)
+	var stove_frame := LandmarkGeometry.make_box(Vector3(0.28, 0.16, 0.045), assets.mat_rusted_iron)
+	stove_frame.position = Vector3(-1.50, 0.44, -0.89)
+	stove_frame.rotation.y = 0.45
+	deck.add_child(stove_frame)
+	var ember_mat := StandardMaterial3D.new()
+	ember_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ember_mat.albedo_color = Color(0.86, 0.24, 0.04)
+	var stove_glow := LandmarkGeometry.make_box(Vector3(0.20, 0.09, 0.03), ember_mat)
+	stove_glow.position = Vector3(-1.49, 0.44, -0.875)
+	stove_glow.rotation.y = 0.45
 	deck.add_child(stove_glow)
 	var stove_lt := OmniLight3D.new()
-	stove_lt.position = Vector3(-1.45, 0.60, -0.65)
-	stove_lt.light_color = Color(1.0, 0.48, 0.14)
-	stove_lt.light_energy = 1.65
-	stove_lt.omni_range = 3.4
+	stove_lt.position = Vector3(-1.42, 0.56, -0.66)
+	stove_lt.light_color = Color(1.0, 0.42, 0.12)
+	stove_lt.light_energy = 1.85
+	stove_lt.omni_range = 4.2
 	deck.add_child(stove_lt)
 
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "vintage_day_bed/vintage_day_bed.gltf", deck, "CabinCot", Vector3(-1.25, 0.10, 0.78), Vector3(0.0, PI * 0.5, 0.0), Vector3.ONE, 0)
@@ -65,7 +73,7 @@ static func build(root: Node3D, site_id: int, assets: CascadeAssetBank, elevated
 	ClothingCacheBuilder.spawn_clothing_cache(root, Vector3(2.1, 0.0, -2.2), "sh_rep_%d" % site_id, "repair_kit", assets, 0.9)
 	ClothingCacheBuilder.spawn_clothing_cache(deck, Vector3(-1.85, 0.10, 2.55), "sh_food_%d" % site_id, LandmarkLootTables.pick_gear(LandmarkLootTables.CAMPCRAFT_LOOT_POOL, site_id * 7 + 1), assets, 0.6)
 	ClothingCacheBuilder.spawn_clothing_cache(deck, Vector3(1.85, 0.10, 2.55), "sh_med_pack_%d" % site_id, LandmarkLootTables.pick_gear(LandmarkLootTables.MEDICAL_LOOT_POOL, site_id * 9 + 2), assets, -0.3)
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_BASE + "WoodenChair_01/WoodenChair_01.gltf", deck, "CabinChair", Vector3(0.45, 0.10, -0.88), Vector3(0.0, 0.5, 0.0), Vector3.ONE * 0.36)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_BASE + "WoodenChair_01/WoodenChair_01.gltf", deck, "CabinChair", Vector3(0.45, 0.10, 0.18), Vector3(0.0, 1.35, 0.0), Vector3.ONE * 0.36)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_BASE + "caged_hanging_light/caged_hanging_light.gltf", deck, "CabinCeilingLamp", Vector3(0.0, 2.87, 0.0), Vector3.ZERO, Vector3.ONE * 0.72)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "portable_generator/portable_generator.gltf", root, "CabinGen", Vector3(-3.3, 0.0, 0.8), Vector3(0.0, 0.9, 0.0), Vector3.ONE * 1.15, 0)
 	LandmarkCollision.tag_interactable(root, Vector3(-3.3, 0.35, 0.8), Vector3(1.0, 0.75, 0.8), "generator", "Repair & Fuel Sanctuary Generator", {"site_id": site_id})
@@ -92,7 +100,7 @@ static func build(root: Node3D, site_id: int, assets: CascadeAssetBank, elevated
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "long_life_food/long_life_food.gltf", deck, "CabinDryRation", Vector3(1.12, cab_top, -0.58), Vector3(0.0, 0.25, 0.0), Vector3.ONE * 1.15)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "modified_thermos/modified_thermos.gltf", deck, "CabinThermos", Vector3(0.55, cab_top, -0.60), Vector3(0.0, -0.4, 0.0), Vector3.ONE * 1.15)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "fire_alarm/fire_alarm.gltf", deck, "CabinFireAlarm", Vector3(0.26, 1.55, 2.09), Vector3.ZERO, Vector3.ONE * 1.4)
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "sledgehammer_01/sledgehammer_01.gltf", root, "CabinSledge", Vector3(2.55, 0.50, 0.95), Vector3(0.12, 0.4, 0.15), Vector3.ONE)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "sledgehammer_01/sledgehammer_01.gltf", root, "CabinSledge", Vector3(2.58, 0.73, 0.95), Vector3(0.06, 0.4, -0.14), Vector3.ONE)
 	StructuralDetails.place_hd_log_pile(root, "FirewoodStack", Vector3(3.1, 0.05, 0.2), 0.35, assets)
 	EnvironmentalDressing.attach_swaying_lantern(deck, Vector3(-1.55, 2.20, 2.25), assets, swaying, flickers, Color(1.0, 0.64, 0.28), 3.4)
 	EnvironmentalDressing.dress_clearing_perimeter(root, 5.0, 10.8, 30, site_id * 23 + 1, true)

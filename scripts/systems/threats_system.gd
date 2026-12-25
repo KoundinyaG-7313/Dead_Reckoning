@@ -427,20 +427,38 @@ func try_hit_ray(ray_origin_local: Vector3, ray_dir: Vector3, max_dist: float, d
 		var hp := float(b.get("stagger_hp", 120.0)) - dmg
 		b["stagger_hp"] = hp
 		var nd := b["node"] as Node3D
+		if _world_audio != null:
+			_world_audio.play_world_sfx_3d("door_creak", hit_pos, -4.0, false)
 		if hp <= 0.0:
 			if nd != null and is_instance_valid(nd): nd.queue_free()
 			active_beings.remove_at(hit_idx)
 			threat_caption.emit("WOODLAND CONTACT", "Staggered by gunfire — vanished back into the rain fog")
 			return {"hit": true, "killed": true, "dist": best_t, "pos": hit_pos, "target": "Woodland Being"}
-		# Push slightly back away from bullet impact
+		# Push slightly back away from bullet impact while staying grounded & clear of buildings
 		var wp: Vector3 = b["world_pos"]
-		wp += Vector3(ray_dir.x, 0.0, ray_dir.z).normalized() * 0.85
+		var push_xz := Vector3(ray_dir.x, 0.0, ray_dir.z)
+		if push_xz.length_squared() > 0.001:
+			var next_wp := wp + push_xz.normalized() * 0.85
+			if not _too_close_to_structure(next_wp.x, next_wp.z, 6.2):
+				wp = next_wp
+				if _sampler != null:
+					wp.y = _sampler.get_height(wp.x, wp.z)
 		b["world_pos"] = wp
+		if nd != null and is_instance_valid(nd):
+			nd.position = _origin.world_to_local(wp)
+			# Brief dark-bark recoil tilt so gunfire reads visually on hit
+			nd.rotation.x = -0.18
+			get_tree().create_timer(0.14, false).timeout.connect(func():
+				if is_instance_valid(nd):
+					nd.rotation.x = 0.0
+			)
 		return {"hit": true, "killed": false, "dist": best_t, "pos": hit_pos, "target": "Woodland Being"}
 	elif hit_kind == "tendril":
 		var tn: Dictionary = active_tendrils[hit_idx]
 		tn["state"] = "recover"
 		tn["timer"] = 0.0
+		if _world_audio != null:
+			_world_audio.play_world_sfx_3d("land_heavy", hit_pos, -6.5, false)
 		return {"hit": true, "killed": false, "dist": best_t, "pos": hit_pos, "target": "Blight Tendril"}
 	return {"hit": false}
 
@@ -479,6 +497,8 @@ func _step_tendril_spawning(delta: float, p_world: Vector3, bid: int) -> void:
 	var d := randf_range(9.0, 18.0)
 	var wx := p_world.x + cos(ang) * d
 	var wz := p_world.z + sin(ang) * d
+	if _too_close_to_structure(wx, wz, 10.0):
+		return
 	var tsp := _sampler.sample_point(wx, wz)
 	if BLIGHT_BIOMES.has(int(tsp.get("biome_id", -1))):
 		spawn_blight_tendril(Vector3(wx, _sampler.get_height(wx, wz), wz))
