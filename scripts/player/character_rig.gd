@@ -768,22 +768,21 @@ func _attach_chest_flashlight_socket() -> void:
 	cradle.position = Vector3(0.0, 0.0, 0.004)
 	torch_root.add_child(cradle)
 
-	# Single-flashlight rule: mount the exact same clip-on USFS signal_flashlight.gltf upright
-	# with its built-in rear wire clip seated flush against the shoulder strap bracket!
+	# Single-flashlight rule: mount the same box lantern scaled to shoulder-cradle proportions
+	# with its rear housing seated flush against the strap clamp and lens aimed forward (+Z).
 	_chest_torch_lens_mat = ForestMaterials.build_emissive_material(Color(1.0, 0.94, 0.82), 4.2).duplicate() as StandardMaterial3D
-	var tps: PackedScene = ResourceLoader.load("res://assets/models/props_hd/signal_flashlight/signal_flashlight.gltf") as PackedScene
+	var tps: PackedScene = ResourceLoader.load("res://assets/models/props_hd/vintage_flashlight/vintage_flashlight.gltf") as PackedScene
 	if tps != null:
 		var stowed_torch: Node3D = tps.instantiate() as Node3D
-		stowed_torch.name = "StowedSignalTorch"
-		# Bottom sits at y=0, clip at z=-0.020, lens at z=+0.020 pointing straight forward (+Z model)
-		stowed_torch.position = Vector3(0.0, -0.055, 0.028)
-		stowed_torch.scale = Vector3.ONE * 0.88
+		stowed_torch.name = "StowedFieldLantern"
+		stowed_torch.position = Vector3(0.0, -0.024, 0.064)
+		stowed_torch.scale = Vector3.ONE * 0.36
 		apply_torch_lens_material(stowed_torch, _chest_torch_lens_mat)
 		torch_root.add_child(stowed_torch)
 
 	_shoulder_lens_anchor = Node3D.new()
 	_shoulder_lens_anchor.name = "ShoulderLensOrigin"
-	_shoulder_lens_anchor.position = Vector3(0.0, -0.018, 0.055)
+	_shoulder_lens_anchor.position = Vector3(0.0, 0.014, 0.120)
 	torch_root.add_child(_shoulder_lens_anchor)
 
 	# Store torch_root visibility node via bone-attachment lookup cleanly
