@@ -49,8 +49,8 @@ func _init(p_seed: int = 4041994, p_world_size: float = WorldBlueprint.WORLD_SIZ
 		"date": "SAT, OCT 24, 1998",
 		"time": "17:42",
 		"weather": "HEAVY RAIN",
-		"title": "KM 0 ROLLOVER — HAMMER-1",
-		"body": "Watch crystal cracked at 17:42. Two minutes earlier, Sgt. Cal Miller signed off Yakima roll-call on 148.42 MHz — then our cab speaker answered back with one dull click instead of two. Then the downed line whipped across the bumper.\n\nCpl. Elena Reyes, Spc. Tomas Chen, and Sgt. Miller are gone. I'm the last one walking.\n\nDistrict 4 feels wrong. Need to strip what's left in the troop bay, keep warm, and trace why a dead valley kept answering Yakima's checks. Three ridge repeaters feed Station HF-01 in the north bowl — or I find a way back out over the mountain gate."
+		"title": "KM 0 CRASH — BLACKWOOD PERIMETER",
+		"body": "Watch shattered at 17:42. Sgt. Miller didn't swerve for a downed tree — something pale and ten feet tall stepped straight into our high beams.\n\nCpl. Reyes, Spc. Chen, and Sgt. Miller are dead inside the wreck. Command sent HAMMER-1 here blind under a 'relay outage' cover order, yet the highway signs have been painted over with quarantine stencils and a wet smell of formaldehyde hangs in the pines.\n\nEmergency radio band 148.42 MHz is looping an automated containment alert from 'Site Blackwood.' Need to salvage the bay, reach the three perimeter relays, and find out what broke loose beneath Station HF-01 — or force my way past the north gate."
 	})
 
 
