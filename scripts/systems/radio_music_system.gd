@@ -65,6 +65,7 @@ var _radio_click_player: AudioStreamPlayer
 var _squelch_clips: Array[AudioStream] = []
 var _hum_clips: Array[AudioStream] = []
 var _click_clip: AudioStream = null
+var _click_followup_t: float = 0.0
 
 var _music_deck_a: AudioStreamPlayer
 var _music_deck_b: AudioStreamPlayer
@@ -411,14 +412,15 @@ func _play_click_pattern(clicks: int) -> void:
 	_radio_click_player.pitch_scale = 0.88 if clicks == 1 else 1.04
 	_radio_click_player.play()
 	if clicks >= 2:
-		get_tree().create_timer(0.16).timeout.connect(func():
-			if is_instance_valid(_radio_click_player) and _click_clip != null:
-				_radio_click_player.pitch_scale = 1.08
-				_radio_click_player.play()
-		)
+		_click_followup_t = 0.16
 
 
 func _physics_process(delta: float) -> void:
+	if _click_followup_t > 0.0:
+		_click_followup_t -= delta
+		if _click_followup_t <= 0.0 and is_instance_valid(_radio_click_player) and _click_clip != null:
+			_radio_click_player.pitch_scale = 1.08
+			_radio_click_player.play()
 	if _inventory == null:
 		return
 
