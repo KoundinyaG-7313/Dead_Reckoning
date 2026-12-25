@@ -289,6 +289,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_apply_camera_mode()
 
 
+func add_camera_impulse(amount: float) -> void:
+	_damage_shake = maxf(_damage_shake, clampf(amount, 0.0, 1.8))
+
+
 func _has_headroom_to_stand() -> bool:
 	var space := get_world_3d().direct_space_state
 	if space == null:

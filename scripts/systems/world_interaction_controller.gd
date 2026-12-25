@@ -432,7 +432,10 @@ func _try_interact_hovered() -> void:
 			var wp := _origin.local_to_world(target_pos)
 			var tname := String(_hovered_target.get_meta("site_name", "Relay Tower"))
 			if _delta_store.activate_relay_tower(sid, wp, tname):
-				if _audio != null:
+				var sp_dir := _world_root.get_node_or_null("WorldSetpieceDirector") as WorldSetpieceDirector if _world_root != null else null
+				if sp_dir != null:
+					sp_dir.trigger_relay_surge(sid, target_pos, tname)
+				elif _audio != null:
 					_audio.play_world_sfx_3d("breaker_throw", target_pos, 3.0)
 				var freq: float = _delta_store.activated_towers[sid]["freq_mhz"]
 				_ui._show_toast("BREAKER LOCKED! %s transmitting at %.2f MHz — valley hum echoing!" % [tname, freq])

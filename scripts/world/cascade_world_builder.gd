@@ -29,6 +29,7 @@ var threats_system: ThreatsSystem
 var weapon_system: WeaponSystem
 var surface_impacts: SurfaceImpactSystem
 var finale_director: FinaleDirector
+var setpiece_director: WorldSetpieceDirector
 var sky3d: Node = null
 var rain_particles: GPUParticles3D
 var snow_particles: GPUParticles3D
@@ -336,6 +337,7 @@ func _setup_phase4_systems(spawn_world: Vector3) -> void:
 	threats_system.name = "ThreatsSystem"
 	add_child(threats_system)
 	threats_system.setup(player, inventory, delta_store, sampler, floating_origin, strain_system, world_audio, radio_music)
+	world_audio.bind_threats_system(threats_system, blueprint)
 
 	weapon_system = WeaponSystem.new()
 	weapon_system.name = "WeaponSystem"
@@ -359,6 +361,11 @@ func _setup_phase4_systems(spawn_world: Vector3) -> void:
 
 	diegetic_ui.bind_late_systems(radio_music, strain_system, threats_system)
 	interaction.bind_late_systems(radio_music, strain_system, finale_director)
+
+	setpiece_director = WorldSetpieceDirector.new()
+	setpiece_director.name = "WorldSetpieceDirector"
+	add_child(setpiece_director)
+	setpiece_director.setup(self, player, delta_store, floating_origin, blueprint, world_audio, radio_music, threats_system, wildlife_system, diegetic_ui)
 
 	player.landed_heavy.connect(func(spd: float):
 		inventory.apply_fall_damage(spd)
