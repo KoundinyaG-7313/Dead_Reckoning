@@ -10,7 +10,8 @@ config_version=5
 
 [application]
 
-config/name="The Detour — Cascade Exclusion Zone"
+config/name="Dead Reckoning — Project Blackwood"
+config/version="2.0.0"
 run/main_scene="res://scenes/StartupLoading.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://assets/ui/app_icon.png"

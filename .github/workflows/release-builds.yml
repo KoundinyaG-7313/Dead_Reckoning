@@ -6,7 +6,7 @@ on:
       tag_name:
         description: "Existing release tag to attach artifacts to"
         required: true
-        default: "v1.1.0"
+        default: "v2.0.0"
   push:
     tags:
       - "v*"
@@ -55,7 +55,7 @@ jobs:
           tar -xJf /tmp/assets_base.tar.xz assets
           rm -f /tmp/assets_base.tar.xz
           git lfs install --local
-          git lfs pull --include="assets/ui/app_icon*,assets/ui/cursor_default.png,assets/ui/trailbridge_loading_bg*"
+          git lfs pull --include="assets/ui/**,assets/audio/ambience/**,assets/audio/body/**,assets/audio/radio/**,assets/audio/sfx/crash/**,assets/audio/sfx/impacts/**,assets/audio/sfx/weapons/**,assets/models/entities/**,assets/models/props_hd/tactical_pack/**,assets/models/wildlife/*_HD.glb,assets/textures/aerial_rocks_02/**,assets/textures/asphalt_01/**,assets/textures/brown_mud_rocks_01/**,assets/textures/decals/**,assets/textures/forest_leaves_02/**,assets/textures/forrest_ground_01/**,assets/textures/impacts/**"
           df -h
 
       - name: Download Godot 4.8-stable + export templates
@@ -224,7 +224,7 @@ jobs:
           7z x assets_base.tar "assets" -y | Out-Null
           Remove-Item -Force assets_base.tar.xz, assets_base.tar
           git lfs install --local
-          git lfs pull --include="assets/ui/app_icon*,assets/ui/cursor_default.png,assets/ui/trailbridge_loading_bg*"
+          git lfs pull --include="assets/ui/**,assets/audio/ambience/**,assets/audio/body/**,assets/audio/radio/**,assets/audio/sfx/crash/**,assets/audio/sfx/impacts/**,assets/audio/sfx/weapons/**,assets/models/entities/**,assets/models/props_hd/tactical_pack/**,assets/models/wildlife/*_HD.glb,assets/textures/aerial_rocks_02/**,assets/textures/asphalt_01/**,assets/textures/brown_mud_rocks_01/**,assets/textures/decals/**,assets/textures/forest_leaves_02/**,assets/textures/forrest_ground_01/**,assets/textures/impacts/**"
 
       - name: Install NSIS, Godot 4.8-stable, and Windows templates
         shell: pwsh
@@ -315,7 +315,7 @@ jobs:
           tar -xJf /tmp/assets_base.tar.xz assets
           rm -f /tmp/assets_base.tar.xz
           git lfs install --local
-          git lfs pull --include="assets/ui/app_icon*,assets/ui/cursor_default.png,assets/ui/trailbridge_loading_bg*"
+          git lfs pull --include="assets/ui/**,assets/audio/ambience/**,assets/audio/body/**,assets/audio/radio/**,assets/audio/sfx/crash/**,assets/audio/sfx/impacts/**,assets/audio/sfx/weapons/**,assets/models/entities/**,assets/models/props_hd/tactical_pack/**,assets/models/wildlife/*_HD.glb,assets/textures/aerial_rocks_02/**,assets/textures/asphalt_01/**,assets/textures/brown_mud_rocks_01/**,assets/textures/decals/**,assets/textures/forest_leaves_02/**,assets/textures/forrest_ground_01/**,assets/textures/impacts/**"
 
       - name: Download Godot 4.8-stable (arm64) + macOS export template
         run: |
