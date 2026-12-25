@@ -9,6 +9,85 @@ static func build(root: Node3D, site: Dictionary, assets: CascadeAssetBank, flic
 	var sub: String = String(site.get("subtype", "survey_cairn"))
 
 	match sub:
+		"trail_cairn":
+			AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "CairnRockA", Vector3(0.0, -0.18, 0.0), Vector3(0.0, 0.4, 0.0), Vector3.ONE * 0.72)
+			AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "CairnRockB", Vector3(0.04, 0.34, -0.02), Vector3(0.1, 1.8, -0.08), Vector3.ONE * 0.44)
+			var stake := LandmarkGeometry.make_cyl(0.045, 1.55, assets.mat_creosote)
+			stake.position = Vector3(0.46, 0.72, 0.12)
+			root.add_child(stake)
+			LandmarkCollision.attach_box_col(root, stake.position, Vector3(0.10, 1.55, 0.10), Vector3.ZERO)
+			var arrow_arm := LandmarkGeometry.make_box(Vector3(0.08, 0.14, 0.66), assets.mat_plank)
+			arrow_arm.position = Vector3(0.46, 1.38, 0.34)
+			root.add_child(arrow_arm)
+			var flag_mat := ForestMaterials.build_emissive_material(Color(0.95, 0.32, 0.10), 0.9)
+			var ribbon := LandmarkGeometry.make_box(Vector3(0.04, 0.24, 0.16), flag_mat)
+			ribbon.position = Vector3(0.46, 1.24, 0.56)
+			root.add_child(ribbon)
+			EnvironmentalDressing.dress_clearing_perimeter(root, 0.9, 3.6, 5, sid * 19 + 3, false)
+		"milepost_sign":
+			var mp := LandmarkGeometry.make_box(Vector3(0.14, 2.05, 0.14), assets.mat_creosote)
+			mp.position = Vector3(0.0, 0.98, 0.0)
+			root.add_child(mp)
+			LandmarkCollision.attach_box_col(root, mp.position, Vector3(0.18, 2.05, 0.18), Vector3.ZERO)
+			var board_mat := StandardMaterial3D.new(); board_mat.albedo_color = Color(0.76, 0.72, 0.60); board_mat.roughness = 0.78
+			var dir_board := LandmarkGeometry.make_box(Vector3(0.06, 0.28, 0.96), board_mat)
+			dir_board.position = Vector3(0.0, 1.72, 0.36)
+			root.add_child(dir_board)
+			var tip := LandmarkGeometry.make_box(Vector3(0.07, 0.22, 0.22), ForestMaterials.build_emissive_material(Color(0.95, 0.36, 0.08), 0.65))
+			tip.position = Vector3(0.0, 1.72, 0.80)
+			tip.rotation = Vector3(PI * 0.25, 0.0, 0.0)
+			root.add_child(tip)
+			var refl := LandmarkGeometry.make_box(Vector3(0.18, 0.10, 0.18), ForestMaterials.build_emissive_material(Color(1.0, 0.58, 0.14), 1.6))
+			refl.position = Vector3(0.0, 1.40, 0.0)
+			root.add_child(refl)
+			AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "MileRock", Vector3(-0.42, -0.18, 0.28), Vector3(0.0, 1.1, 0.0), Vector3.ONE * 0.52)
+			EnvironmentalDressing.dress_clearing_perimeter(root, 0.8, 3.8, 6, sid * 23 + 5, false)
+		"fallen_patrol":
+			AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "PatrolCrate", Vector3(-0.65, 0.0, -0.55), Vector3(0.0, 0.52, 0.0), Vector3.ONE * 0.72)
+			AssetPlacement.place_gltf(AssetPlacement.PROPS_BASE + "ammo_box/ammo_box.gltf", root, "PatrolAmmo", Vector3(0.45, 0.02, -0.35), Vector3(0.0, -0.6, 0.0), Vector3.ONE * 1.15)
+			LandmarkCollision.tag_interactable(root, Vector3(0.45, 0.16, -0.35), Vector3(0.55, 0.38, 0.45), "pickup", "Salvage Patrol Ammo & Flares", {"pickup_id": "pat_flare_%d" % sid, "loot_kind": "flare"})
+			AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "vintage_flashlight/vintage_flashlight.gltf", root, "PatrolTorch", Vector3(0.18, 0.04, 0.55), Vector3(0.0, 0.9, PI * 0.5), Vector3.ONE)
+			var bl_grad := Gradient.new()
+			bl_grad.offsets = PackedFloat32Array([0.0, 0.45, 0.82, 1.0])
+			bl_grad.colors = PackedColorArray([Color(0.22, 0.015, 0.015, 0.84), Color(0.28, 0.025, 0.02, 0.62), Color(0.20, 0.02, 0.02, 0.18), Color(0.18, 0.02, 0.02, 0.0)])
+			var bl_tex := GradientTexture2D.new()
+			bl_tex.gradient = bl_grad; bl_tex.fill = GradientTexture2D.FILL_RADIAL
+			bl_tex.fill_from = Vector2(0.5, 0.5); bl_tex.fill_to = Vector2(1.0, 0.5); bl_tex.width = 64; bl_tex.height = 64
+			var blood_q := MeshInstance3D.new()
+			var bqm := QuadMesh.new(); bqm.size = Vector2(1.55, 1.35)
+			blood_q.mesh = bqm; blood_q.rotation.x = -PI * 0.5; blood_q.position = Vector3(1.15, 0.035, 1.45)
+			var bmat := StandardMaterial3D.new(); bmat.albedo_texture = bl_tex; bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; bmat.roughness = 0.22
+			blood_q.material_override = bmat
+			root.add_child(blood_q)
+			EnvironmentalDressing.dress_clearing_perimeter(root, 1.6, 4.8, 6, sid * 29 + 7, false)
+		"log_pile_marker":
+			StructuralDetails.place_hd_log_pile(root, "TrailLogs", Vector3(0.0, 0.0, 0.0), 0.15, assets)
+			AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_axe_02/wooden_axe_02.gltf", root, "TrailAxe", Vector3(0.65, 0.34, 0.45), Vector3(0.25, 0.6, 1.08), Vector3.ONE)
+			AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "russian_food_cans_01/russian_food_cans_01.gltf", root, "TrailCans", Vector3(-0.78, 0.02, 0.95), Vector3.ZERO, Vector3.ONE)
+			LandmarkCollision.tag_interactable(root, Vector3(-0.78, 0.16, 0.95), Vector3(0.55, 0.35, 0.55), "pickup", "Take Worker Rations", {"pickup_id": "log_rat_%d" % sid, "loot_kind": "ration"})
+			var blaze_p := LandmarkGeometry.make_box(Vector3(0.12, 1.35, 0.12), assets.mat_creosote)
+			blaze_p.position = Vector3(1.15, 0.65, 0.85)
+			root.add_child(blaze_p)
+			var paint := LandmarkGeometry.make_box(Vector3(0.14, 0.24, 0.04), ForestMaterials.build_emissive_material(Color(0.95, 0.44, 0.08), 0.75))
+			paint.position = Vector3(1.15, 1.05, 0.92)
+			root.add_child(paint)
+			EnvironmentalDressing.dress_clearing_perimeter(root, 1.5, 4.5, 6, sid * 31 + 11, false)
+		"road_flare_remnant":
+			var fcyl := LandmarkGeometry.make_cyl(0.028, 0.28, ForestMaterials.build_emissive_material(Color(1.0, 0.16, 0.08), 5.4))
+			fcyl.position = Vector3(0.0, 0.03, 0.0)
+			fcyl.rotation = Vector3(PI * 0.5, 0.45, 0.0)
+			root.add_child(fcyl)
+			var fl_lt := OmniLight3D.new()
+			fl_lt.position = Vector3(0.0, 0.26, 0.0)
+			fl_lt.light_color = Color(1.0, 0.18, 0.10)
+			fl_lt.light_energy = 1.65
+			fl_lt.omni_range = 13.0
+			fl_lt.shadow_enabled = false
+			root.add_child(fl_lt)
+			flickers.append({"light": fl_lt, "base": 1.65, "speed": 5.2, "phase": float(sid) * 0.7})
+			AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "medical_box/medical_box.gltf", root, "RemnantMed", Vector3(0.62, 0.03, 0.35), Vector3(0.0, -0.5, 0.0), Vector3.ONE * 0.95)
+			LandmarkCollision.tag_interactable(root, Vector3(0.62, 0.16, 0.35), Vector3(0.55, 0.35, 0.45), "pickup", "Take Dropped Medkit", {"pickup_id": "flare_med_%d" % sid, "loot_kind": "medkit"})
+			EnvironmentalDressing.dress_clearing_perimeter(root, 1.0, 3.8, 5, sid * 37 + 13, false)
 		"survey_cairn":
 			AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "CairnBase", Vector3(0.0, -0.15, 0.0), Vector3(0.0, 0.5, 0.0), Vector3.ONE * 1.1)
 			StructuralDetails.place_hd_trail_sign(root, "SurveyMarkerPost", Vector3(0.8, 0.0, 0.2), 0.6, assets)

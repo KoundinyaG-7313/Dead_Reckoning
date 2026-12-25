@@ -454,11 +454,16 @@ static func get_body_vignette_for_site(site: Dictionary) -> Dictionary:
 			if sid % 4 == 2:
 				idx = 5 # body_surveyor_culvert
 		WorldBlueprint.StructureKind.ISOLATED_DISCOVERY:
-			if sid % 3 == 1:
+			if sub == "fallen_patrol":
+				idx = [3, 0, 1, 5][sid % 4]
+			elif sid % 2 == 1:
 				idx = 2 # body_evac_treeline
 
 	if idx < 0 or idx >= BODY_VIGNETTES.size():
 		return {}
 	var v: Dictionary = (BODY_VIGNETTES[idx] as Dictionary).duplicate(true)
+	if kind == WorldBlueprint.StructureKind.ISOLATED_DISCOVERY:
+		# Open-ground discoveries have no wall behind the body; always use grounded curled pose
+		v["pose"] = "curled_ground"
 	v["pickup_id"] = "body_v_%s_%d" % [String(v["id"]), sid]
 	return v
