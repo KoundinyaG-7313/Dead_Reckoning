@@ -345,19 +345,19 @@ func _place_structures() -> void:
 	var relay_subs: Array[String] = ["ridge_lattice", "cliff_dish", "bunkered_repeater"]
 	for i in range(28):
 		var best_p: Vector2 = _sample_site_pos(HALF_WORLD * 0.84, 5200.0, 0.42, 0.88, true)
-		_add_structure(StructureKind.RELAY_TOWER, "Relay_Tower_%02d" % (i + 1), best_p, 24.0, 0.5, -1, -1, relay_subs[i % relay_subs.size()], SiteTier.MAJOR)
+		_add_structure(StructureKind.RELAY_TOWER, "Relay_Tower_%02d" % (i + 1), best_p, 15.0, 0.5, -1, -1, relay_subs[i % relay_subs.size()], SiteTier.MAJOR)
 
 	# 5. 16 Ranger Outposts (mid-tier forestry stations, helipads, weather posts)
 	var outpost_subs: Array[String] = ["forestry_station", "helipad_clearing", "weather_post"]
 	for i in range(16):
 		var op: Vector2 = _sample_site_pos(HALF_WORLD * 0.82, 4600.0, 0.22, 0.78, i % 2 == 0)
-		_add_structure(StructureKind.RANGER_OUTPOST, "RangerOutpost_%02d" % (i + 1), op, 28.0, 0.6, -1, -1, outpost_subs[i % outpost_subs.size()], SiteTier.MAJOR)
+		_add_structure(StructureKind.RANGER_OUTPOST, "RangerOutpost_%02d" % (i + 1), op, 17.0, 0.6, -1, -1, outpost_subs[i % outpost_subs.size()], SiteTier.MAJOR)
 
 	# 6. 24 Forestry Worksites (clearcut landings, portable sawmills, cable yarders)
 	var work_subs: Array[String] = ["clearcut_landing", "portable_sawmill", "cable_yarder", "culvert_crew"]
 	for i in range(24):
 		var wp: Vector2 = _sample_site_pos(HALF_WORLD * 0.82, 3400.0, 0.14, 0.66, false)
-		_add_structure(StructureKind.FORESTRY_WORKSITE, "ForestryWorksite_%02d" % (i + 1), wp, 22.0, 0.4, BiomeRegistry.Id.CLEARCUT_STUMPFIELD if (i % 2 == 0) else -1, -1, work_subs[i % work_subs.size()], SiteTier.MAJOR)
+		_add_structure(StructureKind.FORESTRY_WORKSITE, "ForestryWorksite_%02d" % (i + 1), wp, 15.0, 0.4, BiomeRegistry.Id.CLEARCUT_STUMPFIELD if (i % 2 == 0) else -1, -1, work_subs[i % work_subs.size()], SiteTier.MAJOR)
 
 	# 7. 8 Sub-Surface Tunnel Networks (4 linked portals each = 32 portals)
 	var tunnel_subs: Array[String] = ["culvert_bunker", "rail_bore", "utility_hatch"]
@@ -393,7 +393,7 @@ func _place_structures() -> void:
 	var camp_subs: Array[String] = ["survey_tent", "decoy_beacon", "hunter_leanto", "evac_camp"]
 	for i in range(200):
 		var cp: Vector2 = _sample_site_pos(HALF_WORLD * 0.85, 1100.0, 0.05, 0.78, false)
-		_add_structure(StructureKind.CAMPSITE_OR_DECOY, "FieldCamp_%03d" % (i + 1), cp, 11.5, 0.0, -1, -1, camp_subs[i % camp_subs.size()], SiteTier.MINOR)
+		_add_structure(StructureKind.CAMPSITE_OR_DECOY, "FieldCamp_%03d" % (i + 1), cp, 8.5, 0.0, -1, -1, camp_subs[i % camp_subs.size()], SiteTier.MINOR)
 
 	# 10. Hidden Emergency Survey Cache (Finale) >= 22km from crash site in high-anomaly sector
 	var fin_best := Vector2(-crash_x, -crash_z * 0.9)

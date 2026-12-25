@@ -52,10 +52,16 @@ var _flash_t: float = 0.0
 var _flash_frames: int = 0
 var _tracer_t: float = 0.0
 var _tracer_frames: int = 0
+var _tracer_start: Vector3 = Vector3.ZERO
+var _tracer_end: Vector3 = Vector3.ZERO
+var _tracer_elapsed: float = 0.0
+var _smoke_t: float = 0.0
 
 var _muzzle_light: OmniLight3D
 var _muzzle_flash_mi: MeshInstance3D
 var _muzzle_flash_mat: StandardMaterial3D
+var _smoke_mi: MeshInstance3D
+var _smoke_mat: StandardMaterial3D
 var _tracer_mi: MeshInstance3D
 var _tracer_mat: StandardMaterial3D
 var _spark_mi: MeshInstance3D
@@ -124,19 +130,43 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_wild: Wildli
 	_muzzle_flash_mat.billboard_keep_scale = true
 	_muzzle_flash_mi = MeshInstance3D.new()
 	var mf_quad := QuadMesh.new()
-	mf_quad.size = Vector2(0.30, 0.30)
+	mf_quad.size = Vector2(0.22, 0.22)
 	_muzzle_flash_mi.mesh = mf_quad
 	_muzzle_flash_mi.material_override = _muzzle_flash_mat
 	_muzzle_flash_mi.visible = false
 	add_child(_muzzle_flash_mi)
 
+	var sm_grad := Gradient.new()
+	sm_grad.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	sm_grad.colors = PackedColorArray([Color(0.76, 0.75, 0.72, 0.34), Color(0.62, 0.62, 0.60, 0.14), Color(0.5, 0.5, 0.5, 0.0)])
+	var sm_tex := GradientTexture2D.new()
+	sm_tex.gradient = sm_grad
+	sm_tex.fill = GradientTexture2D.FILL_RADIAL
+	sm_tex.fill_from = Vector2(0.5, 0.5)
+	sm_tex.fill_to = Vector2(1.0, 0.5)
+	sm_tex.width = 64; sm_tex.height = 64
+	_smoke_mat = StandardMaterial3D.new()
+	_smoke_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_smoke_mat.albedo_texture = sm_tex
+	_smoke_mat.albedo_color = Color(0.82, 0.80, 0.76, 0.32)
+	_smoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_smoke_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_smoke_mat.billboard_keep_scale = true
+	_smoke_mi = MeshInstance3D.new()
+	var sm_q := QuadMesh.new(); sm_q.size = Vector2(0.32, 0.32)
+	_smoke_mi.mesh = sm_q
+	_smoke_mi.material_override = _smoke_mat
+	_smoke_mi.visible = false
+	add_child(_smoke_mi)
+
 	_tracer_mat = StandardMaterial3D.new()
 	_tracer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_tracer_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_tracer_mat.albedo_color = Color(1.0, 0.86, 0.48, 0.95)
+	_tracer_mat.albedo_color = Color(1.0, 0.84, 0.48, 0.62)
 	_tracer_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_tracer_mi = MeshInstance3D.new()
-	var t_box := BoxMesh.new(); t_box.size = Vector3(0.022, 0.022, 1.0)
+	# Fast compact ballistic streak pellet (1.4m long, NOT a continuous 65m laser beam!)
+	var t_box := BoxMesh.new(); t_box.size = Vector3(0.008, 0.008, 1.4)
 	_tracer_mi.mesh = t_box
 	_tracer_mi.material_override = _tracer_mat
 	_tracer_mi.visible = false
@@ -241,11 +271,26 @@ func _process(delta: float) -> void:
 			_muzzle_light.visible = show_flash
 	if _tracer_t > 0.0 or _tracer_frames > 0:
 		_tracer_t = maxf(0.0, _tracer_t - delta)
+		_tracer_elapsed += delta
 		_tracer_frames = maxi(0, _tracer_frames - 1)
 		var show_tracer: bool = (_tracer_t > 0.0 or _tracer_frames > 0)
-		if not show_tracer:
+		if show_tracer and _tracer_mi != null:
+			var t_frac: float = clampf(_tracer_elapsed / 0.085, 0.05, 0.95)
+			var seg_v: Vector3 = _tracer_end - _tracer_start
+			var seg_len: float = seg_v.length()
+			var travel: float = minf(seg_len, maxf(1.8, seg_len * t_frac))
+			_tracer_mi.global_position = _tracer_start + seg_v.normalized() * travel
+			_tracer_mi.look_at(_tracer_end, Vector3.UP)
+		elif not show_tracer:
 			if _tracer_mi != null: _tracer_mi.visible = false
 			if _spark_mi != null: _spark_mi.visible = false
+	if _smoke_t > 0.0 and _smoke_mi != null:
+		_smoke_t = maxf(0.0, _smoke_t - delta)
+		_smoke_mi.global_position += Vector3(0.0, delta * 0.45, 0.0)
+		var sk: float = lerpf(1.9, 0.65, _smoke_t / 0.42)
+		_smoke_mi.scale = Vector3(sk, sk, sk)
+		_smoke_mat.albedo_color.a = clampf((_smoke_t / 0.42) * 0.34, 0.0, 0.34)
+		_smoke_mi.visible = _smoke_t > 0.0
 	if _hit_marker_t > 0.0:
 		_hit_marker_t -= delta
 		if _hit_x_lbl != null:
@@ -321,10 +366,15 @@ func try_fire() -> void:
 		_muzzle_light.visible = true
 	if _muzzle_flash_mi != null:
 		_muzzle_flash_mi.global_position = muzzle_pos
-		var mf_s: float = randf_range(0.85, 1.25) * (1.15 if wid == "rifle" else 0.72)
+		var mf_s: float = randf_range(0.82, 1.18) * (1.05 if wid == "rifle" else 0.72)
 		_muzzle_flash_mi.scale = Vector3(mf_s, mf_s, mf_s)
 		_muzzle_flash_mi.visible = true
-	_flash_t = 0.095
+	if _smoke_mi != null:
+		_smoke_mi.global_position = muzzle_pos + dir * 0.14
+		_smoke_mi.scale = Vector3(0.65, 0.65, 0.65)
+		_smoke_mi.visible = true
+		_smoke_t = 0.42
+	_flash_t = 0.065
 	_flash_frames = 2
 	_player._pitch = clampf(_player._pitch + deg_to_rad(float(sp["recoil_p"])), deg_to_rad(-82.0), deg_to_rad(80.0))
 	_player._yaw += deg_to_rad(randf_range(-float(sp["recoil_y"]), float(sp["recoil_y"])))
@@ -359,15 +409,17 @@ func try_fire() -> void:
 				_spark_mi.global_position = end_p
 				_spark_mi.visible = true
 
-	var t_start := muzzle_pos
-	var seg := end_p - t_start
-	var slen := minf(seg.length(), 65.0)
-	if slen > 0.2 and _tracer_mi != null:
-		_tracer_mi.scale = Vector3(1.0, 1.0, slen)
-		_tracer_mi.global_position = t_start + seg.normalized() * (slen * 0.5)
-		_tracer_mi.look_at(end_p, Vector3.UP)
+	var seg := end_p - muzzle_pos
+	var slen := seg.length()
+	if slen > 1.2 and _tracer_mi != null:
+		_tracer_start = muzzle_pos
+		_tracer_end = muzzle_pos + seg.normalized() * minf(slen, 48.0)
+		_tracer_elapsed = 0.025
+		_tracer_mi.scale = Vector3(1.0, 1.0, 1.0)
+		_tracer_mi.global_position = _tracer_start + seg.normalized() * minf(slen * 0.35, 6.5)
+		_tracer_mi.look_at(_tracer_end, Vector3.UP)
 		_tracer_mi.visible = true
-		_tracer_t = 0.095
+		_tracer_t = 0.065
 		_tracer_frames = 2
 
 

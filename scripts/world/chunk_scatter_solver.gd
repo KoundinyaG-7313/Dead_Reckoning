@@ -63,36 +63,39 @@ static func solve_chunk_props(
 	var stump_colliders := PackedVector4Array()
 	var total_instances: int = 0
 
-	# 1. Trees & Deadwood Snags (LOD 0 & LOD 1 -> forested skylines out to ~450m)
+	# 1. Trees & Deadwood Snags (LOD 0 & LOD 1 -> natural clumped groves & glades, never an orchard grid!)
 	rng.seed = _chunk_seed(blueprint.world_seed, cx, cz, 101)
 	const TREE_GRID: int = 21 # ~6.1m cells -> up to 441 slots per 128m chunk
 	var tree_cell: float = CHUNK_SIZE / float(TREE_GRID)
 	for gz in range(TREE_GRID):
 		for gx in range(TREE_GRID):
-			var lx: float = (float(gx) + rng.randf_range(0.16, 0.84)) * tree_cell
-			var lz: float = (float(gz) + rng.randf_range(0.16, 0.84)) * tree_cell
+			var lx: float = (float(gx) + rng.randf_range(0.04, 0.96)) * tree_cell
+			var lz: float = (float(gz) + rng.randf_range(0.04, 0.96)) * tree_cell
 			var gi: int = _grid_index(lx, lz, grid, stride, step)
 			var site_w: float = site_weights[gi]
-			if site_w > 0.88:
+			if site_w > 0.92:
 				continue
-			if site_w > 0.65 and rng.randf() < (site_w - 0.65) * 2.4:
+			if site_w > 0.72 and rng.randf() < (site_w - 0.72) * 3.8:
 				continue
 			var rkind: int = road_kinds[gi]
 			var rdist: float = road_dists[gi]
-			if rkind >= 0 and rdist < road_hws[gi] + (2.7 if rkind == WorldBlueprint.RouteKind.HIGHWAY_PAVED else 2.2):
+			if rkind >= 0 and rdist < road_hws[gi] + (2.7 if rkind == WorldBlueprint.RouteKind.HIGHWAY_PAVED else 2.0):
 				continue
-			if power_dists[gi] < 6.8:
+			if power_dists[gi] < 6.4:
 				continue
-			if riv_dists[gi] < riv_hws[gi] + 1.8:
+			if riv_dists[gi] < riv_hws[gi] + 1.6:
 				continue
 			var nrm: Vector3 = normals[gi]
 			if nrm.y < 0.68:
 				continue
 
+			var wx_t: float = x0 + lx
+			var wz_t: float = z0 + lz
+			var grove_mod: float = clampf(0.55 + 0.42 * sin(wx_t * 0.028 + wz_t * 0.017) + 0.30 * cos(wx_t * 0.052 - wz_t * 0.039) + 0.28 * sin(wx_t * 0.095 + wz_t * 0.078), 0.18, 1.48)
 			var bid: int = biome_ids[gi]
 			var spec: Dictionary = BiomeRegistry.get_spec(bid)
 			var density: float = float(spec["tree_density"])
-			if rng.randf() > density * 0.88:
+			if rng.randf() > density * 0.88 * grove_mod:
 				continue
 
 			var species: String = _pick_tree_species(bid, rng)
@@ -127,7 +130,7 @@ static func solve_chunk_props(
 			var lx: float = (float(gx) + rng.randf_range(0.15, 0.85)) * rock_cell
 			var lz: float = (float(gz) + rng.randf_range(0.15, 0.85)) * rock_cell
 			var gi: int = _grid_index(lx, lz, grid, stride, step)
-			if site_weights[gi] > 0.60:
+			if site_weights[gi] > 0.82:
 				continue
 			if road_kinds[gi] >= 0 and road_dists[gi] < road_hws[gi] + (3.6 if road_kinds[gi] == WorldBlueprint.RouteKind.HIGHWAY_PAVED else 2.2):
 				continue
@@ -235,18 +238,18 @@ static func solve_chunk_props(
 				variants[v_idx].append(Transform3D(basis, Vector3(lx, y - 0.04, lz)))
 				total_instances += 1
 
-		# 4c. Woodland Ferns, Grass Tufts, Moss & Gravel Pebbles (26x26 = 676 slots/chunk)
+		# 4c. Woodland Ferns, Grass Tufts, Moss & Gravel Pebbles (34x34 = 1,156 slots/chunk, organic clusters!)
 		rng.seed = _chunk_seed(blueprint.world_seed, cx, cz, 521)
-		const GRASS_GRID: int = 26
+		const GRASS_GRID: int = 34
 		var grass_cell: float = CHUNK_SIZE / float(GRASS_GRID)
 		for gz in range(GRASS_GRID):
 			for gx in range(GRASS_GRID):
-				var lx: float = (float(gx) + rng.randf_range(0.08, 0.92)) * grass_cell
-				var lz: float = (float(gz) + rng.randf_range(0.08, 0.92)) * grass_cell
+				var lx: float = (float(gx) + rng.randf_range(0.03, 0.97)) * grass_cell
+				var lz: float = (float(gz) + rng.randf_range(0.03, 0.97)) * grass_cell
 				var gi: int = _grid_index(lx, lz, grid, stride, step)
-				if site_weights[gi] > 0.992:
+				if site_weights[gi] > 0.96:
 					continue
-				if site_weights[gi] > 0.78 and rng.randf() < (site_weights[gi] - 0.78) * 2.2:
+				if site_weights[gi] > 0.86 and rng.randf() < (site_weights[gi] - 0.86) * 5.0:
 					continue
 				var rkind: int = road_kinds[gi]
 				var rdist: float = road_dists[gi]
@@ -266,15 +269,19 @@ static func solve_chunk_props(
 				if riv_dists[gi] < riv_hws[gi] + 0.8:
 					continue
 
+				var wx_g: float = x0 + lx
+				var wz_g: float = z0 + lz
+				var clump_g: float = clampf(0.68 + 0.36 * sin(wx_g * 0.08 + wz_g * 0.05) + 0.24 * cos(wx_g * 0.14 - wz_g * 0.11), 0.30, 1.35)
 				var bid: int = biome_ids[gi]
 				var spec: Dictionary = BiomeRegistry.get_spec(bid)
 				var ug: float = float(spec["undergrowth"])
-				if rng.randf() > maxf(0.14, ug * 0.92):
+				if rng.randf() > maxf(0.22, ug * 0.94 * clump_g):
 					continue
 
 				var bkey: String = "grass"
 				if ug < 0.25:
-					bkey = "pebble" if rng.randf() < 0.7 else "branch"
+					var dr: float = rng.randf()
+					bkey = "pebble" if dr < 0.42 else ("grass" if dr < 0.78 else "branch")
 				else:
 					var groll: float = rng.randf()
 					if groll < 0.36:

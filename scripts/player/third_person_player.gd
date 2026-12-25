@@ -465,7 +465,7 @@ func _update_camera_and_flashlight(delta: float, horiz_speed: float, is_sprintin
 		var stride_fwd: float = (sin(_bob_phase) * (0.028 if is_sprinting else 0.012) * minf(1.0, mv_scale) if horiz_speed > 0.25 else 0.0) * bob_mul
 		var base_anchor: Vector3 = Vector3(0.24, -0.14, -0.49)
 		if _held_item_id == "flashlight":
-			base_anchor = Vector3(0.26, -0.16, -0.52)
+			base_anchor = Vector3(0.24, -0.26, -0.44)
 		elif is_ads:
 			base_anchor = Vector3(0.0, -0.068, -0.34) if _held_item_id == "rifle" else Vector3(0.0, -0.056, -0.38)
 		var tgt_anchor := base_anchor + Vector3(

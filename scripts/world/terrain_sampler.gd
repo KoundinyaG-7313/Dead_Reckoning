@@ -376,14 +376,21 @@ func _eval_site_list(x: float, z: float, list: Array) -> Dictionary:
 	var best_y: float = 0.0
 	var best_biome: int = -1
 	var p := Vector2(x, z)
+	var edge_noise: float = blueprint.noise_micro.get_noise_2d(x * 0.085, z * 0.085)
 	for site in list:
 		if int(site.get("kind", -1)) == WorldBlueprint.StructureKind.BRIDGE:
 			continue
 		var rad: float = float(site["radius"])
 		var sp := Vector2(site["pos"].x, site["pos"].z)
-		var d: float = p.distance_to(sp)
-		if d < rad * 1.65:
-			var w: float = 1.0 - smoothstep(rad * 0.62, rad * 1.62, d)
+		var dv: Vector2 = p - sp
+		var d: float = dv.length()
+		var ang: float = atan2(dv.y, dv.x)
+		# Organic noise-warped clearing lobe instead of a rigid circular pancake!
+		var warp: float = 1.0 + 0.24 * sin(ang * 3.0 + float(sp.x) * 0.11) + 0.16 * cos(ang * 5.0 - float(sp.y) * 0.07) + edge_noise * 0.30
+		var eff_outer: float = rad * 1.12 * clampf(warp, 0.72, 1.38)
+		var eff_inner: float = rad * 0.44
+		if d < eff_outer:
+			var w: float = 1.0 - smoothstep(eff_inner, eff_outer, d)
 			if w > best_w:
 				best_w = w
 				best_y = float(site["pos"].y)

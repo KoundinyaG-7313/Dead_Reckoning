@@ -11,7 +11,7 @@ const LOOPING_CLIPS: Array[String] = [
 # Real sourced CC0 3D models already in assets/models/props_hd & props
 # rot_3p / rot_fp orient each prop naturally in the palm (3P) and viewmodel (FP)
 const HELD_MODEL_SPECS: Dictionary = {
-	"flashlight": {"path": "res://assets/models/props_hd/vintage_flashlight/vintage_flashlight.gltf", "size": 0.24, "rot_3p": Vector3(0.0, PI, 0.0), "rot_fp": Vector3(0.02, PI + 0.06, 0.0), "off_3p": Vector3(0.0, 0.02, 0.04)},
+	"flashlight": {"path": "res://assets/models/props_hd/vintage_flashlight/vintage_flashlight.gltf", "size": 0.24, "rot_3p": Vector3(0.0, PI, 0.0), "rot_fp": Vector3(-0.04, PI + 0.04, 0.0), "off_3p": Vector3(0.0, 0.02, 0.04)},
 	"ration": {"path": "res://assets/models/props_hd/russian_food_cans_01/russian_food_cans_01.gltf", "size": 0.14, "rot_3p": Vector3(0.0, 0.4, 0.0), "rot_fp": Vector3(0.15, 0.5, 0.0), "off_3p": Vector3(0.0, 0.02, 0.02)},
 	"water": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.0, PI, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
 	"canteen": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.0, PI, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
@@ -255,8 +255,8 @@ func set_held_item(item_id: String, force_reset: bool = true) -> void:
 	var prop: Node3D = build_held_item_mesh(item_id, false)
 	if prop != null:
 		if item_id == "rifle" and _back_rifle_mount != null:
-			# Carry 7.62mm rifle neatly slung diagonally across the back over the tactical pack in 3P!
-			prop.rotation = Vector3(0.0, 0.0, -0.68)
+			# Pivot maps rifle barrel to +Z -> pitch around X by +PI/2 so BARREL points UP (stock down beside pack side!)
+			prop.rotation = Vector3(PI * 0.5 - 0.08, 0.0, 0.0)
 			_back_rifle_mount.add_child(prop)
 			_back_rifle_mount.visible = not _is_first_person
 			_hand_item_mount.visible = false
@@ -813,8 +813,9 @@ func _attach_bag_mounts() -> void:
 		var spine_inv_r: Transform3D = skeleton.get_bone_global_rest(skeleton.find_bone("spine_03")).affine_inverse()
 		_back_rifle_mount = Node3D.new()
 		_back_rifle_mount.name = "BackRifleSlingMount"
-		_back_rifle_mount.position = spine_inv_r * Vector3(0.09, 1.24, -0.255)
-		_back_rifle_mount.rotation = Vector3(0.08, 0.12, 0.0)
+		# Measured pack outer bounds: X=[-0.146..+0.146], rear Z=-0.282 -> tuck cleanly flush against OUTER webbing edge!
+		_back_rifle_mount.position = spine_inv_r * Vector3(0.172, 1.18, -0.155)
+		_back_rifle_mount.rotation = Vector3(0.0, 0.0, -0.06)
 		_back_rifle_mount.visible = false
 		spine_attach.add_child(_back_rifle_mount)
 		_rucksack_mesh = Node3D.new()
