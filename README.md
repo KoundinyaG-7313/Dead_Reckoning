@@ -5,8 +5,8 @@
 <h1 align="center">Dead Reckoning</h1>
 
 <p align="center">
-  <strong>Project Blackwood · v2.0.0</strong><br />
-  October 24, 1998. No GPS. No cell service. Just rain, timber, a paper map, and something talking on 148.42 MHz.
+  <strong>DETOURS</strong><br />
+  October 24, 1998. No GPS. No cell service. Just rain, timber, and a USGS paper map, but something on 148.42 MHz is calling out.
 </p>
 
 <p align="center">
@@ -37,13 +37,8 @@ The whole basin spans 64 by 64 km of wet Pacific Northwest forest, along with ch
 ## Inside the zone
 
 <p align="center">
-  <img src="Docs/media/clip_cold_open.gif" alt="Cold open inside the wrecked transport" width="49%" />
-  <img src="Docs/media/clip_walk_torch.gif" alt="Walking through wet Cascade forest with a flashlight" width="49%" />
-</p>
-
-<p align="center">
-  <img src="Docs/media/clip_outpost.gif" alt="Approaching a darkened forestry outpost" width="49%" />
-  <img src="Docs/media/clip_tendril_being.gif" alt="Blight tendril and tall figure in the trees" width="49%" />
+  <img src="Docs/media/cold_open_van_cab.jpg" alt="Inside the wrecked cab during the cold open" width="49%" />
+  <img src="Docs/media/crash_site_dispatch.jpg" alt="Transport wreck at Km 0 in the rain" width="49%" />
 </p>
 
 <p align="center">
@@ -59,6 +54,11 @@ The whole basin spans 64 by 64 km of wet Pacific Northwest forest, along with ch
 <p align="center">
   <img src="Docs/media/cabin_stove_cot.jpg" alt="Cabin interior with warm barrel stove and cot" width="49%" />
   <img src="Docs/media/relay_tower_compound.jpg" alt="Radio relay tower compound in blue night mist" width="49%" />
+</p>
+
+<p align="center">
+  <img src="Docs/media/outpost_window_medkit.jpg" alt="Outpost cabin window with a medkit inside" width="49%" />
+  <img src="Docs/media/snow_canteen_pack.jpg" alt="Packing snow into a canteen in twilight forest" width="49%" />
 </p>
 
 <p align="center">
