@@ -97,7 +97,6 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_store: Chunk
 
 	if _audio != null:
 		_audio.force_sheltered = false
-		_audio.play_world_sfx_3d("generator_start", _crash_origin, -10.0)
 
 	_enter_shot(0)
 
@@ -221,13 +220,16 @@ func _build_driving_stage() -> void:
 		vi.rotation.y = -PI * 0.5 # front (-X) faces -Z highway forward!
 		_drive_van.add_child(vi)
 		VehicleWeathering.paint_military_transport(vi)
-	# Seats: Miller driving (-0.47, y=0.34 -> hip on 0.94 cushion!), player passenger (+0.47)
+	# Seats: upright driving posture during Shots 0-1 (Miller driving -0.47, player passenger +0.47)
 	var dummy_squad := [
-		{"id": "drv_m", "outfit": "squad", "pose": "seated_slump", "tag": "Driver", "pickup_id": "cs_d", "loot": "medkit", "obs": ""},
-		{"id": "drv_p", "outfit": "squad", "pose": "seated_slump", "tag": "Passenger", "pickup_id": "cs_p", "loot": "medkit", "obs": ""},
+		{"id": "drv_m", "outfit": "squad", "pose": "seated_drive", "tag": "Driver", "pickup_id": "cs_d", "loot": "medkit", "obs": ""},
+		{"id": "drv_p", "outfit": "squad", "pose": "seated_drive", "tag": "Passenger", "pickup_id": "cs_p", "loot": "medkit", "obs": ""},
 	]
 	PosedBodyBuilder.spawn_posed_body_vignette(_drive_van, Vector3(-0.47, 0.34, -1.32), PI, dummy_squad[0], 90)
-	PosedBodyBuilder.spawn_posed_body_vignette(_drive_van, Vector3(0.47, 0.38, -1.32), PI, dummy_squad[1], 91)
+	var pass_holder := Node3D.new()
+	pass_holder.name = "DrivePassengerDummy"
+	_drive_van.add_child(pass_holder)
+	PosedBodyBuilder.spawn_posed_body_vignette(pass_holder, Vector3(0.47, 0.36, -1.32), PI, dummy_squad[1], 91)
 
 	# Headlights cutting dark rain fog along -Z + green cab glow + roof strobe!
 	for hx in [-0.78, 0.78]:
@@ -338,12 +340,20 @@ func _process(delta: float) -> void:
 			_drive_cam.look_at(_drive_van.global_position + Vector3(0.0, 1.35, -0.4), Vector3.UP)
 			_fade_rect.color.a = clampf(1.0 - (_shot_t / 1.1), 0.0, 1.0)
 		elif _shot_idx == 1:
-			# Clear over-dash moving cab perspective looking past Sgt. Miller down the wet highway!
-			_drive_cam.fov = 56.0
-			_drive_cam.global_position = _drive_van.global_position + Vector3(0.36, 1.56, -1.78)
-			_drive_cam.look_at(_drive_van.global_position + Vector3(lerpf(-0.55, 0.0, u), 1.32, lerpf(-4.0, -24.0, u)), Vector3.UP)
+			# Inside the moving cab (at DriverEyeMarker coords): pan from Sgt. Miller at the wheel out onto the foggy highway!
+			var pass_node := _drive_van.get_node_or_null("DrivePassengerDummy") as Node3D
+			if pass_node != null: pass_node.visible = false
+			_drive_cam.fov = 66.0
+			_drive_cam.global_position = _drive_van.global_position + Vector3(0.44, 1.48, -1.24)
+			var miller_look := Vector3(-0.47, 1.36, -1.36)
+			var road_look := Vector3(-0.12, 1.34, -14.0)
+			var pan_t := clampf((u - 0.10) / 0.72, 0.0, 1.0)
+			var pan_s := pan_t * pan_t * (3.0 - 2.0 * pan_t)
+			_drive_cam.look_at(_drive_van.global_position + miller_look.lerp(road_look, pan_s), Vector3.UP)
 			_fade_rect.color.a = 0.0
 		elif _shot_idx == 2:
+			var pass_node2 := _drive_van.get_node_or_null("DrivePassengerDummy") as Node3D
+			if pass_node2 != null: pass_node2.visible = true
 			# Contact & Crash! Clear windshield view of Woodland Being standing in high-beams -> swerve -> BLACK!
 			_drive_cam.fov = lerpf(48.0, 56.0, u)
 			if _drive_being != null:
@@ -385,11 +395,13 @@ func _process(delta: float) -> void:
 				_lid_top.anchor_bottom = lid_h
 				_lid_bot.anchor_top = 1.0 - lid_h
 				var cab_p := _get_van_marker_local_world("DriverEyeMarker", _crash_origin + Vector3(0.0, 1.45, 0.0))
-				var miller_p := _get_van_marker_local_world("GrabBagMarker", _crash_origin + Vector3(0.6, 1.2, 0.0))
+				var miller_p := _van_node.to_global(Vector3(-1.26, 1.32, 0.44)) if _van_node != null else _crash_origin
+				var windshield_p := _van_node.to_global(Vector3(-4.2, 1.24, 0.12)) if _van_node != null else _crash_origin + Vector3.FORWARD * 4.0
 				_player.camera_pivot.global_position = cab_p
-				var look_target := miller_p.lerp(cab_p + (_van_node.global_transform.basis * Vector3(-4.0, 0.0, 0.0) if _van_node != null else Vector3.FORWARD * 4.0), u * 0.35)
+				# Wake looking out windshield, then slowly turn left onto dead Sgt. Miller!
+				var look_target := windshield_p.lerp(miller_p, clampf(u * 1.4, 0.0, 1.0))
 				_player.camera_pivot.look_at(look_target, Vector3.UP)
-				if _player.camera != null: _player.camera.fov = 50.0
+				if _player.camera != null: _player.camera.fov = 52.0
 			elif _shot_idx == 4:
 				_lid_top.anchor_bottom = 0.0; _lid_bot.anchor_top = 1.0
 				if not _storm_swelled:

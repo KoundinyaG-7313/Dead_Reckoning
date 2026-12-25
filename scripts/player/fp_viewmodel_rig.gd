@@ -1,10 +1,11 @@
 class_name FPViewmodelRig
 extends Node3D
 
-## First-person right forearm, articulated hand & jacket sleeve extracted directly
+## First-person forearms, articulated hands & jacket sleeves extracted directly
 ## from the player's MakeHuman CharacterCreator rig (`base_body_anim.glb` + `clothing_jacket.glb`).
-## Shares the exact skin/normal and jacket sleeve textures, syncs live with equipped outer layer
-## tint, gloves, and rain wetness, and poses fingers cleanly around held items.
+## Uses un-mirrored bone extraction for both right (dominant) and left (support) arms so normals
+## and skinning stay true, shares skin/normal and jacket textures, syncs equipped gear/wetness,
+## and poses both hands onto held items (two-handed rifle forend cradle & pistol support cup).
 
 const CHAR_BASE: String = "res://assets/characters/"
 const ARM_WEIGHT_THRESHOLD: float = 0.42
@@ -22,15 +23,34 @@ const SLEEVE_BONES: Array[String] = [
 	"upperarm_r", "lowerarm_r", "hand_r",
 ]
 
+const LEFT_ARM_BONES: Array[String] = [
+	"lowerarm_l", "hand_l",
+	"index_01_l", "index_02_l", "index_03_l",
+	"middle_01_l", "middle_02_l", "middle_03_l",
+	"ring_01_l", "ring_02_l", "ring_03_l",
+	"pinky_01_l", "pinky_02_l", "pinky_03_l",
+	"thumb_01_l", "thumb_02_l", "thumb_03_l",
+]
+
+const LEFT_SLEEVE_BONES: Array[String] = [
+	"lowerarm_l", "hand_l",
+]
+
 # Static caches so repeated item switches cost < 0.1 ms
 static var _arm_mesh_cache: ArrayMesh = null
 static var _sleeve_mesh_cache: ArrayMesh = null
+static var _left_arm_mesh_cache: ArrayMesh = null
+static var _left_sleeve_mesh_cache: ArrayMesh = null
 static var _cache_built: bool = false
 
 var _skel: Skeleton3D = null
+var _left_skel: Skeleton3D = null
 var _body_pivot: Node3D = null
+var _left_pivot: Node3D = null
 var _arm_mi: MeshInstance3D = null
 var _sleeve_mi: MeshInstance3D = null
+var _left_arm_mi: MeshInstance3D = null
+var _left_sleeve_mi: MeshInstance3D = null
 var _skin_mat: StandardMaterial3D = null
 var _sleeve_mat: StandardMaterial3D = null
 var _torch_lens_mat: StandardMaterial3D = null
@@ -75,11 +95,22 @@ func _build_viewmodel() -> void:
 	for i in range(_skel.get_bone_count()):
 		_bone_rest_rots[_skel.get_bone_name(i)] = _skel.get_bone_rest(i).basis.get_rotation_quaternion()
 
+	# Clean un-mirrored duplicate skeleton for the left support arm (never negatively scaled!)
+	_left_skel = _skel.duplicate() as Skeleton3D
+	_left_skel.name = "FPLeftSkeleton"
+
 	# Align the extracted right hand/forearm cleanly into _fp_item_anchor space
 	_body_pivot = Node3D.new()
 	_body_pivot.name = "FPArmPivot"
 	add_child(_body_pivot)
 	_body_pivot.add_child(_skel)
+
+	# Keep the left support arm under _body_pivot so recoil & breathing move both hands together
+	_left_pivot = Node3D.new()
+	_left_pivot.name = "FPLeftArmPivot"
+	_left_pivot.visible = false
+	_body_pivot.add_child(_left_pivot)
+	_left_pivot.add_child(_left_skel)
 
 	_align_arm_to_grip_space()
 
@@ -129,6 +160,26 @@ func _build_viewmodel() -> void:
 		_sleeve_mi.extra_cull_margin = 1.0
 		_skel.add_child(_sleeve_mi)
 		_sleeve_mi.skeleton = NodePath("..")
+
+	if _left_arm_mesh_cache != null and _left_skel != null:
+		_left_arm_mi = MeshInstance3D.new()
+		_left_arm_mi.name = "FPLeftHandAndForearm"
+		_left_arm_mi.mesh = _left_arm_mesh_cache
+		_left_arm_mi.material_override = _skin_mat
+		_left_arm_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_left_arm_mi.extra_cull_margin = 1.0
+		_left_skel.add_child(_left_arm_mi)
+		_left_arm_mi.skeleton = NodePath("..")
+
+	if _left_sleeve_mesh_cache != null and _left_skel != null:
+		_left_sleeve_mi = MeshInstance3D.new()
+		_left_sleeve_mi.name = "FPLeftJacketSleeve"
+		_left_sleeve_mi.mesh = _left_sleeve_mesh_cache
+		_left_sleeve_mi.material_override = _sleeve_mat
+		_left_sleeve_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_left_sleeve_mi.extra_cull_margin = 1.0
+		_left_skel.add_child(_left_sleeve_mi)
+		_left_sleeve_mi.skeleton = NodePath("..")
 
 	set_grip_for_item("flashlight")
 
@@ -250,11 +301,84 @@ func _align_arm_weapon_space(for_rifle: bool) -> void:
 	_skel.transform = Transform3D(tgt_basis * src_basis.inverse(), Vector3.ZERO)
 
 
-func _ensure_left_support_hand(_item_id: String) -> void:
-	# Hide any previous mirrored helper cleanly (dedicated left-arm extraction avoids inverted normals)
-	var prev := _body_pivot.get_node_or_null("FPSupportLeftArm") if _body_pivot != null else null
-	if prev != null:
-		prev.visible = false
+func _ensure_left_support_hand(item_id: String) -> void:
+	if _left_pivot == null or _left_skel == null:
+		return
+	if item_id != "rifle" and item_id != "pistol":
+		_left_pivot.visible = false
+		return
+
+	_left_pivot.visible = true
+	var i_elbow: int = _left_skel.find_bone("lowerarm_l")
+	var i_hand: int = _left_skel.find_bone("hand_l")
+	var i_mid: int = _left_skel.find_bone("middle_01_l")
+	var i_thumb: int = _left_skel.find_bone("thumb_01_l")
+	var i_pinky: int = _left_skel.find_bone("pinky_01_l")
+	if i_elbow < 0 or i_hand < 0 or i_mid < 0 or i_thumb < 0 or i_pinky < 0:
+		_left_pivot.visible = false
+		return
+
+	var p_elbow: Vector3 = _left_skel.get_bone_global_rest(i_elbow).origin
+	var p_hand: Vector3 = _left_skel.get_bone_global_rest(i_hand).origin
+	var p_mid: Vector3 = _left_skel.get_bone_global_rest(i_mid).origin
+	var p_thumb: Vector3 = _left_skel.get_bone_global_rest(i_thumb).origin
+	var p_pinky: Vector3 = _left_skel.get_bone_global_rest(i_pinky).origin
+
+	# Right-handed source frame on LEFT arm: X = palm normal, Y = thumb edge, -Z = forearm->fingers
+	var src_fwd: Vector3 = (p_mid - p_elbow).normalized()
+	var src_thumb_raw: Vector3 = (p_thumb - p_pinky).normalized()
+	var src_palm: Vector3 = src_fwd.cross(src_thumb_raw).normalized()
+	var src_thumb: Vector3 = src_palm.cross(src_fwd).normalized()
+	var src_basis := Basis(src_palm, src_thumb, -src_fwd)
+
+	var palm_local: Vector3 = p_hand.lerp(p_mid, 0.55)
+	if item_id == "rifle":
+		# Cradle the wooden forend from underneath: forearm arrives from lower-left, palm faces UP (+Y) & slightly inward
+		var tgt_fwd: Vector3 = Vector3(0.42, 0.22, -0.88).normalized()
+		var tgt_palm_raw: Vector3 = Vector3(0.44, 0.87, 0.22).normalized()
+		var tgt_palm: Vector3 = (tgt_palm_raw - tgt_fwd * tgt_palm_raw.dot(tgt_fwd)).normalized()
+		var tgt_thumb: Vector3 = tgt_palm.cross(tgt_fwd).normalized()
+		var tgt_basis := Basis(tgt_palm, tgt_thumb, -tgt_fwd)
+		_left_skel.transform = Transform3D(tgt_basis * src_basis.inverse(), Vector3.ZERO)
+		var forend_anchor := Vector3(0.008, -0.036, -0.195)
+		_left_skel.position = forend_anchor - (_left_skel.transform.basis * palm_local)
+		_apply_left_support_pose(true)
+	else:
+		# Two-handed pistol support cup hugging the left side & front of the right grip hand
+		var tgt_fwd: Vector3 = Vector3(0.52, 0.14, -0.84).normalized()
+		var tgt_palm_raw: Vector3 = Vector3(0.76, 0.56, 0.32).normalized()
+		var tgt_palm: Vector3 = (tgt_palm_raw - tgt_fwd * tgt_palm_raw.dot(tgt_fwd)).normalized()
+		var tgt_thumb: Vector3 = tgt_palm.cross(tgt_fwd).normalized()
+		var tgt_basis := Basis(tgt_palm, tgt_thumb, -tgt_fwd)
+		_left_skel.transform = Transform3D(tgt_basis * src_basis.inverse(), Vector3.ZERO)
+		var cup_anchor := Vector3(-0.006, -0.046, 0.038)
+		_left_skel.position = cup_anchor - (_left_skel.transform.basis * palm_local)
+		_apply_left_support_pose(false)
+
+
+func _apply_left_support_pose(for_rifle: bool) -> void:
+	if _left_skel == null:
+		return
+	if for_rifle:
+		# Gentle upward cradle around the wooden forend with thumb forward along the left rail
+		for finger in ["index", "middle", "ring", "pinky"]:
+			_rot_bone_add_on(_left_skel, finger + "_01_l", Vector3(0.82, 0.0, 0.0))
+			_rot_bone_add_on(_left_skel, finger + "_02_l", Vector3(0.98, 0.0, 0.0))
+			_rot_bone_add_on(_left_skel, finger + "_03_l", Vector3(0.62, 0.0, 0.0))
+		_rot_bone_add_on(_left_skel, "thumb_01_l", Vector3(0.32, 0.0, 0.26))
+		_rot_bone_add_on(_left_skel, "thumb_02_l", Vector3(0.34, 0.0, 0.12))
+		_rot_bone_add_on(_left_skel, "thumb_03_l", Vector3(0.18, 0.0, 0.0))
+		_rot_bone_add_on(_left_skel, "hand_l", Vector3(-0.10, 0.0, -0.06))
+	else:
+		# Wrapped support fingers & forward-aligned thumb along the left dust cover
+		for finger in ["index", "middle", "ring", "pinky"]:
+			_rot_bone_add_on(_left_skel, finger + "_01_l", Vector3(0.96, 0.0, 0.0))
+			_rot_bone_add_on(_left_skel, finger + "_02_l", Vector3(1.08, 0.0, 0.0))
+			_rot_bone_add_on(_left_skel, finger + "_03_l", Vector3(0.66, 0.0, 0.0))
+		_rot_bone_add_on(_left_skel, "thumb_01_l", Vector3(0.24, 0.0, 0.34))
+		_rot_bone_add_on(_left_skel, "thumb_02_l", Vector3(0.18, 0.0, 0.12))
+		_rot_bone_add_on(_left_skel, "thumb_03_l", Vector3(0.08, 0.0, 0.0))
+		_rot_bone_add_on(_left_skel, "hand_l", Vector3(-0.08, 0.0, 0.0))
 
 
 func _align_arm_cradle_space() -> void:
@@ -354,7 +478,7 @@ func _apply_grip_pose(grip_kind: String) -> void:
 		"hold_box":
 			curl_1 = 0.62; curl_2 = 0.68; curl_3 = 0.45; thumb_x = 0.38; thumb_z = -0.25
 		"pistol", "rifle":
-			# Natural trigger-discipline firearm grip: firm lower 3 fingers wrapping grip, relaxed index finger forward!
+			# Natural trigger-discipline firearm grip: firm lower 3 fingers wrapping grip, thumb tucked along frame!
 			for finger in ["middle", "ring", "pinky"]:
 				_rot_bone_add(finger + "_01_r", Vector3(1.18, 0.0, 0.0))
 				_rot_bone_add(finger + "_02_r", Vector3(1.32, 0.0, 0.0))
@@ -362,9 +486,9 @@ func _apply_grip_pose(grip_kind: String) -> void:
 			_rot_bone_add("index_01_r", Vector3(0.88, 0.0, 0.0))
 			_rot_bone_add("index_02_r", Vector3(1.05, 0.0, 0.0))
 			_rot_bone_add("index_03_r", Vector3(0.62, 0.0, 0.0))
-			_rot_bone_add("thumb_01_r", Vector3(0.18, 0.0, -0.12))
-			_rot_bone_add("thumb_02_r", Vector3(0.24, 0.0, -0.06))
-			_rot_bone_add("thumb_03_r", Vector3(0.10, 0.0, 0.0))
+			_rot_bone_add("thumb_01_r", Vector3(0.56, 0.0, -0.44))
+			_rot_bone_add("thumb_02_r", Vector3(0.58, 0.0, -0.22))
+			_rot_bone_add("thumb_03_r", Vector3(0.32, 0.0, 0.0))
 			_rot_bone_add("hand_r", Vector3(0.06, 0.0, 0.0))
 			return
 		"open":
@@ -385,13 +509,17 @@ func _apply_grip_pose(grip_kind: String) -> void:
 
 
 func _rot_bone_add(bname: String, euler_rad: Vector3) -> void:
-	if _skel == null:
+	_rot_bone_add_on(_skel, bname, euler_rad)
+
+
+func _rot_bone_add_on(target_skel: Skeleton3D, bname: String, euler_rad: Vector3) -> void:
+	if target_skel == null:
 		return
-	var idx: int = _skel.find_bone(bname)
+	var idx: int = target_skel.find_bone(bname)
 	if idx < 0:
 		return
-	var rest_q: Quaternion = _bone_rest_rots.get(bname, _skel.get_bone_rest(idx).basis.get_rotation_quaternion())
-	_skel.set_bone_pose_rotation(idx, rest_q * Quaternion.from_euler(euler_rad))
+	var rest_q: Quaternion = _bone_rest_rots.get(bname, target_skel.get_bone_rest(idx).basis.get_rotation_quaternion())
+	target_skel.set_bone_pose_rotation(idx, rest_q * Quaternion.from_euler(euler_rad))
 
 
 static func _build_static_caches(body_inst: Node3D, skel: Skeleton3D) -> void:
@@ -406,10 +534,21 @@ static func _build_static_caches(body_inst: Node3D, skel: Skeleton3D) -> void:
 		var bi: int = skel.find_bone(bn)
 		if bi >= 0:
 			sleeve_set[bi] = true
+	var l_arm_set := {}
+	for bn in LEFT_ARM_BONES:
+		var bi: int = skel.find_bone(bn)
+		if bi >= 0:
+			l_arm_set[bi] = true
+	var l_sleeve_set := {}
+	for bn in LEFT_SLEEVE_BONES:
+		var bi: int = skel.find_bone(bn)
+		if bi >= 0:
+			l_sleeve_set[bi] = true
 
 	var body_mi: MeshInstance3D = _find_mesh_named(body_inst, "Body")
 	if body_mi != null and body_mi.mesh != null:
 		_arm_mesh_cache = _extract_weighted_submesh(body_mi.mesh, 0, r_arm_set, ARM_WEIGHT_THRESHOLD)
+		_left_arm_mesh_cache = _extract_weighted_submesh(body_mi.mesh, 0, l_arm_set, ARM_WEIGHT_THRESHOLD)
 
 	var jps: PackedScene = ResourceLoader.load(CHAR_BASE + "clothing_jacket.glb") as PackedScene
 	if jps != null:
@@ -417,6 +556,7 @@ static func _build_static_caches(body_inst: Node3D, skel: Skeleton3D) -> void:
 		var j_mi: MeshInstance3D = _find_mesh_named(jinst, "Cloth_jacket")
 		if j_mi != null and j_mi.mesh != null:
 			_sleeve_mesh_cache = _extract_weighted_submesh(j_mi.mesh, 0, sleeve_set, 0.50)
+			_left_sleeve_mesh_cache = _extract_weighted_submesh(j_mi.mesh, 0, l_sleeve_set, 0.42)
 		jinst.free()
 
 

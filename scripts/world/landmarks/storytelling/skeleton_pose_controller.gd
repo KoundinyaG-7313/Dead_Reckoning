@@ -12,6 +12,18 @@ static func pose_corpse_skeleton(inst: Node3D, skel: Skeleton3D, pose_kind: Stri
 			skel.set_bone_pose_rotation(bi, cur * Quaternion(axis.normalized(), deg_to_rad(deg)))
 
 	match pose_kind:
+		"seated_drive":
+			inst.position.y = -0.36
+			add_delta.call("thigh_l", Vector3.LEFT, 82.0)
+			add_delta.call("thigh_r", Vector3.LEFT, 82.0)
+			add_delta.call("calf_l", Vector3.RIGHT, 78.0)
+			add_delta.call("calf_r", Vector3.RIGHT, 78.0)
+			add_delta.call("spine_01", Vector3.RIGHT, 6.0)
+			add_delta.call("head", Vector3.RIGHT, 4.0)
+			add_delta.call("upperarm_l", Vector3.LEFT, 58.0)
+			add_delta.call("upperarm_r", Vector3.LEFT, 58.0)
+			add_delta.call("lowerarm_l", Vector3.LEFT, 26.0)
+			add_delta.call("lowerarm_r", Vector3.LEFT, 26.0)
 		"seated_slump":
 			inst.position.y = -0.36
 			add_delta.call("thigh_l", Vector3.LEFT, 82.0)
