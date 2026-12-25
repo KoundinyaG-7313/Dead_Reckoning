@@ -8,24 +8,26 @@ const LOOPING_CLIPS: Array[String] = [
 	"crouch_idle", "crouch_walk"
 ]
 
+const PALM_MOUNT_LOCAL: Vector3 = Vector3(0.031, 0.096, 0.009)
+
 # Real sourced CC0 3D models already in assets/models/props_hd & props
 # rot_3p / rot_fp orient each prop naturally in the palm (3P) and viewmodel (FP)
 const HELD_MODEL_SPECS: Dictionary = {
-	"flashlight": {"path": "res://assets/models/props_hd/vintage_flashlight/vintage_flashlight.gltf", "size": 0.24, "rot_3p": Vector3(0.0, PI, 0.0), "rot_fp": Vector3(-0.04, PI + 0.04, 0.0), "off_3p": Vector3(0.0, 0.02, 0.04)},
-	"ration": {"path": "res://assets/models/props_hd/russian_food_cans_01/russian_food_cans_01.gltf", "size": 0.14, "rot_3p": Vector3(0.0, 0.4, 0.0), "rot_fp": Vector3(0.15, 0.5, 0.0), "off_3p": Vector3(0.0, 0.02, 0.02)},
-	"water": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.0, PI, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
-	"canteen": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.0, PI, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
-	"medkit": {"path": "res://assets/models/props_hd/medical_box/medical_box.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 1.57, 0.0), "rot_fp": Vector3(0.15, 0.35, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
-	"compass": {"path": "res://assets/models/props_hd/seadogs_compass/seadogs_compass.gltf", "size": 0.11, "rot_3p": Vector3(0.25, 0.0, 0.0), "rot_fp": Vector3(0.55, 0.0, 0.0), "off_3p": Vector3(0.0, 0.03, 0.03)},
-	"radio": {"path": "res://assets/models/props_hd/vintage_radio_transceiver/vintage_radio_transceiver.gltf", "size": 0.20, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.12, -0.25, 0.0), "off_3p": Vector3(0.0, 0.03, 0.03)},
-	"knife": {"path": "res://assets/models/props_hd/fish_knife/fish_knife.gltf", "size": 0.24, "rot_3p": Vector3(0.0, 1.57, 0.0), "rot_fp": Vector3(0.25, -1.35, 0.15), "off_3p": Vector3(0.0, 0.02, 0.06)},
-	"tools": {"path": "res://assets/models/props_hd/adjustable_wrench/adjustable_wrench.gltf", "size": 0.25, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.35, 0.2, 0.1), "off_3p": Vector3(0.0, 0.02, 0.05)},
-	"mechanic_tools": {"path": "res://assets/models/props_hd/adjustable_wrench/adjustable_wrench.gltf", "size": 0.25, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.35, 0.2, 0.1), "off_3p": Vector3(0.0, 0.02, 0.05)},
-	"diesel": {"path": "res://assets/models/props_hd/metal_jerrycan_green/metal_jerrycan_green.gltf", "size": 0.30, "rot_3p": Vector3(0.0, 1.57, 0.0), "rot_fp": Vector3(0.05, 0.4, 0.0), "off_3p": Vector3(0.0, -0.06, 0.02)},
-	"battery": {"path": "res://assets/models/props/ammo_box/ammo_box.gltf", "size": 0.14, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.15, 0.3, 0.0), "off_3p": Vector3(0.0, 0.02, 0.02)},
-	"usgs_map": {"path": "res://assets/models/props_hd/clipboard/clipboard.gltf", "size": 0.24, "rot_3p": Vector3(0.35, 0.0, 0.0), "rot_fp": Vector3(0.50, 0.0, 0.0), "off_3p": Vector3(0.0, 0.03, 0.04)},
-	"logbook": {"path": "res://assets/models/props_hd/clipboard/clipboard.gltf", "size": 0.22, "rot_3p": Vector3(0.35, 0.0, 0.0), "rot_fp": Vector3(0.50, 0.0, 0.0), "off_3p": Vector3(0.0, 0.03, 0.04)},
-	"pistol": {"path": "res://assets/models/props_hd/service_pistol/service_pistol.gltf", "size": 0.24, "rot_3p": Vector3(0.45, -PI * 0.5, 0.15), "rot_fp": Vector3(0.02, PI * 0.5, 0.0), "off_3p": Vector3(-0.04, 0.04, 0.08)},
+	"flashlight": {"path": "res://assets/models/props_hd/vintage_flashlight/vintage_flashlight.gltf", "size": 0.24, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(-0.04, PI + 0.04, 0.0), "off_3p": Vector3(0.014, 0.036, -0.012)},
+	"ration": {"path": "res://assets/models/props_hd/russian_food_cans_01/russian_food_cans_01.gltf", "size": 0.14, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(0.15, 0.5, 0.0), "off_3p": Vector3(0.022, 0.024, 0.006)},
+	"water": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(0.0, PI, 0.0), "off_3p": Vector3(0.020, 0.032, -0.017)},
+	"canteen": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(0.0, PI, 0.0), "off_3p": Vector3(0.020, 0.032, -0.017)},
+	"medkit": {"path": "res://assets/models/props_hd/medical_box/medical_box.gltf", "size": 0.22, "rot_3p": Vector3(1.102, -0.849, 1.575), "rot_fp": Vector3(0.15, 0.35, 0.0), "off_3p": Vector3(0.020, 0.053, -0.018)},
+	"compass": {"path": "res://assets/models/props_hd/seadogs_compass/seadogs_compass.gltf", "size": 0.11, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(0.55, 0.0, 0.0), "off_3p": Vector3(0.016, 0.027, 0.032)},
+	"radio": {"path": "res://assets/models/props_hd/vintage_radio_transceiver/vintage_radio_transceiver.gltf", "size": 0.18, "rot_3p": Vector3(0.002, -2.423, -2.673), "rot_fp": Vector3(0.12, -0.25, 0.0), "off_3p": Vector3(0.005, 0.049, -0.006)},
+	"knife": {"path": "res://assets/models/props_hd/fish_knife/fish_knife.gltf", "size": 0.24, "rot_3p": Vector3(0.002, -2.423, -1.102), "rot_fp": Vector3(0.25, -1.35, 0.15), "off_3p": Vector3(-0.046, 0.042, 0.040)},
+	"tools": {"path": "res://assets/models/props_hd/adjustable_wrench/adjustable_wrench.gltf", "size": 0.25, "rot_3p": Vector3(0.002, -2.423, -1.102), "rot_fp": Vector3(0.35, 0.2, 0.1), "off_3p": Vector3(-0.042, 0.038, 0.036)},
+	"mechanic_tools": {"path": "res://assets/models/props_hd/adjustable_wrench/adjustable_wrench.gltf", "size": 0.25, "rot_3p": Vector3(0.002, -2.423, -1.102), "rot_fp": Vector3(0.35, 0.2, 0.1), "off_3p": Vector3(-0.042, 0.038, 0.036)},
+	"diesel": {"path": "res://assets/models/props_hd/metal_jerrycan_green/metal_jerrycan_green.gltf", "size": 0.30, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(0.05, 0.4, 0.0), "off_3p": Vector3(0.037, 0.098, -0.033)},
+	"battery": {"path": "res://assets/models/props/ammo_box/ammo_box.gltf", "size": 0.14, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(0.15, 0.3, 0.0), "off_3p": Vector3(0.015, 0.040, -0.013)},
+	"usgs_map": {"path": "res://assets/models/props_hd/clipboard/clipboard.gltf", "size": 0.24, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(0.50, 0.0, 0.0), "off_3p": Vector3(0.008, 0.022, 0.024)},
+	"logbook": {"path": "res://assets/models/props_hd/clipboard/clipboard.gltf", "size": 0.22, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(0.50, 0.0, 0.0), "off_3p": Vector3(0.008, 0.022, 0.024)},
+	"pistol": {"path": "res://assets/models/props_hd/service_pistol/service_pistol.gltf", "size": 0.24, "rot_3p": Vector3(-0.002, 0.718, 2.673), "rot_fp": Vector3(0.02, PI * 0.5, 0.0), "off_3p": Vector3(-0.058, 0.025, 0.050)},
 	"rifle": {"path": "res://assets/models/props_hd/bolt_action_rifle_7_62/bolt_action_rifle_7_62.gltf", "size": 0.96, "rot_3p": Vector3(-0.22, PI * 0.5, -0.35), "rot_fp": Vector3(0.02, PI * 0.5, 0.0), "off_3p": Vector3(-0.10, 0.10, 0.20)},
 }
 
@@ -47,6 +49,7 @@ var _head_bone_idx: int = -1
 var _neck_bone_idx: int = -1
 var _upperarm_r_idx: int = -1
 var _upperarm_l_idx: int = -1
+var _left_finger_bones: Array[Dictionary] = []
 
 var _current_clip: String = ""
 var _idle_variation_timer: float = 0.0
@@ -125,6 +128,13 @@ func _process(delta: float) -> void:
 		_hand_item_mount.rotation = Vector3(h_sway, 0.0, h_sway * 0.4)
 	elif _hand_item_mount != null:
 		_hand_item_mount.rotation = _hand_item_mount.rotation.lerp(Vector3.ZERO, minf(1.0, delta * 8.0))
+	if skeleton != null and not _is_first_person and _held_item_id != "" and _held_item_id != "rifle":
+		var grip_w: float = 0.28 if (_held_item_id == "compass" or _held_item_id == "usgs_map" or _held_item_id == "logbook") else 1.0
+		for fb in _left_finger_bones:
+			var bidx: int = int(fb["idx"])
+			var rest_q: Quaternion = fb["rest_q"]
+			var curl_q: Quaternion = Quaternion(fb["axis"] as Vector3, float(fb["angle"]) * grip_w)
+			skeleton.set_bone_pose_rotation(bidx, rest_q * curl_q)
 	if _shoulder_torch_node != null and is_instance_valid(_shoulder_torch_node):
 		# Only ONE flashlight exists on the player: clipped to the shoulder harness ONLY when not held in hand
 		_shoulder_torch_node.visible = (not _is_first_person) and (_held_item_id != "flashlight")
@@ -221,6 +231,23 @@ func _find_head_bones() -> void:
 		if lidx >= 0:
 			_upperarm_l_idx = lidx
 			break
+	_left_finger_bones.clear()
+	var finger_specs: Array = [
+		["index_01_l", Vector3.RIGHT, 0.62], ["index_02_l", Vector3.RIGHT, 0.78], ["index_03_l", Vector3.RIGHT, 0.55],
+		["middle_01_l", Vector3.RIGHT, 0.66], ["middle_02_l", Vector3.RIGHT, 0.82], ["middle_03_l", Vector3.RIGHT, 0.58],
+		["ring_01_l", Vector3.RIGHT, 0.70], ["ring_02_l", Vector3.RIGHT, 0.84], ["ring_03_l", Vector3.RIGHT, 0.58],
+		["pinky_01_l", Vector3.RIGHT, 0.72], ["pinky_02_l", Vector3.RIGHT, 0.82], ["pinky_03_l", Vector3.RIGHT, 0.56],
+		["thumb_01_l", Vector3.RIGHT, 0.52], ["thumb_02_l", Vector3.RIGHT, 0.44],
+	]
+	for fs in finger_specs:
+		var fidx: int = skeleton.find_bone(String(fs[0]))
+		if fidx >= 0:
+			_left_finger_bones.append({
+				"idx": fidx,
+				"axis": fs[1],
+				"angle": float(fs[2]),
+				"rest_q": skeleton.get_bone_rest(fidx).basis.get_rotation_quaternion(),
+			})
 
 
 func set_first_person_mode(enabled: bool) -> void:
@@ -260,7 +287,7 @@ func clear_held_item() -> void:
 			_back_rifle_mount.remove_child(ch)
 			ch.queue_free()
 		_back_rifle_mount.visible = false
-	_hand_item_mount.position = Vector3(-0.025, 0.095, 0.035)
+	_hand_item_mount.position = PALM_MOUNT_LOCAL
 	_hand_item_mount.rotation = Vector3.ZERO
 
 
@@ -358,6 +385,20 @@ static func build_held_item_mesh(item_id: String, for_first_person: bool = false
 	if item_id == "flashlight" and for_first_person:
 		for sub_n in inst.find_children("*", "Node", true, false):
 			if String(sub_n.name).to_lower().contains("clip"):
+				if sub_n.get_parent() != null:
+					sub_n.get_parent().remove_child(sub_n)
+				sub_n.free()
+	if item_id == "ration" and not for_first_person:
+		for sub_n in inst.find_children("*", "Node", true, false):
+			var sn := String(sub_n.name).to_lower()
+			if sn.contains("can_fish") or sn.contains("can_cond"):
+				if sub_n.get_parent() != null:
+					sub_n.get_parent().remove_child(sub_n)
+				sub_n.free()
+	if item_id == "radio" and not for_first_person:
+		for sub_n in inst.find_children("*", "Node", true, false):
+			var sn := String(sub_n.name).to_lower()
+			if sn.contains("cable") or sn.contains("morse") or sn.contains("microphone") or sn.contains("speaker") or sn.contains("plug") or sn.contains("antenna"):
 				if sub_n.get_parent() != null:
 					sub_n.get_parent().remove_child(sub_n)
 				sub_n.free()
@@ -477,7 +518,7 @@ func _attach_hand_item_socket() -> void:
 
 	_hand_item_mount = Node3D.new()
 	_hand_item_mount.name = "HeldItemMount"
-	_hand_item_mount.position = Vector3(-0.025, 0.095, 0.035)
+	_hand_item_mount.position = PALM_MOUNT_LOCAL
 	attach.add_child(_hand_item_mount)
 
 
