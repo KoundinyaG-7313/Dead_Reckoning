@@ -695,7 +695,8 @@ func _step_beings(delta: float, p_world: Vector3, tier: int) -> void:
 				_world_audio.play_world_sfx_3d("metal_tap", node.position, -9.0)
 
 		if mode == "observe":
-			if looked_at and _player.flashlight_enabled and dist < 44.0:
+			var beam_alive: bool = _player.flashlight_enabled and (_inventory == null or _inventory.flashlight_battery > 0.5)
+			if looked_at and beam_alive and dist < 44.0:
 				b["gaze_sec"] = float(b["gaze_sec"]) + delta
 				if float(b["gaze_sec"]) > 0.85:
 					node.queue_free()
