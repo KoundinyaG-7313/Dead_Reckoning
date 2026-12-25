@@ -153,10 +153,10 @@ static func solve_chunk_props(
 			var v_idx: int = rng.randi_range(0, variants.size() - 1)
 			var y: float = _sample_height_bilinear(lx, lz, grid, stride, step, heights)
 			var sc: float = rng.randf_range(0.85, 2.20) if bkey == "boulder" else rng.randf_range(0.75, 1.75)
-			var basis := _slope_aligned_basis(nrm, rng.randf_range(0.0, TAU), 0.16, 0.45, sc)
+			var basis := _slope_aligned_basis(nrm, rng.randf_range(0.0, TAU), 0.16, 0.85 if bkey == "boulder" else 0.55, sc)
 			var slope_tan: float = sqrt(maxf(0.0, 1.0 - nrm.y * nrm.y)) / maxf(0.35, nrm.y)
-			var base_sink: float = 0.24 if bkey == "boulder" else 0.18
-			var sink: float = -(base_sink * sc + minf(0.95, slope_tan * sc * 0.62))
+			var base_sink: float = 0.36 if bkey == "boulder" else 0.20
+			var sink: float = -(base_sink * sc + minf(1.10, slope_tan * sc * 0.68))
 			variants[v_idx].append(Transform3D(basis, Vector3(lx, y + sink, lz)))
 			total_instances += 1
 			if lod == 0 and bkey == "boulder" and sc >= 0.85:
