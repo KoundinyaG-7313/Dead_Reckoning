@@ -45,7 +45,7 @@ static func build_landmark(site: Dictionary, sampler: TerrainSampler, assets: Ca
 		WorldBlueprint.StructureKind.ABANDONED_VEHICLE:
 			AbandonedVehicleBuilder.build(root, site, assets, flickers)
 		WorldBlueprint.StructureKind.ROAD_BARRICADE:
-			RoadBarricadeBuilder.build(root, site, assets, flickers)
+			RoadBarricadeBuilder.build(root, site, sampler, anchor_world, assets, flickers)
 		WorldBlueprint.StructureKind.ISOLATED_DISCOVERY:
 			IsolatedDiscoveryBuilder.build(root, site, assets, flickers)
 
