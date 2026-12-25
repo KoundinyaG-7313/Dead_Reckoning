@@ -258,7 +258,8 @@ func _build_hud() -> void:
 
 	_ammo_panel = PanelContainer.new()
 	_ammo_panel.anchor_left = 0.815; _ammo_panel.anchor_right = 0.97
-	_ammo_panel.anchor_top = 0.82; _ammo_panel.anchor_bottom = 0.945
+	_ammo_panel.anchor_top = 0.945; _ammo_panel.anchor_bottom = 0.945
+	_ammo_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_ammo_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ammo_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.02, 0.025, 0.03, 0.72), Color(0.55, 0.58, 0.55, 0.35), 14, 8))
 	root.add_child(_ammo_panel)
