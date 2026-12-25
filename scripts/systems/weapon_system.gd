@@ -337,12 +337,16 @@ func _process(delta: float) -> void:
 		_tracer_frames = maxi(0, _tracer_frames - 1)
 		var show_tracer: bool = (_tracer_t > 0.0 or _tracer_frames > 0)
 		if show_tracer and _tracer_mi != null:
-			var t_frac: float = clampf(_tracer_elapsed / 0.085, 0.05, 0.95)
+			var t_frac: float = clampf(_tracer_elapsed / 0.085, 0.05, 0.90)
 			var seg_v: Vector3 = _tracer_end - _tracer_start
 			var seg_len: float = seg_v.length()
-			var travel: float = minf(seg_len, maxf(1.8, seg_len * t_frac))
-			_tracer_mi.global_position = _tracer_start + seg_v.normalized() * travel
-			_tracer_mi.look_at(_tracer_end, Vector3.UP)
+			if seg_len <= 0.45:
+				_tracer_mi.visible = false
+			else:
+				var travel: float = clampf(maxf(1.8, seg_len * t_frac), 0.0, seg_len - 0.35)
+				var t_pos: Vector3 = _tracer_start + seg_v.normalized() * travel
+				if not _orient_tracer(t_pos, _tracer_end):
+					_tracer_mi.visible = false
 		elif not show_tracer:
 			if _tracer_mi != null: _tracer_mi.visible = false
 	if _impact_t > 0.0 and _impact_mi != null:
@@ -544,11 +548,27 @@ func try_fire() -> void:
 		_tracer_end = muzzle_pos + seg.normalized() * minf(slen, 48.0)
 		_tracer_elapsed = 0.025
 		_tracer_mi.scale = Vector3(1.0, 1.0, 1.0)
-		_tracer_mi.global_position = _tracer_start + seg.normalized() * minf(slen * 0.35, 6.5)
-		_tracer_mi.look_at(_tracer_end, Vector3.UP)
-		_tracer_mi.visible = true
-		_tracer_t = 0.065
-		_tracer_frames = 2
+		var spawn_d: float = clampf(minf(slen * 0.35, 6.5), 0.0, maxf(0.0, _tracer_start.distance_to(_tracer_end) - 0.35))
+		if _orient_tracer(_tracer_start + seg.normalized() * spawn_d, _tracer_end):
+			_tracer_mi.visible = true
+			_tracer_t = 0.065
+			_tracer_frames = 2
+		else:
+			_tracer_mi.visible = false
+			_tracer_t = 0.0
+			_tracer_frames = 0
+
+
+func _orient_tracer(pos: Vector3, target: Vector3) -> bool:
+	if _tracer_mi == null:
+		return false
+	var to_t: Vector3 = target - pos
+	if to_t.length_squared() < 0.04:
+		return false
+	var up_vec: Vector3 = Vector3.RIGHT if absf(to_t.normalized().dot(Vector3.UP)) > 0.98 else Vector3.UP
+	_tracer_mi.global_position = pos
+	_tracer_mi.look_at(target, up_vec)
+	return true
 
 
 func start_reload() -> void:
