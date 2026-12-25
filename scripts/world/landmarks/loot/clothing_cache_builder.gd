@@ -10,7 +10,7 @@ static func spawn_clothing_cache(parent: Node3D, pos: Vector3, pickup_id: String
 	if gear_id == "repair_kit":
 		prop_path = AssetPlacement.PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf"
 		p_scale = Vector3(0.75, 0.75, 0.75)
-	AssetPlacement.place_gltf(prop_path, parent, "Gear_" + pickup_id, pos, Vector3(0.0, rot_y, 0.0), p_scale)
+	AssetPlacement.place_gltf(prop_path, parent, "Gear_" + pickup_id, pos, Vector3(0.0, rot_y, 0.0), p_scale, 0)
 	var label_name: String = ItemRegistry.get_display_name(gear_id)
 	var prompt_txt: String = "Take %s" % label_name
 	if ItemRegistry.is_clothing(gear_id):

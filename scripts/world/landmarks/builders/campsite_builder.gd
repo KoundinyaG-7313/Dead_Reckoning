@@ -16,7 +16,7 @@ static func build(root: Node3D, site_id: int, assets: CascadeAssetBank, beacons:
 	camp_lt.omni_range = 5.0
 	camp_lt.shadow_enabled = false
 	root.add_child(camp_lt)
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_crate_02/wooden_crate_02.gltf", root, "CampGearCrate", Vector3(-1.8, 0.0, 2.2), Vector3(0.0, 0.55, 0.0), Vector3.ONE * 0.95)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_crate_02/wooden_crate_02.gltf", root, "CampGearCrate", Vector3(-1.8, 0.0, 2.2), Vector3(0.0, 0.55, 0.0), Vector3.ONE * 0.95, 0)
 	LandmarkCollision.tag_interactable(root, Vector3(-1.8, 0.24, 2.2), Vector3(1.1, 0.55, 0.6), "pickup", "Scavenge Lensatic Compass & Rations", {"pickup_id": "camp_compass_%d" % site_id, "loot_kind": "compass"})
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "medical_box/medical_box.gltf", root, "CampMedBox", Vector3(0.8, 0.02, -0.6), Vector3(0.0, -0.3, 0.0), Vector3.ONE)
 	LandmarkCollision.tag_interactable(root, Vector3(0.8, 0.14, -0.6), Vector3(0.55, 0.35, 0.45), "pickup", "Loot Field Rations", {"pickup_id": "camp_med_%d" % site_id, "loot_kind": "ration"})

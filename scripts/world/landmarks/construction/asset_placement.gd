@@ -13,7 +13,54 @@ static func load_scene(path: String) -> PackedScene:
 	return LandmarkPrimitives.load_scene(path)
 
 
-static func place_gltf(path: String, parent: Node3D, node_name: String, pos: Vector3, rot: Vector3, sc: Vector3) -> void:
+const SOLID_GLTF_PATTERNS: Array[String] = [
+	"cargo_van.glb",
+	"station_wagon.glb",
+	"covered_car.gltf",
+	"concrete_road_barrier",
+	"boulder_01.gltf",
+	"dead_tree_trunk.gltf",
+	"Barrel_01.gltf",
+	"barrel_03.gltf",
+	"wooden_crate_01",
+	"wooden_crate_02",
+	"wooden_military_crate",
+	"plastic_crate_02",
+	"portable_generator",
+	"WoodenTable_01",
+	"WoodenChair_01",
+	"wooden_bookshelf_worn",
+	"wooden_picnic_table",
+	"painted_wooden_bench",
+	"barrel_stove",
+	"vintage_day_bed",
+	"stone_fire_pit",
+	"old_military_compressor",
+	"worn_metal_rack",
+	"steel_frame_shelves_01",
+	"tool_cart",
+	"propane_tank",
+	"old_tyre",
+	"hand_truck",
+	"portable_welding_cart",
+	"old_drill_press",
+	"utility_box_01",
+	"utility_box_02",
+	"lighting_tower.glb",
+	"street_lamp_02",
+	"wooden_ladder",
+	"metal_tool_chest",
+]
+
+
+static func _should_auto_collide(path: String) -> bool:
+	for pat in SOLID_GLTF_PATTERNS:
+		if path.contains(pat):
+			return true
+	return false
+
+
+static func place_gltf(path: String, parent: Node3D, node_name: String, pos: Vector3, rot: Vector3, sc: Vector3, add_col: int = -1) -> void:
 	var ps: PackedScene = load_scene(path)
 	if ps == null:
 		return
@@ -27,6 +74,8 @@ static func place_gltf(path: String, parent: Node3D, node_name: String, pos: Vec
 	if path.contains("vintage_oil_lamp"):
 		LanternDressing.glow_oil_lamp(n, ForestMaterials.build_emissive_material(Color(1.0, 0.58, 0.16), 7.5))
 	parent.add_child(n)
+	if add_col == 1 or (add_col == -1 and _should_auto_collide(path)):
+		LandmarkCollision.attach_node_bounds_col(parent, n, path)
 
 
 static func place_kenney(path: String, parent: Node3D, node_name: String, pos: Vector3, rot: Vector3, sc: Vector3, fallback_mat: Material) -> void:

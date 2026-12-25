@@ -26,6 +26,7 @@ static func build(root: Node3D, site: Dictionary, assets: CascadeAssetBank, flic
 					var st := LandmarkGeometry.make_cyl(0.09, 3.2, assets.mat_creosote)
 					st.position = Vector3(sx, 1.5, sz)
 					root.add_child(st)
+					LandmarkCollision.attach_box_col(root, st.position, Vector3(0.20, 3.2, 0.20), Vector3.ZERO)
 			LandmarkCollision.add_box_col(root, Vector3(0.0, 3.05, 0.0), Vector3(2.0, 0.16, 2.0), assets.mat_plank)
 			AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_ladder/wooden_ladder.gltf", root, "StandLadder", Vector3(0.0, 0.0, 1.25), Vector3(-0.22, 0.0, 0.0), Vector3(0.85, 2.2, 0.85))
 			AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "russian_food_cans_01/russian_food_cans_01.gltf", root, "StandCans", Vector3(0.6, 0.04, 1.6), Vector3.ZERO, Vector3.ONE)

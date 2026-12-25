@@ -21,7 +21,7 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 		van.add_child(van_inst)
 		EnvironmentalDressing.weather_vehicle(van_inst, Color(0.50, 0.54, 0.50), 0.52)
 		_setup_hinged_passenger_door(van, van_inst)
-		LandmarkCollision.attach_box_col(van, Vector3(0.0, 1.35, 0.0), Vector3(5.6, 2.4, 2.1), Vector3.ZERO)
+		LandmarkCollision.attach_box_col(van, Vector3(0.0, 1.39, 0.0), Vector3(6.03, 2.78, 2.50), Vector3.ZERO)
 	else:
 		LandmarkCollision.add_box_col(van, Vector3(0.0, 1.1, 0.0), Vector3(5.6, 2.2, 2.1), assets.mat_rusted_iron)
 
@@ -99,11 +99,11 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 	van.add_child(haz_lt)
 	flickers.append({"light": haz_lt, "base": 1.8, "speed": 4.2, "phase": 0.4})
 
-	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "dead_tree_trunk/dead_tree_trunk.gltf", root, "CrashedFallenPine", Vector3(3.4, 0.08, -4.6), Vector3(0.04, 1.15, 0.08), Vector3.ONE * 1.42)
-	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "HighwayCutRock_L1", Vector3(-6.8, -0.30, -4.2), Vector3(0.08, 0.85, -0.05), Vector3.ONE * 2.4)
-	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "HighwayCutRock_L2", Vector3(-7.4, -0.38, -2.5), Vector3(-0.05, 2.3, 0.10), Vector3.ONE * 1.85)
-	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "HighwayCutRock_R1", Vector3(7.1, -0.32, 3.8), Vector3(0.06, -2.15, 0.04), Vector3.ONE * 2.3)
-	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "HighwayCutRock_R2", Vector3(7.6, -0.40, 1.9), Vector3(-0.08, 1.4, -0.06), Vector3.ONE * 1.75)
+	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "dead_tree_trunk/dead_tree_trunk.gltf", root, "CrashedFallenPine", Vector3(3.4, 0.08, -5.8), Vector3(0.04, 1.15, 0.08), Vector3.ONE * 1.42)
+	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "HighwayCutRock_L1", Vector3(-8.8, -0.30, -4.2), Vector3(0.08, 0.85, -0.05), Vector3.ONE * 2.4)
+	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "HighwayCutRock_L2", Vector3(-9.4, -0.38, -2.5), Vector3(-0.05, 2.3, 0.10), Vector3.ONE * 1.85)
+	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "HighwayCutRock_R1", Vector3(9.1, -0.32, 3.8), Vector3(0.06, -2.15, 0.04), Vector3.ONE * 2.3)
+	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "HighwayCutRock_R2", Vector3(9.6, -0.40, 1.9), Vector3(-0.08, 1.4, -0.06), Vector3.ONE * 1.75)
 
 	var flare_mesh := LandmarkGeometry.make_cyl(0.025, 0.30, ForestMaterials.build_emissive_material(Color(1.0, 0.14, 0.08), 8.5))
 	flare_mesh.position = Vector3(4.85, 0.04, 2.75)
@@ -150,7 +150,7 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_crate_02/wooden_crate_02.gltf", root, "CrashSpillCrateA", Vector3(2.8, 0.02, 5.2), Vector3(0.0, 0.62, 0.0), Vector3.ONE * 1.1)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_BASE + "Barrel_01/Barrel_01.gltf", root, "CrashSpillDrum", Vector3(6.2, 0.0, 4.6), Vector3(0.0, -0.45, 0.0), Vector3.ONE * 1.15)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "clipboard/clipboard.gltf", root, "CrashRouteLog", Vector3(4.0, 0.04, -2.5), Vector3(0.0, 0.85, 0.0), Vector3.ONE * 1.35)
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "SpilledCargoCrate", Vector3(0.4, 0.06, 4.3), Vector3(0.0, 0.42, 0.0), Vector3.ONE * 0.92)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "SpilledCargoCrate", Vector3(0.4, 0.06, 4.3), Vector3(0.0, 0.42, 0.0), Vector3.ONE * 0.92, 0)
 	LandmarkCollision.tag_interactable(root, Vector3(0.4, 0.25, 4.3), Vector3(1.1, 0.55, 0.6), "pickup", "Salvage Spare Batteries & Flares", {"pickup_id": "crash_crate", "loot_kind": "battery"})
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "medical_box/medical_box.gltf", root, "CrashTraumaKit", Vector3(-0.9, 0.06, 2.3), Vector3(0.0, -0.55, 0.0), Vector3.ONE * 1.1)
 	LandmarkCollision.tag_interactable(root, Vector3(-0.9, 0.14, 2.3), Vector3(0.55, 0.35, 0.45), "pickup", "Take Emergency Medkit", {"pickup_id": "crash_medkit", "loot_kind": "medkit"})

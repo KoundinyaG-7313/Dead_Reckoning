@@ -10,16 +10,19 @@ static func build(root: Node3D, assets: CascadeAssetBank, beacons: Array, flicke
 		var curb_x := LandmarkGeometry.make_box(Vector3(0.18, 0.24, 8.4), assets.mat_concrete)
 		curb_x.position = Vector3(sx, 0.14, 0.0)
 		root.add_child(curb_x)
+		LandmarkCollision.attach_box_col(root, curb_x.position, Vector3(0.18, 0.24, 8.4), Vector3.ZERO)
 	for sz in [-4.1, 4.1]:
 		var curb_z := LandmarkGeometry.make_box(Vector3(8.4, 0.24, 0.18), assets.mat_concrete)
 		curb_z.position = Vector3(0.0, 0.14, sz)
 		root.add_child(curb_z)
+		LandmarkCollision.attach_box_col(root, curb_z.position, Vector3(8.4, 0.24, 0.18), Vector3.ZERO)
 	var mat_tarp := ForestMaterials.build_canvas_material(Color(0.18, 0.24, 0.16), Vector2(2.4, 2.4))
 	for cx in [-2.6, 2.6]:
 		for cz in [-2.6, 2.6]:
 			var post := LandmarkGeometry.make_cyl(0.09, 3.0, assets.mat_rusted_iron)
 			post.position = Vector3(cx, 1.5, cz)
 			root.add_child(post)
+			LandmarkCollision.attach_box_col(root, post.position, Vector3(0.20, 3.0, 0.20), Vector3.ZERO)
 	var roof := LandmarkGeometry.make_box(Vector3(5.8, 0.14, 5.8), mat_tarp)
 	roof.position = Vector3(0.0, 3.05, 0.0)
 	root.add_child(roof)
@@ -46,6 +49,7 @@ static func build(root: Node3D, assets: CascadeAssetBank, beacons: Array, flicke
 	var mast := LandmarkGeometry.make_cyl(0.07, 11.5, assets.mat_rusted_iron)
 	mast.position = Vector3(2.8, 5.75, -2.6)
 	root.add_child(mast)
+	LandmarkCollision.attach_box_col(root, mast.position, Vector3(0.18, 11.5, 0.18), Vector3.ZERO)
 	var mat_glow := ForestMaterials.build_emissive_material(Color(0.18, 1.0, 0.65), 10.0)
 	var beacon_bulb := LandmarkGeometry.make_box(Vector3(0.25, 0.25, 0.25), mat_glow)
 	beacon_bulb.position = Vector3(2.8, 11.6, -2.6)

@@ -5,6 +5,7 @@ extends RefCounted
 # used by CascadeLandmarks and LandmarkVignettes.
 
 static var _scene_cache: Dictionary = {}
+static var _aabb_cache: Dictionary = {}
 
 
 static func load_scene(path: String) -> PackedScene:
@@ -14,6 +15,67 @@ static func load_scene(path: String) -> PackedScene:
 	if ps != null:
 		_scene_cache[path] = ps
 	return ps
+
+
+static func compute_node_local_aabb(root_node: Node3D) -> AABB:
+	var first: bool = true
+	var min_v := Vector3.ZERO
+	var max_v := Vector3.ZERO
+	var stack: Array = [[root_node, Transform3D.IDENTITY]]
+	while not stack.is_empty():
+		var pair: Array = stack.pop_back()
+		var n: Node = pair[0]
+		var xf: Transform3D = pair[1]
+		if n is Node3D and n != root_node:
+			xf = xf * (n as Node3D).transform
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			if mi.mesh != null:
+				var bb: AABB = mi.mesh.get_aabb()
+				for i in range(8):
+					var c: Vector3 = xf * bb.get_endpoint(i)
+					if first:
+						min_v = c
+						max_v = c
+						first = false
+					else:
+						min_v = min_v.min(c)
+						max_v = max_v.max(c)
+		for ch in n.get_children():
+			stack.append([ch, xf])
+	if first:
+		return AABB()
+	return AABB(min_v, max_v - min_v)
+
+
+static func attach_node_bounds_col(parent: Node3D, target: Node3D, cache_key: String = "", pad: float = 0.0) -> StaticBody3D:
+	var bb: AABB
+	if cache_key != "" and _aabb_cache.has(cache_key):
+		bb = _aabb_cache[cache_key]
+	else:
+		bb = compute_node_local_aabb(target)
+		if cache_key != "":
+			_aabb_cache[cache_key] = bb
+	if bb.size.x < 0.05 or bb.size.y < 0.05 or bb.size.z < 0.05:
+		return null
+	var sc_abs: Vector3 = target.scale.abs()
+	var sb := StaticBody3D.new()
+	sb.name = target.name + "_Col"
+	sb.position = target.position
+	sb.rotation = target.rotation
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(
+		maxf(0.08, bb.size.x * sc_abs.x + pad),
+		maxf(0.08, bb.size.y * sc_abs.y + pad),
+		maxf(0.08, bb.size.z * sc_abs.z + pad)
+	)
+	cs.shape = bs
+	var ctr: Vector3 = bb.get_center()
+	cs.position = Vector3(ctr.x * target.scale.x, ctr.y * target.scale.y, ctr.z * target.scale.z)
+	sb.add_child(cs)
+	parent.add_child(sb)
+	return sb
 
 
 static func tag_interactable(parent: Node3D, pos: Vector3, size: Vector3, itype: String, ilabel: String, extra: Dictionary = {}) -> StaticBody3D:

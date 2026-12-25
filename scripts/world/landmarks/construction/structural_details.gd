@@ -111,15 +111,18 @@ static func build_simple_shack_shell(parent: Node3D, w: float, d: float, h: floa
 			var ppost := LandmarkGeometry.make_cyl(0.085, h + 0.05, assets.mat_creosote)
 			ppost.position = Vector3(px_p, (h + 0.05) * 0.5, porch_z)
 			parent.add_child(ppost)
+			LandmarkCollision.attach_box_col(parent, ppost.position, Vector3(0.20, h + 0.05, 0.20), Vector3.ZERO)
 		var porch_gap_half: float = minf(1.24, w * 0.30) * 0.5 + 0.18
 		var rail_span: float = maxf(0.40, w * 0.44 - porch_gap_half)
 		var rail_cx: float = porch_gap_half + rail_span * 0.5
 		var porch_rail_l := LandmarkGeometry.make_box(Vector3(rail_span, 0.08, 0.08), assets.mat_creosote)
 		porch_rail_l.position = Vector3(-rail_cx, 0.88, porch_z)
 		parent.add_child(porch_rail_l)
+		LandmarkCollision.attach_box_col(parent, Vector3(-rail_cx, 0.48, porch_z), Vector3(rail_span, 0.96, 0.12), Vector3.ZERO)
 		var porch_rail_r := LandmarkGeometry.make_box(Vector3(rail_span, 0.08, 0.08), assets.mat_creosote)
 		porch_rail_r.position = Vector3(rail_cx, 0.88, porch_z)
 		parent.add_child(porch_rail_r)
+		LandmarkCollision.attach_box_col(parent, Vector3(rail_cx, 0.48, porch_z), Vector3(rail_span, 0.96, 0.12), Vector3.ZERO)
 		AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_ladder/wooden_ladder.gltf", parent, "CabinWallLadder", Vector3(w * 0.5 + 0.18, 0.0, -1.32), Vector3(0.0, PI * 0.5, -0.18), Vector3(0.88, 2.20, 0.88))
 
 	var roof := LandmarkGeometry.make_box(Vector3(w + 0.95, 0.10, d + 2.15), assets.mat_corrugated)
@@ -158,6 +161,10 @@ static func place_chainlink_run(parent: Node3D, start_pos: Vector3, segments: in
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 		holder.add_child(mi)
+	var pbb: AABB = panel_mesh.get_aabb()
+	var total_len: float = float(maxi(1, segments - 1)) * 1.92 + pbb.size.x
+	var f_ctr_x: float = (float(maxi(1, segments - 1)) * 1.92) * 0.5 + pbb.get_center().x
+	LandmarkCollision.attach_box_col(holder, Vector3(f_ctr_x, pbb.get_center().y, pbb.get_center().z), Vector3(total_len, maxf(1.8, pbb.size.y), maxf(0.18, pbb.size.z)), Vector3.ZERO)
 
 
 static func place_floodlight_stand(parent: Node3D, pos: Vector3, yaw: float) -> void:
@@ -171,6 +178,7 @@ static func place_floodlight_stand(parent: Node3D, pos: Vector3, yaw: float) -> 
 		var mi := MeshInstance3D.new()
 		mi.mesh = stand_mesh
 		holder.add_child(mi)
+		LandmarkCollision.attach_box_col(holder, Vector3(0.0, 0.85, 0.0), Vector3(0.65, 1.70, 0.65), Vector3.ZERO)
 	var spot := SpotLight3D.new()
 	spot.position = Vector3(0.0, 1.48, 0.08)
 	spot.rotation_degrees = Vector3(14.0, 180.0, 0.0)
@@ -224,6 +232,7 @@ static func place_hd_expedition_tent(parent: Node3D, node_name: String, pos: Vec
 	var rear_flap := LandmarkGeometry.make_box(Vector3(1.10, 0.88, 0.03), mat_tarp)
 	rear_flap.position = Vector3(0.0, 0.44, -1.16)
 	tent.add_child(rear_flap)
+	LandmarkCollision.attach_box_col(tent, rear_flap.position, Vector3(1.10, 0.88, 0.08), Vector3.ZERO)
 
 
 static func place_hd_log_pile(parent: Node3D, node_name: String, pos: Vector3, rot_y: float, assets: CascadeAssetBank) -> void:
@@ -238,7 +247,7 @@ static func place_hd_log_pile(parent: Node3D, node_name: String, pos: Vector3, r
 		Vector3(0.0, 0.48, 0.0),
 	]
 	for idx in range(offsets.size()):
-		AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "dead_tree_trunk/dead_tree_trunk.gltf", pile, "LogTrunk_%d" % idx, offsets[idx], Vector3(0.0, (0.04 if idx % 2 == 0 else -0.04) + PI * 0.5, 0.0), Vector3(0.68, 0.94, 0.94))
+		AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "dead_tree_trunk/dead_tree_trunk.gltf", pile, "LogTrunk_%d" % idx, offsets[idx], Vector3(0.0, (0.04 if idx % 2 == 0 else -0.04) + PI * 0.5, 0.0), Vector3(0.68, 0.94, 0.94), 0)
 	for sx in [-0.48, 0.48]:
 		for sz in [-0.62, 0.62]:
 			var stake := LandmarkGeometry.make_cyl(0.038, 0.78, assets.mat_rusted_iron)

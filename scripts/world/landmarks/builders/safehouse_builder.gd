@@ -17,6 +17,7 @@ static func build(root: Node3D, site_id: int, assets: CascadeAssetBank, elevated
 				var stilt := LandmarkGeometry.make_cyl(0.16, deck_h + 1.4, assets.mat_creosote)
 				stilt.position = Vector3(sx, -deck_h * 0.5 - 0.5, sz)
 				deck.add_child(stilt)
+				LandmarkCollision.attach_box_col(deck, stilt.position, Vector3(0.34, deck_h + 1.4, 0.34), Vector3.ZERO)
 		var ramp_pos := Vector3(-1.2, -deck_h * 0.5, 4.4)
 		var r_pitch: float = atan2(deck_h, 5.2)
 		var ramp_mesh := LandmarkGeometry.make_box(Vector3(1.4, 0.18, 6.6), assets.mat_plank)
@@ -32,7 +33,7 @@ static func build(root: Node3D, site_id: int, assets: CascadeAssetBank, elevated
 	pipe.position = Vector3(-1.55, 2.25, -1.15)
 	deck.add_child(pipe)
 
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "barrel_stove/barrel_stove.gltf", deck, "CabinStove", Vector3(-1.55, 0.10, -1.15), Vector3(0.0, 0.45, 0.0), Vector3.ONE)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "barrel_stove/barrel_stove.gltf", deck, "CabinStove", Vector3(-1.55, 0.10, -1.15), Vector3(0.0, 0.45, 0.0), Vector3.ONE, 0)
 	LandmarkCollision.tag_interactable(deck, Vector3(-1.55, 0.52, -1.15), Vector3(0.85, 0.90, 0.85), "stove", "Warm / Boil Water at Woodstove", {"site_id": site_id})
 	var stove_glow := LandmarkGeometry.make_box(Vector3(0.24, 0.12, 0.04), ForestMaterials.build_emissive_material(Color(1.0, 0.42, 0.10), 4.5))
 	stove_glow.position = Vector3(-1.50, 0.48, -0.84)
@@ -44,7 +45,7 @@ static func build(root: Node3D, site_id: int, assets: CascadeAssetBank, elevated
 	stove_lt.omni_range = 3.4
 	deck.add_child(stove_lt)
 
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "vintage_day_bed/vintage_day_bed.gltf", deck, "CabinCot", Vector3(-1.25, 0.10, 0.78), Vector3(0.0, PI * 0.5, 0.0), Vector3.ONE)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "vintage_day_bed/vintage_day_bed.gltf", deck, "CabinCot", Vector3(-1.25, 0.10, 0.78), Vector3(0.0, PI * 0.5, 0.0), Vector3.ONE, 0)
 	LandmarkCollision.tag_interactable(deck, Vector3(-1.25, 0.48, 0.78), Vector3(1.1, 0.75, 2.0), "cot", "Sleep & Recover on Cabin Cot", {"site_id": site_id})
 
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_BASE + "WoodenTable_01/WoodenTable_01.gltf", deck, "CabinTable", Vector3(1.0, 0.10, -0.4), Vector3.ZERO, Vector3.ONE * 1.20)
@@ -66,7 +67,7 @@ static func build(root: Node3D, site_id: int, assets: CascadeAssetBank, elevated
 	ClothingCacheBuilder.spawn_clothing_cache(deck, Vector3(1.85, 0.10, 2.55), "sh_med_pack_%d" % site_id, LandmarkLootTables.pick_gear(LandmarkLootTables.MEDICAL_LOOT_POOL, site_id * 9 + 2), assets, -0.3)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_BASE + "WoodenChair_01/WoodenChair_01.gltf", deck, "CabinChair", Vector3(0.45, 0.10, -0.88), Vector3(0.0, 0.5, 0.0), Vector3.ONE * 0.36)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_BASE + "caged_hanging_light/caged_hanging_light.gltf", deck, "CabinCeilingLamp", Vector3(0.0, 2.87, 0.0), Vector3.ZERO, Vector3.ONE * 0.72)
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "portable_generator/portable_generator.gltf", root, "CabinGen", Vector3(-3.3, 0.0, 0.8), Vector3(0.0, 0.9, 0.0), Vector3.ONE * 1.15)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "portable_generator/portable_generator.gltf", root, "CabinGen", Vector3(-3.3, 0.0, 0.8), Vector3(0.0, 0.9, 0.0), Vector3.ONE * 1.15, 0)
 	LandmarkCollision.tag_interactable(root, Vector3(-3.3, 0.35, 0.8), Vector3(1.0, 0.75, 0.8), "generator", "Repair & Fuel Sanctuary Generator", {"site_id": site_id})
 	var sh_sanc := OmniLight3D.new()
 	sh_sanc.position = Vector3(0.0, deck_h + 2.7, 2.75)

@@ -63,6 +63,7 @@ static func build(root: Node3D, site: Dictionary, sampler: TerrainSampler, asset
 			var pier := LandmarkGeometry.make_cyl(0.22, 5.5, assets.mat_creosote)
 			pier.position = Vector3(side_x, -2.9, pz_off)
 			root.add_child(pier)
+			LandmarkCollision.attach_box_col(root, pier.position, Vector3(0.46, 5.5, 0.46), Vector3.ZERO)
 
 	if rkind == WorldBlueprint.RouteKind.RAIL_SPUR:
 		for rx in [-0.72, 0.72]:
@@ -73,6 +74,7 @@ static func build(root: Node3D, site: Dictionary, sampler: TerrainSampler, asset
 	var lpost := LandmarkGeometry.make_cyl(0.07, 2.5, assets.mat_creosote)
 	lpost.position = Vector3(-br_w * 0.5 + 0.16, 1.25, br_l * 0.35)
 	root.add_child(lpost)
+	LandmarkCollision.attach_box_col(root, lpost.position, Vector3(0.18, 2.5, 0.18), Vector3.ZERO)
 	var larm := LandmarkGeometry.make_box(Vector3(0.55, 0.09, 0.09), assets.mat_dark_wood)
 	larm.position = Vector3(-br_w * 0.5 + 0.40, 2.42, br_l * 0.35)
 	root.add_child(larm)

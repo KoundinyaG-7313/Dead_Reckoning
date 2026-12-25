@@ -48,7 +48,7 @@ static func build(root: Node3D, site_id: int, assets: CascadeAssetBank, flickers
 	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "GateRockL1", Vector3(-9.5, -0.38, -3.5), Vector3(0.05, 0.65, 0.0), Vector3.ONE * 2.5)
 	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "GateRockL2", Vector3(-10.8, -0.45, -1.6), Vector3(-0.06, 2.1, 0.04), Vector3.ONE * 1.9)
 	if is_mountain_exit:
-		AssetPlacement.place_gltf(AssetPlacement.KENNEY_BASE + "sign.glb", root, "OuterPassTrailSign", Vector3(3.4, 0.0, -4.6), Vector3(0.0, PI, 0.0), Vector3.ONE * 1.45)
+		AssetPlacement.place_gltf(AssetPlacement.KENNEY_BASE + "sign.glb", root, "OuterPassTrailSign", Vector3(3.4, 0.0, -4.6), Vector3(0.0, PI, 0.0), Vector3.ONE * 1.45, 0)
 		var pass_lt := OmniLight3D.new()
 		pass_lt.position = Vector3(3.4, 1.85, -4.6)
 		pass_lt.light_color = Color(0.56, 0.92, 0.72)
@@ -84,7 +84,7 @@ static func build(root: Node3D, site_id: int, assets: CascadeAssetBank, flickers
 	amber.shadow_enabled = false
 	root.add_child(amber)
 	flickers.append({"light": amber, "base": 3.2, "speed": 2.4, "phase": 0.9})
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "GateFlareCrate", Vector3(4.8, 0.0, -0.6), Vector3(0.0, 0.35, 0.0), Vector3.ONE * 0.85)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "GateFlareCrate", Vector3(4.8, 0.0, -0.6), Vector3(0.0, 0.35, 0.0), Vector3.ONE * 0.85, 0)
 	LandmarkCollision.tag_interactable(root, Vector3(4.8, 0.25, -0.6), Vector3(1.0, 0.55, 0.6), "pickup", "Take Checkpoint Road Flares", {"pickup_id": "qg_flare_%d" % site_id, "loot_kind": "flare"})
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "medical_box/medical_box.gltf", root, "GateMedkit", Vector3(-5.2, 0.0, 1.4), Vector3(0.0, -0.4, 0.0), Vector3.ONE * 1.05)
 	LandmarkCollision.tag_interactable(root, Vector3(-5.2, 0.18, 1.4), Vector3(0.55, 0.35, 0.45), "pickup", "Take Checkpoint Medkit", {"pickup_id": "qg_med_%d" % site_id, "loot_kind": "medkit"})

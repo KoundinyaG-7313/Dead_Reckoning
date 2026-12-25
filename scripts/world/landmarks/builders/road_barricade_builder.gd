@@ -30,6 +30,6 @@ static func build(root: Node3D, site: Dictionary, assets: CascadeAssetBank, flic
 	flickers.append({"light": warn, "base": 1.9, "speed": 5.2, "phase": float(sid)})
 	var bar_kinds: Array[String] = ["flare", "battery", "ration"]
 	var bar_pick: String = bar_kinds[sid % bar_kinds.size()]
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "plastic_crate_02/plastic_crate_02.gltf", root, "BarricadeSupply", Vector3(2.2, 0.0, -1.3), Vector3(0.0, 0.45, 0.0), Vector3.ONE * 0.9)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "plastic_crate_02/plastic_crate_02.gltf", root, "BarricadeSupply", Vector3(2.2, 0.0, -1.3), Vector3(0.0, 0.45, 0.0), Vector3.ONE * 0.9, 0)
 	LandmarkCollision.tag_interactable(root, Vector3(2.2, 0.22, -1.3), Vector3(0.75, 0.50, 0.65), "pickup", "Salvage Barricade Supplies", {"pickup_id": "bar_loot_%d" % sid, "loot_kind": bar_pick})
 	ClothingCacheBuilder.spawn_clothing_cache(root, Vector3(-2.4, 0.0, 1.5), "bar_gear_%d" % sid, LandmarkLootTables.pick_gear(LandmarkLootTables.ALPINE_GEAR_POOL, sid * 8 + 3), assets, 0.9)

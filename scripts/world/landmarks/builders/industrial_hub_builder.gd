@@ -14,6 +14,7 @@ static func build(root: Node3D, site: Dictionary, assets: CascadeAssetBank, flic
 			var col_beam := LandmarkGeometry.make_box(Vector3(0.32, 5.4, 0.32), assets.mat_rusted_iron)
 			col_beam.position = Vector3(px_c, 2.7, pz_c)
 			root.add_child(col_beam)
+			LandmarkCollision.attach_box_col(root, col_beam.position, Vector3(0.34, 5.4, 0.34), Vector3.ZERO)
 	for rz_t in [-3.8, 0.0, 3.8]:
 		var truss := LandmarkGeometry.make_box(Vector3(12.2, 0.24, 0.24), assets.mat_rusted_iron)
 		truss.position = Vector3(0.0, 5.1, rz_t)
@@ -81,7 +82,7 @@ static func build(root: Node3D, site: Dictionary, assets: CascadeAssetBank, flic
 	LandmarkCollision.tag_interactable(root, Vector3(3.4, 0.25, 2.8), Vector3(0.55, 0.55, 0.55), "pickup", "Take 5L Diesel Jerrycan", {"pickup_id": "hub_diesel_%d" % h_sid, "loot_kind": "diesel"})
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf", root, "HubPlugBox", Vector3(-3.2, 0.0, 2.4), Vector3(0.0, -0.5, 0.0), Vector3.ONE * 1.1)
 	LandmarkCollision.tag_interactable(root, Vector3(-3.2, 0.18, 2.4), Vector3(0.6, 0.4, 0.45), "pickup", "Search Hub Toolbox (Spark Plug)", {"pickup_id": "hub_plug_%d" % h_sid, "loot_kind": "spark_plug"})
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "HubSupplyCrate", Vector3(2.8, 0.0, -3.1), Vector3(0.0, 0.3, 0.0), Vector3.ONE * 0.9)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "HubSupplyCrate", Vector3(2.8, 0.0, -3.1), Vector3(0.0, 0.3, 0.0), Vector3.ONE * 0.9, 0)
 	LandmarkCollision.tag_interactable(root, Vector3(2.8, 0.25, -3.1), Vector3(1.1, 0.55, 0.6), "pickup", "Salvage 6V Batteries", {"pickup_id": "hub_batt_%d" % h_sid, "loot_kind": "battery"})
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "russian_food_cans_01/russian_food_cans_01.gltf", root, "HubRations", Vector3(-2.6, 0.0, -2.5), Vector3(0.0, 0.2, 0.0), Vector3.ONE * 1.15)
 	LandmarkCollision.tag_interactable(root, Vector3(-2.6, 0.16, -2.5), Vector3(0.55, 0.35, 0.55), "pickup", "Loot Hub Rations", {"pickup_id": "hub_rat_%d" % h_sid, "loot_kind": "ration"})

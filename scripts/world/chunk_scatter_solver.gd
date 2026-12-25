@@ -31,7 +31,14 @@ static func solve_chunk_props(
 	variant_counts: Dictionary
 ) -> Dictionary:
 	if lod >= 2:
-		return {"multimeshes": [], "trunk_colliders": PackedVector4Array(), "boulder_colliders": PackedVector4Array(), "total_instances": 0}
+		return {
+			"multimeshes": [],
+			"trunk_colliders": PackedVector4Array(),
+			"boulder_colliders": PackedVector4Array(),
+			"pole_colliders": PackedVector4Array(),
+			"stump_colliders": PackedVector4Array(),
+			"total_instances": 0,
+		}
 
 	var stride: int = grid + 1
 	var step: float = CHUNK_SIZE / float(grid)
@@ -52,6 +59,8 @@ static func solve_chunk_props(
 
 	var trunk_colliders := PackedVector4Array()
 	var boulder_colliders := PackedVector4Array()
+	var pole_colliders := PackedVector4Array()
+	var stump_colliders := PackedVector4Array()
 	var total_instances: int = 0
 
 	# 1. Trees & Deadwood Snags (LOD 0 & LOD 1 -> forested skylines out to ~450m)
@@ -145,11 +154,13 @@ static func solve_chunk_props(
 			var sink: float = -0.22 if bkey == "boulder" else -0.18
 			variants[v_idx].append(Transform3D(basis, Vector3(lx, y + sink, lz)))
 			total_instances += 1
-			if lod == 0 and bkey == "boulder" and sc >= 1.30:
-				boulder_colliders.append(Vector4(lx, y, lz, sc))
+			if lod == 0 and bkey == "boulder" and sc >= 0.85:
+				boulder_colliders.append(Vector4(lx, y, lz, sc * 0.88))
+			elif lod == 0 and bkey == "rock_set" and sc >= 0.95:
+				boulder_colliders.append(Vector4(lx, y, lz, sc * 1.05))
 
 	# 3. Corridors (Rail sleepers + rails, Highway posts, Utility poles & cables) for LOD 0 & LOD 1
-	total_instances += _build_corridor_instances(x0, z0, grid, stride, step, heights, normals, site_weights, riv_dists, riv_hws, road_slices, mm_data, _init_bucket, variant_counts)
+	total_instances += _build_corridor_instances(x0, z0, grid, stride, step, heights, normals, site_weights, riv_dists, riv_hws, road_slices, mm_data, _init_bucket, variant_counts, pole_colliders if lod == 0 else PackedVector4Array())
 
 	# 4. Fine Undergrowth, Fallen Logs, Stumps, Ferns, Grass & Pebbles ONLY on LOD 0 near player
 	if lod == 0:
@@ -188,6 +199,8 @@ static func solve_chunk_props(
 				var basis := _slope_aligned_basis(normals[gi], rng.randf_range(0.0, TAU), 0.14, 0.65, sc)
 				variants[v_idx].append(Transform3D(basis, Vector3(lx, y - 0.06, lz)))
 				total_instances += 1
+				if bkey == "stump" and sc >= 0.90:
+					stump_colliders.append(Vector4(lx, y, lz, sc))
 
 		# 4b. Dense Bushes & Shrubs (16x16 grid)
 		rng.seed = _chunk_seed(blueprint.world_seed, cx, cz, 409)
@@ -315,6 +328,8 @@ static func solve_chunk_props(
 		"multimeshes": batches,
 		"trunk_colliders": trunk_colliders,
 		"boulder_colliders": boulder_colliders,
+		"pole_colliders": pole_colliders,
+		"stump_colliders": stump_colliders,
 		"total_instances": total_instances,
 	}
 
@@ -333,7 +348,8 @@ static func _build_corridor_instances(
 	road_slices: Array,
 	mm_data: Dictionary,
 	init_fn: Callable,
-	_variant_counts: Dictionary
+	_variant_counts: Dictionary,
+	pole_colliders: PackedVector4Array
 ) -> int:
 	var added: int = 0
 	var placed_poles: Array[Vector2] = []
@@ -354,7 +370,7 @@ static func _build_corridor_instances(
 		if kind == WorldBlueprint.RouteKind.RAIL_SPUR:
 			step_m = 1.45
 		elif kind == WorldBlueprint.RouteKind.HIGHWAY_PAVED:
-			step_m = 18.0
+			step_m = 4.0
 		elif kind == WorldBlueprint.RouteKind.POWER_LINE:
 			step_m = 42.0
 		else:
@@ -394,7 +410,7 @@ static func _build_corridor_instances(
 					added += 2
 
 			elif kind == WorldBlueprint.RouteKind.HIGHWAY_PAVED:
-				if site_weights[gi] < 0.30 and (normals[gi].y < 0.965 or (s_i % 3 == 0)):
+				if site_weights[gi] < 0.25 and normals[gi].y < 0.965:
 					init_fn.call("guardrail_post")
 					init_fn.call("hw_guardrail")
 					for side in [-1.0, 1.0]:
@@ -403,8 +419,14 @@ static func _build_corridor_instances(
 						var glz: float = gp.y - z0
 						if glx >= 0.0 and glx < CHUNK_SIZE and glz >= 0.0 and glz < CHUNK_SIZE:
 							var gy: float = _sample_height_bilinear(glx, glz, grid, stride, step, heights)
-							mm_data["guardrail_post"][0].append(Transform3D(Basis(Vector3.UP, yaw), Vector3(glx, gy + 0.38, glz)))
-							mm_data["hw_guardrail"][0].append(Transform3D(Basis(Vector3.UP, yaw), Vector3(glx, gy + 0.62, glz)))
+							var fwd_h: Vector2 = p + dir2 * 1.5 + perp2 * (side * (float(seg["half_width"]) + 0.55))
+							var fhx: float = clampf(fwd_h.x - x0, 0.0, CHUNK_SIZE - 0.01)
+							var fhz: float = clampf(fwd_h.y - z0, 0.0, CHUNK_SIZE - 0.01)
+							var gy_f: float = _sample_height_bilinear(fhx, fhz, grid, stride, step, heights)
+							var pitch: float = -atan2(gy_f - gy, 1.5)
+							var b_rail := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, clampf(pitch, -0.45, 0.45))
+							mm_data["guardrail_post"][0].append(Transform3D(Basis(Vector3.UP, yaw), Vector3(glx, gy + 0.36, glz)))
+							mm_data["hw_guardrail"][0].append(Transform3D(b_rail, Vector3(glx, gy + 0.62, glz)))
 							added += 2
 
 			elif kind == WorldBlueprint.RouteKind.POWER_LINE:
@@ -422,6 +444,7 @@ static func _build_corridor_instances(
 				var pv_idx: int = 1 if (pole_vars.size() > 1 and (s_i % 4 == 0)) else 0
 				var b_pole := Basis(Vector3.UP, yaw)
 				pole_vars[pv_idx].append(Transform3D(b_pole, Vector3(lx, y, lz)))
+				pole_colliders.append(Vector4(lx, y, lz, 0.24))
 				added += 1
 
 	return added

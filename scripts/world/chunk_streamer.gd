@@ -468,13 +468,15 @@ func _commit_chunk_job(job: ChunkBuildJob) -> void:
 	if job.build_collision:
 		var trunks: PackedVector4Array = scatter.get("trunk_colliders", PackedVector4Array())
 		var boulders: PackedVector4Array = scatter.get("boulder_colliders", PackedVector4Array())
-		if trunks.size() > 0 or boulders.size() > 0:
+		var poles: PackedVector4Array = scatter.get("pole_colliders", PackedVector4Array())
+		var stumps: PackedVector4Array = scatter.get("stump_colliders", PackedVector4Array())
+		if trunks.size() > 0 or boulders.size() > 0 or poles.size() > 0 or stumps.size() > 0:
 			var flora_sb := StaticBody3D.new()
 			flora_sb.name = "FloraColliders"
 			for t in trunks:
 				var cs := CollisionShape3D.new()
 				var cyl := CylinderShape3D.new()
-				cyl.radius = 0.25 * t.w
+				cyl.radius = 0.21 * t.w
 				cyl.height = 3.6 * t.w
 				cs.shape = cyl
 				cs.position = Vector3(t.x, t.y + cyl.height * 0.5 - 0.16, t.z)
@@ -482,10 +484,26 @@ func _commit_chunk_job(job: ChunkBuildJob) -> void:
 			for b in boulders:
 				var bs := CollisionShape3D.new()
 				var sph := SphereShape3D.new()
-				sph.radius = 0.78 * b.w
+				sph.radius = 0.68 * b.w
 				bs.shape = sph
-				bs.position = Vector3(b.x, b.y + 0.35 * b.w, b.z)
+				bs.position = Vector3(b.x, b.y + 0.34 * b.w, b.z)
 				flora_sb.add_child(bs)
+			for pl in poles:
+				var ps := CollisionShape3D.new()
+				var pcyl := CylinderShape3D.new()
+				pcyl.radius = pl.w
+				pcyl.height = 7.4
+				ps.shape = pcyl
+				ps.position = Vector3(pl.x, pl.y + 3.5, pl.z)
+				flora_sb.add_child(ps)
+			for st in stumps:
+				var ss := CollisionShape3D.new()
+				var scyl := CylinderShape3D.new()
+				scyl.radius = 0.44 * st.w
+				scyl.height = 0.54 * st.w
+				ss.shape = scyl
+				ss.position = Vector3(st.x, st.y + scyl.height * 0.5 - 0.06, st.z)
+				flora_sb.add_child(ss)
 			chunk_node.add_child(flora_sb)
 
 	add_child(chunk_node)
