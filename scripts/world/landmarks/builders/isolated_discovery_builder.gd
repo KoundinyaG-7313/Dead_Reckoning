@@ -57,7 +57,7 @@ static func build(root: Node3D, site: Dictionary, assets: CascadeAssetBank, flic
 			var blood_q := MeshInstance3D.new()
 			var bqm := QuadMesh.new(); bqm.size = Vector2(1.55, 1.35)
 			blood_q.mesh = bqm; blood_q.rotation.x = -PI * 0.5; blood_q.position = Vector3(1.15, 0.035, 1.45)
-			var bmat := StandardMaterial3D.new(); bmat.albedo_texture = bl_tex; bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; bmat.roughness = 0.22
+			var bmat := StandardMaterial3D.new(); bmat.albedo_texture = bl_tex; bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; bmat.roughness = 0.14; bmat.metallic_specular = 0.38
 			blood_q.material_override = bmat
 			root.add_child(blood_q)
 			EnvironmentalDressing.dress_clearing_perimeter(root, 1.6, 4.8, 6, sid * 29 + 7, false)
@@ -81,8 +81,9 @@ static func build(root: Node3D, site: Dictionary, assets: CascadeAssetBank, flic
 			var fl_lt := OmniLight3D.new()
 			fl_lt.position = Vector3(0.0, 0.26, 0.0)
 			fl_lt.light_color = Color(1.0, 0.18, 0.10)
-			fl_lt.light_energy = 1.65
-			fl_lt.omni_range = 13.0
+			fl_lt.light_energy = 1.85
+			fl_lt.light_volumetric_fog_energy = 2.4
+			fl_lt.omni_range = 14.0
 			fl_lt.shadow_enabled = false
 			root.add_child(fl_lt)
 			flickers.append({"light": fl_lt, "base": 1.65, "speed": 5.2, "phase": float(sid) * 0.7})

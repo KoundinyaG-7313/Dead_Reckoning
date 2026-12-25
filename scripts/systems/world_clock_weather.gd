@@ -424,9 +424,9 @@ func _update_season_and_atmosphere(sim_hours: float, real_delta: float, moon_lig
 		else:
 			_sky3d.set("current_time", hour_f)
 
-		_sky3d.set("sun_energy", 1.35 * storm_sun_dim)
-		_sky3d.set("moon_energy", lerpf(0.20, 0.62, moon_illum) * lerpf(1.0, 0.55, _cumulus_cov_cur))
-		_sky3d.set("ambient_energy", lerpf(0.55 + 0.22 * moon_illum, 1.05 * lerpf(0.80, 1.0, storm_sun_dim), day_factor))
+		_sky3d.set("sun_energy", 1.38 * storm_sun_dim)
+		_sky3d.set("moon_energy", lerpf(0.24, 0.68, moon_illum) * lerpf(1.0, 0.55, _cumulus_cov_cur))
+		_sky3d.set("ambient_energy", lerpf(0.72 + 0.24 * moon_illum, 1.15 * lerpf(0.84, 1.0, storm_sun_dim), day_factor))
 		_sky3d.set("cloud_intensity", float(wp["cloud_int"]))
 		_sky3d.set("wind_speed", _wind_speed_cur)
 
@@ -456,8 +456,8 @@ func _update_season_and_atmosphere(sim_hours: float, real_delta: float, moon_lig
 		moon_light.shadow_blur = 1.75
 		moon_light.directional_shadow_blend_splits = true
 	if rim_light != null:
-		rim_light.light_color = Color(0.24, 0.34, 0.50).lerp(day_tint, day_factor * 0.7)
-		rim_light.light_energy = lerpf(0.22 + 0.14 * moon_illum, 0.45 * storm_sun_dim, day_factor)
+		rim_light.light_color = Color(0.26, 0.36, 0.52).lerp(day_tint, day_factor * 0.7)
+		rim_light.light_energy = lerpf(0.30 + 0.14 * moon_illum, 0.52 * storm_sun_dim, day_factor)
 
 	var storm_fog: float = float(wp["fog_mult"])
 	var pnw_fog_col: Color = Color(0.08, 0.14, 0.19).lerp(day_tint * Color(0.42, 0.50, 0.56), day_factor * 0.80)
@@ -484,9 +484,9 @@ func _update_season_and_atmosphere(sim_hours: float, real_delta: float, moon_lig
 func _apply_cinematic_forward_plus_lighting(env: Environment, day_factor: float, fog_density_target: float) -> void:
 	if env == null:
 		return
-	# Cinema-grade AgX tonemapping (eliminates harsh blown-out white/orange clipping)
+	# Cinema-grade AgX tonemapping with crisp shadow separation for wet PNW dusk/overcast
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = lerpf(1.00, 1.08, day_factor)
+	env.tonemap_exposure = lerpf(1.06, 1.12, day_factor)
 	env.tonemap_white = 6.0
 
 	# Subtle filmic HDR glow on flares, headlights & firelight without hazy halos around dark silhouettes
@@ -535,15 +535,15 @@ func _apply_cinematic_forward_plus_lighting(env: Environment, day_factor: float,
 	# Ultra Forward+ Volumetric Fog with GI injection for true 3D light shafts
 	env.volumetric_fog_enabled = use_vol_fog
 	env.volumetric_fog_density = clampf(fog_density_target * 1.6, 0.004, 0.028)
-	env.volumetric_fog_albedo = Color(0.44, 0.54, 0.60).lerp(Color(0.64, 0.74, 0.80), day_factor)
-	env.volumetric_fog_anisotropy = 0.68
+	env.volumetric_fog_albedo = Color(0.46, 0.56, 0.62).lerp(Color(0.66, 0.75, 0.81), day_factor)
+	env.volumetric_fog_anisotropy = 0.62
 	env.volumetric_fog_length = 140.0
-	env.volumetric_fog_gi_inject = 0.55
+	env.volumetric_fog_gi_inject = 0.62
 	env.volumetric_fog_sky_affect = 0.85
 	env.volumetric_fog_temporal_reprojection_enabled = true
 
-	# Crisp Pacific Northwest slate-teal contrast grading
+	# Crisp Pacific Northwest slate-teal contrast grading without crushing dark bark/coats
 	env.adjustment_enabled = true
-	env.adjustment_brightness = 1.0
-	env.adjustment_contrast = 1.12
-	env.adjustment_saturation = 0.90
+	env.adjustment_brightness = 1.02
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 0.94

@@ -111,17 +111,17 @@ static func _paint_recursive(n: Node) -> void:
 						m2.roughness = 0.26; m2.metallic = 0.82
 						m2.clearcoat_enabled = true; m2.clearcoat = 0.65; m2.clearcoat_roughness = 0.11
 					elif mn == "interior" or mn == "liner" or mn == "skirt":
-						# Real 2K PBR stamped metal plate (no flat untextured green/beige walls!)
-						m2.albedo_color = Color(0.30, 0.33, 0.28, 1.0)
+						# Real 2K PBR brushed gunmetal steel plate (reads scuffed and wet rather than flat cream!)
+						m2.albedo_color = Color(0.24, 0.26, 0.24, 1.0)
 						m2.albedo_texture = _metal_diff
 						if _metal_norm != null:
-							m2.normal_enabled = true; m2.normal_texture = _metal_norm; m2.normal_scale = 0.85
+							m2.normal_enabled = true; m2.normal_texture = _metal_norm; m2.normal_scale = 1.05
 						if _metal_ao != null:
 							m2.ao_enabled = true; m2.ao_texture = _metal_ao
-						m2.roughness = 0.68
+						m2.roughness = 0.56
 						m2.roughness_texture = _metal_rough
-						m2.metallic = 0.26
-						m2.metallic_specular = 0.30
+						m2.metallic = 0.42
+						m2.metallic_specular = 0.36
 						m2.clearcoat_enabled = false
 						m2.uv1_triplanar = true; m2.uv1_scale = Vector3(1.5, 1.5, 1.5)
 					elif mn == "seat":

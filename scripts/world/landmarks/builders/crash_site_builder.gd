@@ -151,8 +151,8 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 	# Driver seat cushion top = 0.945 -> seated_slump hip is at y+0.60, facing van forward (-X) requires holder yaw = +PI*0.5!
 	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(-1.26, 0.34, 0.47), PI * 0.5, squad_bodies[0], 0)
 	# Rear bay load floor = (1.03, 0.56, 0.0) -> lay squadmates cleanly along each wall clear of crates & rifle!
-	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(0.72, 0.60, -0.48), -PI * 0.5 + 0.08, squad_bodies[1], 1)
-	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(1.48, 0.60, 0.54), PI * 0.5 + 0.06, squad_bodies[2], 2)
+	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(0.72, 0.60, -0.38), -PI * 0.5 + 0.04, squad_bodies[1], 1)
+	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(1.48, 0.60, 0.42), PI * 0.5 + 0.04, squad_bodies[2], 2)
 
 	# Dropped squad rifle & full lived-in military transport gear inside the hollow rear cargo bay!
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "bolt_action_rifle_7_62/bolt_action_rifle_7_62.gltf", van, "DroppedSquadRifle", Vector3(2.26, 0.62, -0.05), Vector3(1.52, 0.35, 0.12), Vector3.ONE * 1.15)
