@@ -95,3 +95,4 @@ static func build(root: Node3D, site_id: int, assets: CascadeAssetBank, flickers
 	ClothingCacheBuilder.spawn_clothing_cache(root, Vector3(5.6, 0.0, 1.8), "qg_gear_a_%d" % site_id, LandmarkLootTables.pick_gear(LandmarkLootTables.ALPINE_GEAR_POOL, site_id * 7 + 2), assets, 0.4)
 	ClothingCacheBuilder.spawn_clothing_cache(root, Vector3(-5.8, 0.0, -2.5), "qg_gear_b_%d" % site_id, LandmarkLootTables.pick_gear(LandmarkLootTables.CAMP_GEAR_POOL, site_id * 9 + 4), assets, -0.9)
 	ClothingCacheBuilder.spawn_clothing_cache(root, Vector3(4.2, 0.0, 2.6), "qg_med_pack_%d" % site_id, LandmarkLootTables.pick_gear(LandmarkLootTables.MEDICAL_LOOT_POOL, site_id * 5 + 1), assets, 0.4)
+	EnvironmentalDressing.dress_structure_skirt(root, Vector2(9.2, 4.8), site_id * 51 + 17, 2)

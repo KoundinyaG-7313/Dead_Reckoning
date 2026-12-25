@@ -73,3 +73,4 @@ static func build(root: Node3D, assets: CascadeAssetBank, beacons: Array, flicke
 	work_lt.shadow_enabled = false
 	root.add_child(work_lt)
 	flickers.append({"light": work_lt, "base": 3.2, "speed": 2.8, "phase": 0.2})
+	EnvironmentalDressing.dress_structure_skirt(root, Vector2(4.2, 4.2), 9999, 2)

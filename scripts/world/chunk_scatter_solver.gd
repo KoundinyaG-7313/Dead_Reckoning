@@ -191,7 +191,7 @@ static func solve_chunk_props(
 				var bid: int = biome_ids[gi]
 				var spec: Dictionary = BiomeRegistry.get_spec(bid)
 				var dw: float = float(spec["deadwood"])
-				var accept_p: float = clampf(0.18 + dw * 0.55, 0.14, 0.72)
+				var accept_p: float = clampf(0.24 + dw * 0.58, 0.18, 0.78)
 				if rng.randf() > accept_p:
 					continue
 
@@ -247,9 +247,9 @@ static func solve_chunk_props(
 				variants[v_idx].append(Transform3D(basis, Vector3(lx, y - 0.04, lz)))
 				total_instances += 1
 
-		# 4c. Woodland Ferns, Grass Tufts, Moss & Gravel Pebbles (34x34 = 1,156 slots/chunk, organic clusters!)
+		# 4c. Woodland Ferns, Grass Tufts, Moss & Gravel Pebbles (36x36 = 1,296 slots/chunk, organic clusters!)
 		rng.seed = _chunk_seed(blueprint.world_seed, cx, cz, 521)
-		const GRASS_GRID: int = 34
+		const GRASS_GRID: int = 36
 		var grass_cell: float = CHUNK_SIZE / float(GRASS_GRID)
 		for gz in range(GRASS_GRID):
 			for gx in range(GRASS_GRID):
