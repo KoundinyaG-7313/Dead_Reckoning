@@ -481,7 +481,9 @@ static func place_decal_placard(parent: Node3D, node_name: String, decal_path: S
 		mat.albedo_texture = tex
 	else:
 		mat.albedo_color = Color(0.68, 0.66, 0.60)
-	var sides: Array[float] = [1.0, -1.0] if double_sided else [1.0]
+	var sides: Array[float] = [1.0]
+	if double_sided:
+		sides.append(-1.0)
 	for sd in sides:
 		var q := MeshInstance3D.new()
 		var qm := QuadMesh.new()
