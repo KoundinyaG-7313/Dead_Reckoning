@@ -31,6 +31,13 @@ var _ambience := EnvironmentalAmbience.new()
 var _wildlife := WildlifeAudio.new()
 var _generators := GeneratorAudio.new()
 var _ui_feedback := UIAudioFeedback.new()
+var _reactive := ReactiveSoundscapes.new()
+var _threats_ref: ThreatsSystem = null
+
+
+func bind_threats_system(p_threats: ThreatsSystem, p_blueprint: WorldBlueprint = null) -> void:
+	_threats_ref = p_threats
+	_reactive.set_blueprint(p_blueprint)
 
 
 func setup(
@@ -65,6 +72,7 @@ func setup(
 	_heartbeat_clip = banks["heartbeat_clip"]
 
 	_pool.build_players(self)
+	_reactive.setup(self)
 	AudioListenerSync.sync_listener_transform(_pool.listener, _player)
 	if _pool.listener != null:
 		_pool.listener.make_current()
@@ -108,8 +116,13 @@ func _physics_process(delta: float) -> void:
 	)
 	WeatherAudio.step_weather_loops(delta, _clock, _ambience.get_indoor_factor(), _pool.loop_players)
 	_ambience.step_river_spatial(delta, _player, _sampler, _origin, _pool)
+	_reactive.step(delta, _player, _sampler, _origin, _clock, _delta_store, _ambience.get_indoor_factor(), _threats_ref)
+	var duck_db := _reactive.get_silence_duck_db()
+	if duck_db < -0.5 and _pool.amb_lpf != null:
+		var duck_t := clampf(-duck_db / 11.0, 0.0, 1.0)
+		_pool.amb_lpf.cutoff_hz = minf(_pool.amb_lpf.cutoff_hz, lerpf(20500.0, 420.0, duck_t))
 	_wildlife.step_healthy_canopy_wildlife_sfx(
-		delta, _player, _sampler, _origin, _clock, _sfx_banks, _spatial_mgr, _pool, _captions
+		delta, _player, _sampler, _origin, _clock, _sfx_banks, _spatial_mgr, _pool, _captions, duck_db < -3.0
 	)
 
 

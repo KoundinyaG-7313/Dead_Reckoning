@@ -15,9 +15,10 @@ func step_healthy_canopy_wildlife_sfx(
 	sfx_banks: Dictionary,
 	spatial_mgr: SpatialAudioManager,
 	pool: AudioPool,
-	captions: AudioCaptionManager
+	captions: AudioCaptionManager,
+	suppressed: bool = false
 ) -> void:
-	if sampler == null or origin == null or player == null:
+	if sampler == null or origin == null or player == null or suppressed:
 		return
 	_bird_timer -= delta
 	if _bird_timer > 0.0:
