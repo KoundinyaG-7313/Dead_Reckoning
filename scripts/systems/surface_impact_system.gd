@@ -242,19 +242,52 @@ func _make_decal_mat(img: Image, roughness: float = 0.82, metallic: float = 0.0)
 	return m
 
 
+const DECAL_TEX_BASE: String = "res://assets/textures/impacts/"
+
+
+func _load_tex_safe(res_path: String) -> Texture2D:
+	if ResourceLoader.exists(res_path):
+		return ResourceLoader.load(res_path) as Texture2D
+	var ap := ProjectSettings.globalize_path(res_path)
+	if FileAccess.file_exists(ap):
+		var im := Image.load_from_file(ap)
+		if im != null and not im.is_empty():
+			return ImageTexture.create_from_image(im)
+	return null
+
+
+func _make_pbr_decal_mat(alb_file: String, nor_file: String, roughness: float, metallic: float, normal_scale: float = 1.6) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	var atex := _load_tex_safe(DECAL_TEX_BASE + alb_file)
+	if atex != null:
+		m.albedo_texture = atex
+	if nor_file != "":
+		var ntex := _load_tex_safe(DECAL_TEX_BASE + nor_file)
+		if ntex != null:
+			m.normal_enabled = true
+			m.normal_texture = ntex
+			m.normal_scale = normal_scale
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = roughness
+	m.metallic = metallic
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.render_priority = 2
+	return m
+
+
 func _build_decal_textures() -> void:
-	# Bullet holes / molded craters (64x64) with dark cavity + raised lit rim
-	_decal_mats["bullet_concrete"] = _make_decal_mat(_gen_crater_img(Color(0.08, 0.07, 0.07), Color(0.68, 0.65, 0.60), 0.30, 0.56, 11), 0.92, 0.0)
-	_decal_mats["bullet_wood"] = _make_decal_mat(_gen_wood_hole_img(17), 0.88, 0.0)
-	_decal_mats["bullet_steel"] = _make_decal_mat(_gen_steel_puncture_img(23), 0.34, 0.78)
-	_decal_mats["bullet_soil"] = _make_decal_mat(_gen_crater_img(Color(0.07, 0.05, 0.03), Color(0.32, 0.25, 0.17), 0.36, 0.72, 29), 0.98, 0.0)
-	_decal_mats["bullet_glass_crack"] = _make_decal_mat(_gen_glass_crack_img(31), 0.12, 0.15)
-	_decal_mats["knife_wood"] = _make_decal_mat(_gen_slash_img(Color(0.18, 0.12, 0.07), Color(0.76, 0.61, 0.39), 41), 0.88, 0.0)
-	_decal_mats["knife_steel"] = _make_decal_mat(_gen_slash_img(Color(0.14, 0.15, 0.17), Color(0.84, 0.87, 0.90), 43), 0.24, 0.92)
-	_decal_mats["knife_concrete"] = _make_decal_mat(_gen_slash_img(Color(0.24, 0.23, 0.21), Color(0.72, 0.70, 0.65), 47), 0.92, 0.0)
-	_decal_mats["blast_scorch"] = _make_decal_mat(_gen_scorch_img(53), 0.96, 0.0)
-	_decal_mats["blood_splatter"] = _make_decal_mat(_gen_splatter_img(Color(0.18, 0.008, 0.008), Color(0.08, 0.004, 0.004), 61), 0.14, 0.0)
-	_decal_mats["spore_splatter"] = _make_decal_mat(_gen_splatter_img(Color(0.68, 0.66, 0.44), Color(0.36, 0.34, 0.20), 67), 0.78, 0.0)
+	# High-resolution 256x256 PBR normal-mapped impact, fracture, gouge & splatter decals
+	_decal_mats["bullet_concrete"] = _make_pbr_decal_mat("bullet_concrete_alb.png", "bullet_concrete_nor.png", 0.92, 0.0, 1.8)
+	_decal_mats["bullet_wood"] = _make_pbr_decal_mat("bullet_wood_alb.png", "bullet_wood_nor.png", 0.88, 0.0, 1.6)
+	_decal_mats["bullet_steel"] = _make_pbr_decal_mat("bullet_steel_alb.png", "bullet_steel_nor.png", 0.30, 0.84, 2.2)
+	_decal_mats["bullet_soil"] = _make_pbr_decal_mat("bullet_soil_alb.png", "bullet_soil_nor.png", 0.96, 0.0, 1.7)
+	_decal_mats["bullet_glass_crack"] = _make_pbr_decal_mat("bullet_glass_crack_alb.png", "", 0.08, 0.18)
+	_decal_mats["knife_wood"] = _make_pbr_decal_mat("knife_wood_alb.png", "", 0.86, 0.0)
+	_decal_mats["knife_steel"] = _make_pbr_decal_mat("knife_steel_alb.png", "", 0.22, 0.94)
+	_decal_mats["knife_concrete"] = _make_pbr_decal_mat("knife_concrete_alb.png", "", 0.92, 0.0)
+	_decal_mats["blast_scorch"] = _make_pbr_decal_mat("blast_scorch_alb.png", "", 0.96, 0.0)
+	_decal_mats["blood_splatter"] = _make_pbr_decal_mat("blood_splatter_alb.png", "", 0.12, 0.05)
+	_decal_mats["spore_splatter"] = _make_pbr_decal_mat("spore_splatter_alb.png", "", 0.72, 0.0)
 
 
 func _gen_crater_img(core: Color, rim: Color, r_core: float, r_rim: float, sd: int) -> Image:
