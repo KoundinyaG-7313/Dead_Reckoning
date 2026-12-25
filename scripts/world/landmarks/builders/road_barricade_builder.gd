@@ -31,8 +31,8 @@ static func build(root: Node3D, site: Dictionary, sampler: TerrainSampler, ancho
 		var ya: float = _ground_offset(sampler, anchor_world, yaw, Vector2(-1.8, 0.0), 0.80, 0.25, 0.05)
 		var yb: float = _ground_offset(sampler, anchor_world, yaw, Vector2(2.1, 0.6), 0.80, -0.45, 0.05)
 		var ys: float = _ground_offset(sampler, anchor_world, yaw, Vector2(3.4, 1.4), 0.55, -0.4, 0.05)
-		AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "concrete_road_barrier/concrete_road_barrier.gltf", root, "SmashedBarrierA", Vector3(-1.8, ya, 0.0), Vector3(0.08, 0.25, -0.12), Vector3.ONE)
-		AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "concrete_road_barrier_02/concrete_road_barrier_02.gltf", root, "SmashedBarrierB", Vector3(2.1, yb, 0.6), Vector3(-0.06, -0.45, 0.15), Vector3.ONE)
+		AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "concrete_road_barrier/concrete_road_barrier.gltf", root, "SmashedBarrierA", Vector3(-1.8, ya, 0.0), Vector3(0.0, 0.25, 0.0), Vector3.ONE)
+		AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "concrete_road_barrier_02/concrete_road_barrier_02.gltf", root, "SmashedBarrierB", Vector3(2.1, yb, 0.6), Vector3(0.0, -0.45, 0.0), Vector3.ONE)
 		StructuralDetails.place_hd_trail_sign(root, "BarricadeSign", Vector3(3.4, ys, 1.4), -0.4, assets)
 	else:
 		var yl: float = _ground_offset(sampler, anchor_world, yaw, Vector2(-1.8, -0.8), 0.80, 0.22, 0.05)
