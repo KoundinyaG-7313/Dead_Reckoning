@@ -6,7 +6,7 @@ extends Node3D
 ## breakable wooden crates, propane detonations, and floating-origin shifts.
 
 const MAX_MARKS: int = 120
-const MAX_DEBRIS: int = 96
+const MAX_DEBRIS: int = 160
 const SFX_BASE: String = "res://assets/audio/sfx/impacts/"
 
 var _world: CascadeWorldBuilder
@@ -36,14 +36,24 @@ var _shard_glass_mat: StandardMaterial3D
 var _shard_wood_mat: StandardMaterial3D
 var _shard_steel_mat: StandardMaterial3D
 var _shard_stone_mat: StandardMaterial3D
+var _shard_asphalt_mat: StandardMaterial3D
 var _shard_dirt_mat: StandardMaterial3D
 var _spark_mat: StandardMaterial3D
 var _smoke_mat: StandardMaterial3D
+var _dust_dirt_mat: StandardMaterial3D
+var _dust_asphalt_mat: StandardMaterial3D
+var _dust_concrete_mat: StandardMaterial3D
+var _dust_wood_mat: StandardMaterial3D
 var _fire_mat: StandardMaterial3D
 var _brass_mat: StandardMaterial3D
 var _blood_drop_mat: StandardMaterial3D
 var _spore_drop_mat: StandardMaterial3D
 var _casing_mesh: CylinderMesh
+var _clod_meshes: Array[ArrayMesh] = []
+var _splinter_meshes: Array[ArrayMesh] = []
+var _spark_mesh: ArrayMesh = null
+var _droplet_mesh: SphereMesh = null
+var _puff_quad: QuadMesh = null
 
 
 func setup(
@@ -110,7 +120,7 @@ func _load_sfx() -> void:
 
 
 func _build_sfx_pool() -> void:
-	var bus_name: StringName = &"SFX" if AudioServer.get_bus_index("SFX") >= 0 else &"Master"
+	var bus_name: StringName = AudioBankLoader.safe_bus("WorldSFX")
 	for i in range(6):
 		var p3 := AudioStreamPlayer3D.new()
 		p3.bus = bus_name
@@ -159,18 +169,23 @@ func _build_debris_materials() -> void:
 	_shard_steel_mat.roughness = 0.34
 
 	_shard_stone_mat = StandardMaterial3D.new()
-	_shard_stone_mat.albedo_color = Color(0.56, 0.54, 0.50)
-	_shard_stone_mat.roughness = 0.92
+	_shard_stone_mat.albedo_color = Color(0.54, 0.52, 0.48)
+	_shard_stone_mat.roughness = 0.94
+
+	_shard_asphalt_mat = StandardMaterial3D.new()
+	_shard_asphalt_mat.albedo_color = Color(0.16, 0.165, 0.175)
+	_shard_asphalt_mat.roughness = 0.92
 
 	_shard_dirt_mat = StandardMaterial3D.new()
-	_shard_dirt_mat.albedo_color = Color(0.24, 0.19, 0.13)
-	_shard_dirt_mat.roughness = 0.96
+	_shard_dirt_mat.albedo_color = Color(0.22, 0.165, 0.115)
+	_shard_dirt_mat.roughness = 0.98
 
 	_spark_mat = StandardMaterial3D.new()
 	_spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_spark_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_spark_mat.albedo_color = Color(1.0, 0.72, 0.28, 0.95)
+	_spark_mat.albedo_color = Color(1.0, 0.74, 0.30, 0.95)
 	_spark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_spark_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	var sm_grad := Gradient.new()
 	sm_grad.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
@@ -188,6 +203,14 @@ func _build_debris_materials() -> void:
 	_smoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_smoke_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	_smoke_mat.billboard_keep_scale = true
+
+	_dust_dirt_mat = _make_dust_puff_mat(sm_tex, Color(0.38, 0.29, 0.20, 0.80))
+	_dust_asphalt_mat = _make_dust_puff_mat(sm_tex, Color(0.42, 0.43, 0.45, 0.74))
+	_dust_concrete_mat = _make_dust_puff_mat(sm_tex, Color(0.68, 0.66, 0.60, 0.76))
+	_dust_wood_mat = _make_dust_puff_mat(sm_tex, Color(0.60, 0.47, 0.31, 0.62))
+	_puff_quad = QuadMesh.new()
+	_puff_quad.size = Vector2(1.0, 1.0)
+	_ensure_organic_debris_meshes()
 
 	var fb_grad := Gradient.new()
 	fb_grad.offsets = PackedFloat32Array([0.0, 0.28, 0.62, 1.0])
@@ -281,6 +304,9 @@ func _make_pbr_decal_mat(alb_file: String, nor_file: String, roughness: float, m
 func _build_decal_textures() -> void:
 	# High-resolution 256x256 PBR normal-mapped impact, fracture, gouge & splatter decals
 	_decal_mats["bullet_concrete"] = _make_pbr_decal_mat("bullet_concrete_alb.png", "bullet_concrete_nor.png", 0.92, 0.0, 1.8)
+	var asphalt_m := _make_pbr_decal_mat("bullet_concrete_alb.png", "bullet_concrete_nor.png", 0.94, 0.0, 2.0)
+	asphalt_m.albedo_color = Color(0.42, 0.43, 0.45, 1.0)
+	_decal_mats["bullet_asphalt"] = asphalt_m
 	_decal_mats["bullet_wood"] = _make_pbr_decal_mat("bullet_wood_alb.png", "bullet_wood_nor.png", 0.88, 0.0, 1.6)
 	_decal_mats["bullet_steel"] = _make_pbr_decal_mat("bullet_steel_alb.png", "bullet_steel_nor.png", 0.30, 0.84, 2.2)
 	_decal_mats["bullet_soil"] = _make_pbr_decal_mat("bullet_soil_alb.png", "bullet_soil_nor.png", 0.96, 0.0, 1.7)
@@ -291,6 +317,95 @@ func _build_decal_textures() -> void:
 	_decal_mats["blast_scorch"] = _make_pbr_decal_mat("blast_scorch_alb.png", "", 0.96, 0.0)
 	_decal_mats["blood_splatter"] = _make_pbr_decal_mat("blood_splatter_alb.png", "", 0.12, 0.05)
 	_decal_mats["spore_splatter"] = _make_pbr_decal_mat("spore_splatter_alb.png", "", 0.72, 0.0)
+
+
+func _make_dust_puff_mat(sm_tex: Texture2D, tint: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = sm_tex
+	m.albedo_color = tint
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.render_priority = 3
+	return m
+
+
+func _ensure_organic_debris_meshes() -> void:
+	if _droplet_mesh == null:
+		_droplet_mesh = SphereMesh.new()
+		_droplet_mesh.radius = 0.018
+		_droplet_mesh.height = 0.044
+		_droplet_mesh.radial_segments = 6
+		_droplet_mesh.rings = 4
+
+	if _spark_mesh == null:
+		var st_s := SurfaceTool.new()
+		st_s.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var l := 0.14
+		var hw := 0.0065
+		var p_tip := Vector3(0.0, 0.0, -l * 0.5)
+		var p_tail := Vector3(0.0, 0.0, l * 0.5)
+		var p_l := Vector3(-hw, 0.0, 0.0)
+		var p_r := Vector3(hw, 0.0, 0.0)
+		var p_u := Vector3(0.0, hw, 0.0)
+		var p_d := Vector3(0.0, -hw, 0.0)
+		for tri in [[p_tip, p_r, p_tail], [p_tip, p_tail, p_l], [p_tip, p_u, p_tail], [p_tip, p_tail, p_d]]:
+			st_s.add_vertex(tri[0]); st_s.add_vertex(tri[1]); st_s.add_vertex(tri[2])
+		st_s.generate_normals()
+		_spark_mesh = st_s.commit()
+
+	if _clod_meshes.is_empty():
+		var seeds := [101, 207, 319]
+		var scales := [Vector3(0.022, 0.015, 0.019), Vector3(0.018, 0.013, 0.025), Vector3(0.024, 0.012, 0.016)]
+		for idx in range(seeds.size()):
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seeds[idx]
+			var sp := SphereMesh.new()
+			sp.radius = 1.0
+			sp.height = 2.0
+			sp.radial_segments = 6
+			sp.rings = 3
+			var arrays := sp.get_mesh_arrays()
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var sc: Vector3 = scales[idx]
+			var key_map: Dictionary = {}
+			for vi in range(verts.size()):
+				var v := verts[vi]
+				var qk := Vector3i(int(round(v.x * 100.0)), int(round(v.y * 100.0)), int(round(v.z * 100.0)))
+				var fac: float
+				if key_map.has(qk):
+					fac = float(key_map[qk])
+				else:
+					fac = rng.randf_range(0.56, 1.38)
+					key_map[qk] = fac
+				verts[vi] = Vector3(v.x * sc.x * fac, v.y * sc.y * fac, v.z * sc.z * fac)
+			arrays[Mesh.ARRAY_VERTEX] = verts
+			var am := ArrayMesh.new()
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			var st_c := SurfaceTool.new()
+			st_c.create_from(am, 0)
+			st_c.generate_normals()
+			_clod_meshes.append(st_c.commit())
+
+	if _splinter_meshes.is_empty():
+		for wi in range(2):
+			var st_w := SurfaceTool.new()
+			st_w.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var hl: float = 0.055 if wi == 0 else 0.072
+			var hw2: float = 0.0085 if wi == 0 else 0.0065
+			var ht: float = 0.0032
+			var tip_a := Vector3(0.0, 0.0, -hl)
+			var tip_b := Vector3(0.0, 0.0, hl)
+			var ml := Vector3(-hw2, ht, -hl * 0.15)
+			var mr := Vector3(hw2, ht, hl * 0.12)
+			var mb := Vector3(0.0, -ht, 0.0)
+			for tri in [[tip_a, mr, ml], [tip_b, ml, mr], [tip_a, mb, mr], [tip_a, ml, mb], [tip_b, mr, mb], [tip_b, mb, ml]]:
+				st_w.add_vertex(tri[0]); st_w.add_vertex(tri[1]); st_w.add_vertex(tri[2])
+			st_w.generate_normals()
+			_splinter_meshes.append(st_w.commit())
 
 
 func _gen_crater_img(core: Color, rim: Color, r_core: float, r_rim: float, sd: int) -> Image:
@@ -458,13 +573,13 @@ func spawn_ricochet(hit_pos: Vector3, hit_nrm: Vector3, shot_dir: Vector3) -> vo
 
 
 func register_entity_hit(hit_pos: Vector3, shot_dir: Vector3, is_mycelial: bool) -> void:
+	_ensure_organic_debris_meshes()
 	var d := shot_dir.normalized() if shot_dir.length_squared() > 0.01 else Vector3.FORWARD
 	var mat_drop := _spore_drop_mat if is_mycelial else _blood_drop_mat
-	var unit_box := BoxMesh.new(); unit_box.size = Vector3.ONE
 	for _i in range(10):
 		var mi := MeshInstance3D.new()
-		mi.mesh = unit_box
-		mi.scale = Vector3.ONE * randf_range(0.022, 0.052)
+		mi.mesh = _droplet_mesh
+		mi.scale = Vector3.ONE * randf_range(0.65, 1.35)
 		mi.material_override = mat_drop
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_debris_root.add_child(mi)
@@ -472,9 +587,11 @@ func register_entity_hit(hit_pos: Vector3, shot_dir: Vector3, is_mycelial: bool)
 		var spread_v := Vector3(randf_range(-0.55, 0.55), randf_range(0.05, 0.55), randf_range(-0.55, 0.55))
 		_debris_list.append({
 			"node": mi,
+			"kind": "solid",
 			"vel": (d + spread_v).normalized() * randf_range(2.2, 5.8),
 			"ang": Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6)),
-			"life": 1.15,
+			"life": 0.95,
+			"max_life": 0.95,
 			"floor_y": hit_pos.y - 1.4,
 			"spark": false,
 		})
@@ -511,10 +628,10 @@ func _gen_scorch_img(sd: int) -> Image:
 	return img
 
 
-func classify_hit(hit: Dictionary) -> String:
+func classify_hit(hit: Dictionary, hit_pos: Vector3 = Vector3.INF) -> String:
 	var col := hit.get("collider", null) as Node
 	if col == null:
-		return "dirt"
+		return _classify_terrain_at(hit_pos)
 	var cur: Node = col
 	for _depth in range(3):
 		if cur == null:
@@ -523,17 +640,32 @@ func classify_hit(hit: Dictionary) -> String:
 			return String(cur.get_meta("surface_type"))
 		var nm := String(cur.name).to_lower()
 		if nm.contains("terrain"):
-			return "dirt"
+			return _classify_terrain_at(hit_pos)
 		if nm.contains("glass") or nm.contains("glazing") or nm.contains("mirror") or nm.contains("win_pane") or nm.contains("windowpane"):
 			return "glass"
 		if nm.contains("barrel") or nm.contains("drum") or nm.contains("propane") or nm.contains("tank") or nm.contains("van") or nm.contains("truck") or nm.contains("wagon") or nm.contains("car") or nm.contains("guardrail") or nm.contains("fence") or nm.contains("chainlink") or nm.contains("gate") or nm.contains("mast") or nm.contains("pole") or nm.contains("generator") or nm.contains("compressor") or nm.contains("power_box") or nm.contains("powerbox") or nm.contains("toolbox") or nm.contains("tool_chest") or nm.contains("tool_cart") or nm.contains("rack") or nm.contains("shelves") or nm.contains("welding") or nm.contains("drill") or nm.contains("roller") or nm.contains("placard") or nm.contains("sign") or nm.contains("hatch") or nm.contains("vice"):
 			return "steel"
 		if nm.contains("crate") or nm.contains("wood") or nm.contains("plank") or nm.contains("table") or nm.contains("chair") or nm.contains("bench") or nm.contains("bookshelf") or nm.contains("picnic") or nm.contains("tree") or nm.contains("trunk") or nm.contains("log") or nm.contains("stump") or nm.contains("booth") or nm.contains("cabin") or nm.contains("door") or nm.contains("floor") or nm.contains("wall") or nm.contains("shack") or nm.contains("ladder"):
 			return "wood"
-		if nm.contains("barrier") or nm.contains("concrete") or nm.contains("slab") or nm.contains("pad") or nm.contains("bridge") or nm.contains("pier") or nm.contains("tunnel") or nm.contains("rock") or nm.contains("boulder") or nm.contains("stone") or nm.contains("fire_pit") or nm.contains("asphalt") or nm.contains("road"):
+		if nm.contains("asphalt") or nm.contains("road"):
+			return "asphalt"
+		if nm.contains("barrier") or nm.contains("concrete") or nm.contains("slab") or nm.contains("pad") or nm.contains("bridge") or nm.contains("pier") or nm.contains("tunnel") or nm.contains("rock") or nm.contains("boulder") or nm.contains("stone") or nm.contains("fire_pit"):
 			return "concrete"
 		cur = cur.get_parent()
 	return "concrete"
+
+
+func _classify_terrain_at(hit_pos: Vector3) -> String:
+	if hit_pos.x < 1e8 and _sampler != null and _origin != null:
+		var wp := _origin.local_to_world(hit_pos)
+		var sp := _sampler.sample_point(wp.x, wp.z)
+		if bool(sp.get("is_road", false)):
+			var rk := int(sp.get("road_kind", -1))
+			if rk == WorldBlueprint.RouteKind.HIGHWAY_PAVED:
+				return "asphalt"
+			if rk == WorldBlueprint.RouteKind.RAIL_SPUR:
+				return "concrete"
+	return "dirt"
 
 
 func register_impact(
@@ -545,7 +677,7 @@ func register_impact(
 	damage: float = 34.0
 ) -> String:
 	var nrm := hit_normal.normalized() if hit_normal.length_squared() > 0.01 else Vector3.UP
-	var surf := classify_hit({"collider": collider})
+	var surf := classify_hit({"collider": collider}, hit_pos)
 
 	# Destructible glass (windows, mirrors, lamps)
 	if collider != null and (bool(collider.get_meta("destructible_glass", false)) or surf == "glass"):
@@ -596,10 +728,10 @@ func register_impact(
 		_spawn_burst(hit_pos, nrm, shot_dir, surf, 4)
 		play_impact_sfx("metal_puncture.wav" if surf == "steel" else ("wood_impact.wav" if surf == "wood" else "dirt_thud.wav"), hit_pos, -6.0)
 	else:
-		var key_b := "bullet_steel" if surf == "steel" else ("bullet_wood" if surf == "wood" else ("bullet_soil" if surf == "dirt" else "bullet_concrete"))
-		var mark_sz := 0.10 if surf == "steel" else (0.14 if surf == "wood" else (0.22 if surf == "dirt" else 0.15))
+		var key_b := "bullet_steel" if surf == "steel" else ("bullet_wood" if surf == "wood" else ("bullet_soil" if surf == "dirt" else ("bullet_asphalt" if surf == "asphalt" else "bullet_concrete")))
+		var mark_sz := 0.10 if surf == "steel" else (0.14 if surf == "wood" else (0.24 if surf == "dirt" else (0.16 if surf == "asphalt" else 0.15)))
 		_spawn_impact_mark(hit_pos, nrm, key_b, mark_sz)
-		_spawn_burst(hit_pos, nrm, shot_dir, surf, 11 if surf == "steel" else 8)
+		_spawn_burst(hit_pos, nrm, shot_dir, surf, 12 if surf in ["steel", "dirt", "asphalt"] else 9)
 		var sfx_nm := "metal_puncture.wav" if surf == "steel" else ("wood_impact.wav" if surf == "wood" else ("dirt_thud.wav" if surf == "dirt" else "concrete_chip.wav"))
 		play_impact_sfx(sfx_nm, hit_pos, -1.5)
 	return surf
@@ -661,50 +793,128 @@ func _ensure_glass_shard_meshes() -> void:
 		_glass_shard_meshes.append(st.commit())
 
 
+func _spawn_dust_plume(hit_pos: Vector3, hit_nrm: Vector3, puff_mat: StandardMaterial3D, count: int, start_s: float, end_s: float, speed_mul: float, life_s: float) -> void:
+	if _debris_root == null or _puff_quad == null or puff_mat == null:
+		return
+	var up_ref := Vector3.RIGHT if absf(hit_nrm.dot(Vector3.UP)) > 0.96 else Vector3.UP
+	var tan_x := up_ref.cross(hit_nrm).normalized()
+	var tan_z := hit_nrm.cross(tan_x).normalized()
+	for i in range(count):
+		var mi := MeshInstance3D.new()
+		mi.mesh = _puff_quad
+		mi.material_override = puff_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.scale = Vector3.ONE * start_s
+		mi.transparency = 0.08
+		_debris_root.add_child(mi)
+		var spread := tan_x * randf_range(-0.55, 0.55) + tan_z * randf_range(-0.55, 0.55)
+		var p_vel := (hit_nrm * randf_range(0.85, 1.85) + spread) * speed_mul
+		mi.global_position = hit_pos + hit_nrm * (0.06 + float(i) * 0.05) + spread * 0.08
+		_debris_list.append({
+			"node": mi,
+			"kind": "puff",
+			"vel": p_vel,
+			"ang": Vector3.ZERO,
+			"life": life_s * randf_range(0.78, 1.28),
+			"max_life": life_s * 1.15,
+			"start_scale": start_s * randf_range(0.78, 1.18),
+			"end_scale": end_s * randf_range(0.82, 1.25),
+			"floor_y": hit_pos.y - 2.0,
+			"spark": true,
+		})
+
+
 func _spawn_burst(hit_pos: Vector3, hit_nrm: Vector3, shot_dir: Vector3, surf: String, count: int) -> void:
-	var reflect_dir := (shot_dir.bounce(hit_nrm) if shot_dir.length_squared() > 0.01 else hit_nrm).lerp(hit_nrm, 0.52).normalized()
+	_ensure_organic_debris_meshes()
+	var reflect_dir := (shot_dir.bounce(hit_nrm) if shot_dir.length_squared() > 0.01 else hit_nrm).lerp(hit_nrm, 0.62).normalized()
 	var mat: StandardMaterial3D = _shard_stone_mat
-	var sz_base := Vector3(0.032, 0.032, 0.032)
 	var spd_min := 2.4; var spd_max := 6.0
-	var life := 0.85
+	var life := 0.72
 	var use_shards := false
+	var use_splinters := false
+	var use_sparks := false
+	var sc_min := 0.55; var sc_max := 1.25
 	match surf:
 		"steel":
-			mat = _spark_mat; sz_base = Vector3(0.011, 0.011, 0.115); spd_min = 4.8; spd_max = 11.2; life = 0.28
+			mat = _spark_mat; spd_min = 5.4; spd_max = 12.2; life = 0.30; use_sparks = true
+			_spawn_dust_plume(hit_pos, hit_nrm, _smoke_mat, 1, 0.14, 0.52, 1.0, 0.48)
 		"wood":
-			mat = _shard_wood_mat; sz_base = Vector3(0.018, 0.014, 0.085); spd_min = 2.0; spd_max = 5.4; life = 1.6
+			mat = _shard_wood_mat; spd_min = 2.0; spd_max = 5.6; life = 1.25; use_splinters = true; sc_min = 0.65; sc_max = 1.35
+			_spawn_dust_plume(hit_pos, hit_nrm, _dust_wood_mat, 2, 0.16, 0.64, 0.95, 0.62)
 		"glass":
 			_ensure_glass_shard_meshes()
-			mat = _shard_glass_mat; sz_base = Vector3.ONE; spd_min = 1.2; spd_max = 3.4; life = 2.6; use_shards = true
+			mat = _shard_glass_mat; spd_min = 1.2; spd_max = 3.4; life = 2.6; use_shards = true
 		"dirt":
-			mat = _shard_dirt_mat; sz_base = Vector3(0.04, 0.03, 0.04); spd_min = 2.0; spd_max = 4.8; life = 0.9
+			mat = _shard_dirt_mat; spd_min = 2.2; spd_max = 6.2; life = 0.78; sc_min = 0.48; sc_max = 1.18
+			_spawn_dust_plume(hit_pos, hit_nrm, _dust_dirt_mat, 4, 0.20, 0.98, 1.45, 0.92)
+		"asphalt":
+			mat = _shard_asphalt_mat; spd_min = 2.5; spd_max = 6.4; life = 0.68; sc_min = 0.36; sc_max = 0.92
+			_spawn_dust_plume(hit_pos, hit_nrm, _dust_asphalt_mat, 3, 0.16, 0.78, 1.25, 0.78)
+		"concrete":
+			mat = _shard_stone_mat; spd_min = 2.4; spd_max = 6.2; life = 0.74; sc_min = 0.38; sc_max = 0.96
+			_spawn_dust_plume(hit_pos, hit_nrm, _dust_concrete_mat, 3, 0.18, 0.86, 1.22, 0.82)
 
-	var unit_box := BoxMesh.new()
-	unit_box.size = Vector3.ONE
 	for _i in range(count):
 		var mi := MeshInstance3D.new()
+		var kind_s := "solid"
 		if use_shards and not _glass_shard_meshes.is_empty():
 			mi.mesh = _glass_shard_meshes[randi() % _glass_shard_meshes.size()]
 			var sc_f := randf_range(0.50, 1.15)
 			mi.scale = Vector3(sc_f, 1.0, sc_f * randf_range(0.75, 1.25))
+		elif use_splinters and not _splinter_meshes.is_empty():
+			mi.mesh = _splinter_meshes[randi() % _splinter_meshes.size()]
+			mi.scale = Vector3.ONE * randf_range(sc_min, sc_max)
+		elif use_sparks and _spark_mesh != null:
+			mi.mesh = _spark_mesh
+			mi.scale = Vector3(1.0, 1.0, randf_range(0.70, 1.55))
+			kind_s = "spark"
 		else:
-			mi.mesh = unit_box
-			mi.scale = sz_base * randf_range(0.65, 1.45)
+			mi.mesh = _clod_meshes[randi() % _clod_meshes.size()]
+			var c_sc := randf_range(sc_min, sc_max)
+			mi.scale = Vector3(c_sc * randf_range(0.75, 1.25), c_sc * randf_range(0.65, 1.15), c_sc * randf_range(0.75, 1.25))
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_debris_root.add_child(mi)
-		var jitter := Vector3(randf_range(-0.95, 0.95), randf_range(-0.35, 0.55), randf_range(-0.55, 0.55)) if use_shards else Vector3(randf_range(-0.65, 0.65), randf_range(-0.25, 0.65), randf_range(-0.65, 0.65))
+		var jitter_r := 0.95 if use_shards else (0.72 if surf in ["dirt", "asphalt", "concrete"] else 0.58)
+		var jitter := Vector3(randf_range(-jitter_r, jitter_r), randf_range(-0.18, 0.65), randf_range(-jitter_r, jitter_r))
 		var v := (reflect_dir + jitter).normalized() * randf_range(spd_min, spd_max)
+		if surf in ["dirt", "asphalt", "concrete"]:
+			v.y = maxf(v.y, randf_range(1.4, 3.8))
 		mi.global_position = hit_pos + (Vector3(randf_range(-0.18, 0.18), randf_range(-0.18, 0.18), 0.0) if use_shards else hit_nrm * 0.04)
 		mi.rotation = Vector3(randf_range(0, TAU), randf_range(0, TAU), randf_range(0, TAU))
+		var life_i := life * randf_range(0.72, 1.28)
 		_debris_list.append({
 			"node": mi,
+			"kind": kind_s,
 			"vel": v,
-			"ang": Vector3(randf_range(-14, 14), randf_range(-14, 14), randf_range(-14, 14)) if use_shards else Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9)),
-			"life": life * randf_range(0.75, 1.25),
-			"floor_y": hit_pos.y - 1.35,
-			"spark": surf == "steel",
+			"ang": Vector3.ZERO if use_sparks else (Vector3(randf_range(-14, 14), randf_range(-14, 14), randf_range(-14, 14)) if use_shards else Vector3(randf_range(-10, 10), randf_range(-10, 10), randf_range(-10, 10))),
+			"life": life_i,
+			"max_life": life_i,
+			"base_scale": mi.scale,
+			"floor_y": hit_pos.y - (0.04 if surf in ["dirt", "asphalt"] else 1.35),
+			"spark": use_sparks,
 		})
+	# Occasional hot flint chip spark on glancing paved-road hit
+	if surf == "asphalt" and shot_dir.length_squared() > 0.01 and absf(shot_dir.normalized().dot(hit_nrm)) < 0.55 and _spark_mesh != null:
+		for _si in range(3):
+			var smi := MeshInstance3D.new()
+			smi.mesh = _spark_mesh
+			smi.material_override = _spark_mat
+			smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_debris_root.add_child(smi)
+			smi.global_position = hit_pos + hit_nrm * 0.03
+			var sl := randf_range(0.16, 0.28)
+			_debris_list.append({
+				"node": smi,
+				"kind": "spark",
+				"vel": (reflect_dir + Vector3(randf_range(-0.45, 0.45), randf_range(0.1, 0.5), randf_range(-0.45, 0.45))).normalized() * randf_range(5.0, 9.5),
+				"ang": Vector3.ZERO,
+				"life": sl,
+				"max_life": sl,
+				"base_scale": Vector3(0.8, 0.8, 1.0),
+				"floor_y": hit_pos.y - 0.1,
+				"spark": true,
+			})
 	_trim_debris()
 
 
@@ -819,10 +1029,7 @@ func _detonate_propane(collider: Node, hit_pos: Vector3) -> void:
 	_spawn_impact_mark(ground_p, ground_n, "blast_scorch", 3.6)
 	_spawn_burst(hit_pos, Vector3.UP, Vector3.UP, "steel", 18)
 	_spawn_burst(hit_pos, Vector3.UP, Vector3.UP, "dirt", 14)
-	if _threats != null:
-		_threats.alert_gunshot(hit_pos, 115.0)
-	if _wildlife != null:
-		_wildlife.alert_gunshot(hit_pos, 135.0)
+	_spawn_dust_plume(hit_pos, Vector3.UP, _smoke_mat, 6, 0.55, 3.2, 1.65, 1.9)
 	# Fiery expanding additive fireball puffs
 	for _fi in range(7):
 		var fmi := MeshInstance3D.new()
@@ -830,11 +1037,16 @@ func _detonate_propane(collider: Node, hit_pos: Vector3) -> void:
 		fmi.mesh = fqm; fmi.material_override = _fire_mat
 		_debris_root.add_child(fmi)
 		fmi.global_position = hit_pos + Vector3(randf_range(-0.45, 0.45), randf_range(0.15, 0.85), randf_range(-0.45, 0.45))
+		var flife := randf_range(0.32, 0.56)
 		_debris_list.append({
 			"node": fmi,
+			"kind": "puff",
 			"vel": Vector3(randf_range(-1.6, 1.6), randf_range(2.2, 4.8), randf_range(-1.6, 1.6)),
 			"ang": Vector3.ZERO,
-			"life": randf_range(0.32, 0.56),
+			"life": flife,
+			"max_life": flife,
+			"start_scale": 0.65,
+			"end_scale": 1.65,
 			"floor_y": hit_pos.y - 3.0,
 			"spark": true,
 		})
@@ -851,7 +1063,7 @@ func _detonate_propane(collider: Node, hit_pos: Vector3) -> void:
 	if _strain != null:
 		_strain.add_strain(16.0)
 	if _wildlife != null:
-		_wildlife.alert_gunshot(hit_pos, 110.0)
+		_wildlife.alert_gunshot(hit_pos, 135.0)
 	if _threats != null:
 		_threats.alert_gunshot(hit_pos, 120.0)
 	if _world != null and _world.player != null and _inventory != null:
@@ -863,7 +1075,7 @@ func _detonate_propane(collider: Node, hit_pos: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
-	# Animate flying shards / splinters / sparks
+	# Animate flying organic debris, velocity-aligned sparks, and expanding dust plumes
 	var keep_d: Array[Dictionary] = []
 	for d in _debris_list:
 		var n := d["node"] as Node3D
@@ -874,10 +1086,34 @@ func _process(delta: float) -> void:
 			n.queue_free()
 			continue
 		d["life"] = life
+		var max_life := maxf(0.05, float(d.get("max_life", 0.75)))
+		var frac := clampf(1.0 - (life / max_life), 0.0, 1.0)
+		var kind_s := String(d.get("kind", "solid"))
 		var vel: Vector3 = d["vel"]
+
+		if kind_s == "puff":
+			vel *= maxf(0.0, 1.0 - 3.6 * delta)
+			vel.y += 0.45 * delta
+			n.global_position += vel * delta
+			var ss := float(d.get("start_scale", 0.2))
+			var es := float(d.get("end_scale", 0.9))
+			n.scale = Vector3.ONE * lerpf(ss, es, 1.0 - pow(1.0 - frac, 2.0))
+			if n is GeometryInstance3D:
+				(n as GeometryInstance3D).transparency = clampf(pow(frac, 1.25), 0.0, 1.0)
+			d["vel"] = vel
+			keep_d.append(d)
+			continue
+
 		vel.y -= 14.0 * delta
+		if kind_s == "spark":
+			vel *= maxf(0.0, 1.0 - 1.4 * delta)
 		n.global_position += vel * delta
-		n.rotation += (d["ang"] as Vector3) * delta
+		if kind_s == "spark" and vel.length_squared() > 0.25:
+			var sp_up := Vector3.RIGHT if absf(vel.normalized().dot(Vector3.UP)) > 0.98 else Vector3.UP
+			n.look_at(n.global_position + vel, sp_up)
+			n.scale = (d.get("base_scale", Vector3.ONE) as Vector3) * Vector3(1.0, 1.0, clampf(1.0 - frac * 0.65, 0.25, 1.2))
+		else:
+			n.rotation += (d["ang"] as Vector3) * delta
 		var fy := float(d["floor_y"])
 		if _sampler != null and _origin != null and not bool(d["spark"]):
 			var wp := _origin.local_to_world(n.global_position)
@@ -887,13 +1123,13 @@ func _process(delta: float) -> void:
 			if bool(d.get("casing", false)) and not bool(d.get("bounced", false)):
 				d["bounced"] = true
 				play_impact_sfx("brass_casing.wav", n.global_position, -9.5, 0.14)
-			vel.y = absf(vel.y) * (0.36 if bool(d.get("casing", false)) else 0.28)
-			vel.x *= 0.62
-			vel.z *= 0.62
-			d["ang"] = (d["ang"] as Vector3) * 0.45
+			vel.y = absf(vel.y) * (0.36 if bool(d.get("casing", false)) else 0.22)
+			vel.x *= 0.54
+			vel.z *= 0.54
+			d["ang"] = (d["ang"] as Vector3) * 0.42
 		d["vel"] = vel
-		if life < 0.35:
-			n.scale = Vector3.ONE * clampf(life / 0.35, 0.05, 1.0)
+		if life < 0.25 and kind_s != "spark" and n is GeometryInstance3D:
+			(n as GeometryInstance3D).transparency = clampf(1.0 - life / 0.25, 0.0, 1.0)
 		keep_d.append(d)
 	_debris_list = keep_d
 
@@ -930,9 +1166,13 @@ func _process(delta: float) -> void:
 			mi.global_position = (h["pos"] as Vector3) + (h["nrm"] as Vector3) * 0.08
 			_debris_list.append({
 				"node": mi,
+				"kind": "puff",
 				"vel": (h["nrm"] as Vector3) * randf_range(1.6, 3.0) + Vector3(0.0, 0.9, 0.0),
 				"ang": Vector3.ZERO,
 				"life": 0.45,
+				"max_life": 0.45,
+				"start_scale": 0.14,
+				"end_scale": 0.48,
 				"floor_y": (h["pos"] as Vector3).y - 2.0,
 				"spark": true,
 			})

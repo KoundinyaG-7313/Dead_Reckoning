@@ -663,7 +663,8 @@ func _on_inventory_action_feedback(ok: bool, msg: String) -> void:
 
 
 func _on_radio_broadcast_started(_freq: float, speaker: String, text: String, is_anomaly: bool) -> void:
-	_hud.broadcast.show_radio_broadcast(speaker, text, is_anomaly)
+	var dur: float = _radio_music_ref.current_broadcast_dur if _radio_music_ref != null else 7.5
+	_hud.broadcast.show_radio_broadcast(speaker, text, is_anomaly, dur)
 
 
 func _on_radio_broadcast_ended() -> void:

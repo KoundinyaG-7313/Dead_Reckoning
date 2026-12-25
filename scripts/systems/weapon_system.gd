@@ -3,7 +3,7 @@ extends Node3D
 
 ## Ballistic Firearms & Damage System for Dead Reckoning (Pistol 9mm / Bolt-Action 7.62mm).
 ## Integrates hitscan raycasts, ADS zoom, recoil kick, muzzle flash, tracer streaks, hit sparks,
-## reload timing, synthesized WAV SFX, wildlife/threat damage routing, and a minimal diegetic ammo HUD.
+## reload timing, ballistic WAV SFX, wildlife/threat damage routing, and a minimal diegetic ammo HUD.
 
 const WEAPON_SPECS: Dictionary = {
 	"pistol": {
@@ -114,7 +114,7 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_wild: Wildli
 			_sfx_cache[path] = ResourceLoader.load(path)
 
 	_sfx_player = AudioStreamPlayer.new()
-	_sfx_player.bus = &"SFX" if AudioServer.get_bus_index("SFX") >= 0 else &"Master"
+	_sfx_player.bus = AudioBankLoader.safe_bus("WorldSFX")
 	_sfx_player.volume_db = -3.0
 	add_child(_sfx_player)
 
@@ -557,11 +557,12 @@ func _step_bullet(b: Dictionary, dt: float) -> bool:
 			var hn: Vector3 = hit.get("normal", Vector3.UP)
 			var col_n := hit.get("collider", null) as Node
 			_impact_hit_entity = false
-			_impact_t = 0.28
-			if _impact_mi != null:
-				_impact_mi.global_position = hp + hn * 0.08
-				_impact_mi.scale = Vector3.ONE * 0.55
-				_impact_mi.visible = true
+			if _impacts == null:
+				_impact_t = 0.28
+				if _impact_mi != null:
+					_impact_mi.global_position = hp + hn * 0.08
+					_impact_mi.scale = Vector3.ONE * 0.55
+					_impact_mi.visible = true
 			var surf := _impacts.register_impact(hp, hn, dir, col_n, "bullet", dmg) if _impacts != null else "concrete"
 			# Glass shatters & round continues through at reduced velocity
 			if surf == "glass":

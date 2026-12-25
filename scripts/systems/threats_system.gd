@@ -2,8 +2,8 @@ class_name ThreatsSystem
 extends Node3D
 
 ## Blight Threats & Woodland Beings Controller.
-## Strictly keeps the two horrors separate - zero self-generated geometry or audio:
-## - BLIGHT TENDRILS (dry infected biomes only): CC0 root_cluster_01 / single_root / dry_branches_medium_01
+## Keeps the two horrors separate:
+## - BLIGHT TENDRILS (dry infected biomes only): root_cluster_01 / single_root / dry_branches_medium_01
 ## darkened with sulfur-ochre tint. Clear 1.1s shudder/hiss telegraph, paused by warmth/torch/Green Islands.
 ## - WOODLAND BEINGS (independent, ambiguous): CC0 base_body_anim.glb scaled tall & narrow (2.5m sapling
 ## silhouette), matte wet-bark charcoal. Tier 0-1 passive treeline sightings; Tier 2 stalking; Tier 3 pursuit.

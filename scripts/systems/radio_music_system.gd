@@ -2,10 +2,9 @@ class_name RadioMusicSystem
 extends Node
 
 ## Radio Gameplay, Dynamic Broadcasts & Music Score Controller.
-## Strictly uses existing CC0 SFX in res://assets/audio/ for radio static/clicks/hums
+## Loads project VHF voice transmissions, degraded anomaly tapes, and CC0 radio static/clicks/hums
 ## and dynamically loads any player-provided original score tracks dropped into
-## res://assets/audio/music/ (prefixed: calm_, shelter_, tension_, blight_, finale_, ending_)
-## - zero self-generated audio or music assets.
+## res://assets/audio/music/ (prefixed: calm_, shelter_, tension_, blight_, finale_, ending_).
 
 signal broadcast_started(freq_mhz: float, speaker: String, text: String, is_anomaly: bool)
 signal broadcast_ended()
@@ -27,8 +26,8 @@ const BROADCAST_ESSENTIAL: Array[Dictionary] = [
 
 const BROADCAST_ANOMALY_BY_TIER: Dictionary = {
 	0: [
-		{"dur": 5.8, "tape_id": "tape_tier0_coldstorage", "speaker": "BLACKWOOD · 148.42 MHz", "line": "[wet static hiss] \"...cold storage door four... unlatched...\""},
 		{"dur": 4.4, "clip_id": "tier0_hale_medic", "tape_id": "tape_tier0_coldstorage", "speaker": "BLACKWOOD · 148.42 MHz", "line": "\"Please send a medic. It's cold.\" [T. Hale — pronounced dead Oct 12]"},
+		{"dur": 5.8, "tape_id": "tape_tier0_coldstorage", "speaker": "BLACKWOOD · 148.42 MHz", "line": "[wet static hiss] \"...cold storage door four... unlatched...\""},
 	],
 	1: [
 		{"dur": 6.4, "clip_id": "tier1_sato_warning", "speaker": "DR. SATO · 148.42 MHz", "line": "\"Do NOT open HF-01 from outside. Route all three relays and burn the east breaker—\" [signal cut]"},
@@ -66,6 +65,8 @@ var _radio_static_player: AudioStreamPlayer
 var _radio_hum_player: AudioStreamPlayer
 var _radio_click_player: AudioStreamPlayer
 var _radio_voice_player: AudioStreamPlayer
+var _voice_base_db: float = -1.0
+var current_broadcast_dur: float = 7.5
 var _voice_cache: Dictionary = {}
 var _squelch_clips: Array[AudioStream] = []
 var _hum_clips: Array[AudioStream] = []
@@ -141,6 +142,7 @@ func register_external_broadcast(freq_mhz: float, speaker: String, text: String,
 	_override_broadcast_active = true
 	broadcast_active = true
 	_broadcast_dur_left = dur
+	current_broadcast_dur = maxf(2.0, dur)
 	_play_click_pattern(1 if is_anomaly else 2)
 	if clip_id != "" or tape_id != "":
 		play_radio_clip(clip_id, tape_id, -1.0)
@@ -186,8 +188,12 @@ func play_radio_clip(clip_id: String, fallback_tape_id: String = "", vol_db: flo
 	var st := _load_radio_stream(clip_id, fallback_tape_id)
 	if st == null:
 		return false
+	_voice_base_db = vol_db
+	var gain_lin: float = _inventory.radio_volume if (_inventory != null and not _inventory.radio_muted) else 1.0
+	if _override_broadcast_active and _inventory != null and not _inventory.radio_muted:
+		gain_lin = maxf(0.45, gain_lin)
 	_radio_voice_player.stream = st
-	_radio_voice_player.volume_db = vol_db
+	_radio_voice_player.volume_db = _voice_base_db + linear_to_db(maxf(0.0005, gain_lin))
 	_radio_voice_player.play()
 	return true
 
@@ -353,6 +359,7 @@ func deploy_portable_radio_box(local_pos: Vector3) -> Node3D:
 
 
 func _exit_tree() -> void:
+	stop_radio_clip()
 	var gs := GameSettingsService.get_service()
 	if _amb_bus_idx >= 0 and not gs.mute_ambience:
 		AudioServer.set_bus_volume_db(_amb_bus_idx, linear_to_db(maxf(0.0001, gs.vol_ambience)))
@@ -522,11 +529,22 @@ func _physics_process(delta: float) -> void:
 		AudioServer.set_bus_volume_db(_threats_bus_idx, th_base - lerpf(0.0, 6.5, _mask_smooth))
 
 	# Periodic essential / anomaly broadcasts
+	if _radio_voice_player != null and _radio_voice_player.playing:
+		if not audible_on and not _override_broadcast_active:
+			stop_radio_clip()
+		else:
+			var v_lin: float = _inventory.radio_volume if (not _inventory.radio_muted) else 0.0
+			if _override_broadcast_active and not _inventory.radio_muted:
+				v_lin = maxf(0.45, v_lin)
+			var tgt_v_db: float = (_voice_base_db + linear_to_db(maxf(0.0005, v_lin))) if v_lin > 0.004 else -60.0
+			_radio_voice_player.volume_db = lerpf(_radio_voice_player.volume_db, tgt_v_db, clampf(delta * 10.0, 0.08, 1.0))
+
 	if _broadcast_dur_left > 0.0:
 		_broadcast_dur_left -= delta
 		if _broadcast_dur_left <= 0.0:
 			broadcast_active = false
 			_override_broadcast_active = false
+			stop_radio_clip()
 			broadcast_ended.emit()
 	elif audible_on and not _override_broadcast_active:
 		_broadcast_timer -= delta
@@ -539,6 +557,7 @@ func _physics_process(delta: float) -> void:
 				_play_click_pattern(1)
 				broadcast_active = true
 				_broadcast_dur_left = float(item["dur"])
+				current_broadcast_dur = maxf(2.0, _broadcast_dur_left)
 				if _delta_store != null:
 					_delta_store.finale_state["radio_calls_answered"] = int(_delta_store.finale_state.get("radio_calls_answered", 0)) + 1
 				play_radio_clip(String(item.get("clip_id", "")), String(item.get("tape_id", "")), -1.0)
@@ -549,6 +568,7 @@ func _physics_process(delta: float) -> void:
 				_play_click_pattern(2)
 				broadcast_active = true
 				_broadcast_dur_left = float(item2["dur"])
+				current_broadcast_dur = maxf(2.0, _broadcast_dur_left)
 				play_radio_clip(String(item2.get("clip_id", "")), String(item2.get("tape_id", "")), -1.5)
 				broadcast_started.emit(_inventory.radio_freq_mhz, String(item2["speaker"]), String(item2["line"]), false)
 

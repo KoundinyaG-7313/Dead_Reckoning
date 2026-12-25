@@ -8,21 +8,46 @@ builds/
 *.exe
 *.pck
 *.zip
+*.deb
+*.rpm
+*.AppImage
+*.dmg
+*.tar.xz
+*.tar.gz
+*.msi
 *.mp4
 *.avi
 playtest_captures/clips/
 playtest_captures/*.import
 Docs/media/*.import
 
-# IDE & OS clutter
+# Auto-extracted embedded glTF textures regenerated during Godot --import
+assets/models/entities/woodland_being_hd_Image_*.jpg
+assets/models/entities/woodland_being_hd_Image_*.jpg.import
+assets/models/props_hd/tactical_pack/tactical_pack_*.jpg
+assets/models/props_hd/tactical_pack/tactical_pack_*.jpg.import
+assets/models/vehicles/military_armored_truck_*.jpg
+assets/models/vehicles/military_armored_truck_*.jpg.import
+assets/models/wildlife/*_HD_rig_*.jpg
+assets/models/wildlife/*_HD_rig_*.jpg.import
+
+# IDE, Python & OS clutter
 .vs/
 .vscode/
 .idea/
+__pycache__/
+*.pyc
+.env
+*.log
+*.tmp
+*.bak
+*.orig
 *.swp
 *.swo
 *~
 .DS_Store
 Thumbs.db
+desktop.ini
 
 # Source tool backups
 *.blend1

@@ -86,12 +86,11 @@ func trigger_relay_surge(site_id: int, local_pos: Vector3, site_name: String) ->
 	var tier := _delta_store.relay_escalation_tier if _delta_store != null else 1
 	if _radio_music != null:
 		if tier == 1:
-			_radio_music.register_external_broadcast(148.42, "RELAY NET · 148.42 MHz", "Relay %s online (1/3). Carrier rising over Highway 9 — stay alert." % site_name, 5.2, true)
+			_radio_music.register_external_broadcast(148.42, "RELAY NET · 148.42 MHz", "Relay %s online (1/3). Carrier rising over Highway 9 — stay alert." % site_name, 5.8, true, "", "tape_tier0_coldstorage")
 		elif tier == 2:
-			_radio_music.register_external_broadcast(148.42, "RELAY NET · 148.42 MHz", "Relay %s online (2/3). Off-grid split carrier LOCKED on 148.42 MHz." % site_name, 5.8, true)
+			_radio_music.register_external_broadcast(148.42, "RELAY NET · 148.42 MHz", "Relay %s online (2/3). Off-grid split carrier LOCKED on 148.42 MHz." % site_name, 6.2, true, "", "tape_tier1_ducts")
 		elif tier >= 3:
-			_radio_music.register_external_broadcast(148.42, "STATION HF-01 · 148.42 MHz", "3/3 relays live — 480V purge grid ARMED. Proceed north to Station HF-01.", 6.8, true)
-			_radio_music.play_radio_clip("tier3_purge_armed", "tape_tier3_hatch", -1.0)
+			_radio_music.register_external_broadcast(148.42, "STATION HF-01 · 148.42 MHz", "3/3 relays live — 480V purge grid ARMED. Proceed north to Station HF-01.", 10.1, true, "tier3_purge_armed", "tape_tier3_hatch")
 
 
 func _process(delta: float) -> void:

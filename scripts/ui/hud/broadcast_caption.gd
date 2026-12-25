@@ -40,14 +40,14 @@ func build(parent: Node) -> void:
 	cvb.add_child(text_lbl)
 
 
-func show_radio_broadcast(speaker: String, text: String, is_anomaly: bool) -> void:
+func show_radio_broadcast(speaker: String, text: String, is_anomaly: bool, dur: float = 7.5) -> void:
 	if caption_box == null or not UISettingsState.get_state().subtitles_enabled:
 		return
 	speaker_lbl.text = speaker
 	speaker_lbl.add_theme_color_override("font_color", Color(0.88, 0.36, 0.30) if is_anomaly else DetourUITheme.C_FINE_GREEN)
 	text_lbl.text = text
 	caption_box.visible = true
-	_hide_timer = 7.5
+	_hide_timer = maxf(3.0, dur)
 
 
 func on_broadcast_ended() -> void:

@@ -366,5 +366,5 @@ jobs:
           TAG="${{ github.event.inputs.tag_name || github.ref_name }}"
           cat /tmp/sums/sums-linux/linux_sums.txt /tmp/sums/sums-windows/windows_sums.txt /tmp/sums/sums-macos/macos_sums.txt | sort -k2 > /tmp/SHA256SUMS.txt
           cat /tmp/SHA256SUMS.txt
-          gh release upload "$TAG" /tmp/SHA256SUMS.txt --clobber
-          gh release edit "$TAG" --draft=false --latest
+          gh release upload "$TAG" /tmp/SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+          gh release edit "$TAG" -R "${{ github.repository }}" --draft=false --latest

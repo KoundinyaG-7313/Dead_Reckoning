@@ -49,7 +49,13 @@ var _head_bone_idx: int = -1
 var _neck_bone_idx: int = -1
 var _upperarm_r_idx: int = -1
 var _upperarm_l_idx: int = -1
+var _lowerarm_r_idx: int = -1
+var _hand_r_idx: int = -1
+var _spine_01_idx: int = -1
+var _spine_02_idx: int = -1
+var _idle_arm_r_poses: Dictionary = {}
 var _left_finger_bones: Array[Dictionary] = []
+var _right_finger_bones: Array[Dictionary] = []
 
 var _current_clip: String = ""
 var _idle_variation_timer: float = 0.0
@@ -101,8 +107,11 @@ func _process(delta: float) -> void:
 			if _upperarm_l_idx >= 0:
 				skeleton.set_bone_pose_scale(_upperarm_l_idx, Vector3.ONE)
 	var spd_norm: float = clampf(_move_speed_visual / 4.5, 0.0, 1.25)
-	if _move_speed_visual > 0.2:
-		_loco_phase += delta * (11.2 if _is_sprinting_visual else (5.2 if _crouch_visual > 0.5 else 7.4)) * maxf(0.65, spd_norm)
+	if anim_player != null and _move_speed_visual > 0.2 and _current_clip in ["run", "walk", "crouch_walk", "walk_back"]:
+		var clen: float = maxf(0.1, anim_player.current_animation_length)
+		_loco_phase = (anim_player.current_animation_position / clen) * TAU
+	elif _move_speed_visual > 0.2:
+		_loco_phase += delta * (8.6 if _is_sprinting_visual else (5.2 if _crouch_visual > 0.5 else 6.4)) * maxf(0.65, spd_norm)
 	else:
 		_loco_phase += delta * 1.4
 	if _duffel_mesh != null and _duffel_anchor != null:
@@ -118,13 +127,27 @@ func _process(delta: float) -> void:
 		_hand_item_mount.rotation = Vector3(h_sway, 0.0, h_sway * 0.4)
 	elif _hand_item_mount != null:
 		_hand_item_mount.rotation = _hand_item_mount.rotation.lerp(Vector3.ZERO, minf(1.0, delta * 8.0))
-	if skeleton != null and not _is_first_person and _held_item_id != "" and _held_item_id != "rifle":
-		var grip_w: float = 0.28 if (_held_item_id == "compass" or _held_item_id == "usgs_map" or _held_item_id == "logbook") else 1.0
-		for fb in _left_finger_bones:
-			var bidx: int = int(fb["idx"])
-			var rest_q: Quaternion = fb["rest_q"]
-			var curl_q: Quaternion = Quaternion(fb["axis"] as Vector3, float(fb["angle"]) * grip_w)
-			skeleton.set_bone_pose_rotation(bidx, rest_q * curl_q)
+	if skeleton != null and not _is_first_person:
+		if _held_item_id != "" and _held_item_id != "rifle":
+			var grip_w: float = 0.28 if (_held_item_id == "compass" or _held_item_id == "usgs_map" or _held_item_id == "logbook") else 1.0
+			for fb in _left_finger_bones:
+				var bidx: int = int(fb["idx"])
+				var rest_q: Quaternion = fb["rest_q"]
+				var curl_q: Quaternion = Quaternion(fb["axis"] as Vector3, float(fb["angle"]) * grip_w)
+				skeleton.set_bone_pose_rotation(bidx, rest_q * curl_q)
+		elif _move_speed_visual > 0.25:
+			var run_curl: float = 0.68 if _is_sprinting_visual else 0.36
+			for fb in _left_finger_bones:
+				var bidx: int = int(fb["idx"])
+				var rest_q: Quaternion = fb["rest_q"]
+				var curl_q: Quaternion = Quaternion(fb["axis"] as Vector3, float(fb["angle"]) * run_curl)
+				skeleton.set_bone_pose_rotation(bidx, rest_q * curl_q)
+		if _has_duffel_visual:
+			for fb_r in _right_finger_bones:
+				var bidx_r: int = int(fb_r["idx"])
+				var rest_qr: Quaternion = fb_r["rest_q"]
+				var curl_qr: Quaternion = Quaternion(fb_r["axis"] as Vector3, float(fb_r["angle"]) * 0.96)
+				skeleton.set_bone_pose_rotation(bidx_r, rest_qr * curl_qr)
 	if _shoulder_torch_node != null and is_instance_valid(_shoulder_torch_node):
 		# Only ONE flashlight exists on the player: clipped to the shoulder harness ONLY when not held in hand
 		_shoulder_torch_node.visible = (not _is_first_person) and (_held_item_id != "flashlight")
@@ -185,6 +208,7 @@ func _assemble_character() -> void:
 
 	_apply_nocturnal_material_tuning(skeleton)
 	_configure_animation_loops()
+	_capture_arm_hang_poses()
 	_attach_chest_flashlight_socket()
 	_attach_bag_mounts()
 	_attach_gear_visual_sockets()
@@ -195,27 +219,53 @@ func _assemble_character() -> void:
 	play_locomotion(0.0, true, false, false, 0.0, false)
 
 
+func _capture_arm_hang_poses() -> void:
+	_idle_arm_r_poses.clear()
+	if skeleton == null or anim_player == null or not anim_player.has_animation("idle"):
+		return
+	var idle_a: Animation = anim_player.get_animation("idle")
+	if idle_a == null:
+		return
+	for ti in range(idle_a.get_track_count()):
+		if idle_a.track_get_type(ti) != Animation.TYPE_ROTATION_3D:
+			continue
+		var tp := String(idle_a.track_get_path(ti))
+		for bname in ["upperarm_r", "lowerarm_r", "hand_r"]:
+			if tp.ends_with(":" + bname):
+				var q: Quaternion = idle_a.rotation_track_interpolate(ti, 0.0)
+				_idle_arm_r_poses[bname] = q
+
+
 func _on_skeleton_updated() -> void:
 	if skeleton == null:
 		return
+	if not _is_first_person and _sprint_lean_visual > 0.005:
+		if _spine_01_idx >= 0:
+			skeleton.set_bone_pose_rotation(_spine_01_idx, skeleton.get_bone_pose_rotation(_spine_01_idx) * Quaternion(Vector3.RIGHT, _sprint_lean_visual * 0.65))
+		if _spine_02_idx >= 0:
+			skeleton.set_bone_pose_rotation(_spine_02_idx, skeleton.get_bone_pose_rotation(_spine_02_idx) * Quaternion(Vector3.RIGHT, _sprint_lean_visual * 0.50))
 	var show_duffel: bool = _has_duffel_visual and _duffel_mesh != null and _duffel_anchor != null and not (_is_first_person and (_held_item_id != "" or _is_sprinting_visual))
 	if not show_duffel:
 		return
-	# Dampen right-arm sprint pump so heavy duffel stays down beside the hip instead of swinging up to the chest
+	# Keep carried-duffel arm hanging beside the right hip using the idle clip hang pose (never T/A-pose rest!)
 	if _move_speed_visual > 0.2 and not _is_first_person:
-		var damp_w: float = 0.78 if _is_sprinting_visual else 0.56
-		var slight_swing: float = sin(_loco_phase) * (0.10 if _is_sprinting_visual else 0.05)
+		var damp_w: float = 0.82 if _is_sprinting_visual else 0.66
+		var carry_swing: float = sin(_loco_phase) * (0.09 if _is_sprinting_visual else 0.05)
 		for bname in ["upperarm_r", "lowerarm_r", "hand_r"]:
-			var bi: int = skeleton.find_bone(bname)
-			if bi >= 0:
-				var rq: Quaternion = skeleton.get_bone_rest(bi).basis.get_rotation_quaternion()
+			var bi: int = _upperarm_r_idx if bname == "upperarm_r" else (_lowerarm_r_idx if bname == "lowerarm_r" else _hand_r_idx)
+			if bi >= 0 and _idle_arm_r_poses.has(bname):
+				var hang_q: Quaternion = _idle_arm_r_poses[bname]
 				var cur_q: Quaternion = skeleton.get_bone_pose_rotation(bi)
-				var tgt_q: Quaternion = rq * Quaternion.from_euler(Vector3(slight_swing if bname == "upperarm_r" else 0.0, 0.0, 0.0))
-				skeleton.set_bone_pose_rotation(bi, cur_q.slerp(tgt_q, damp_w))
-	# Apply gravity-aligned duffel rotation AFTER bone transforms evaluate so BoneAttachment3D never flips the bag upright
+				var mod_q: Quaternion = hang_q
+				if bname == "upperarm_r":
+					mod_q = hang_q * Quaternion.from_euler(Vector3(carry_swing, 0.0, 0.06))
+				elif bname == "lowerarm_r":
+					mod_q = hang_q * Quaternion.from_euler(Vector3(0.08, 0.0, 0.0))
+				skeleton.set_bone_pose_rotation(bi, cur_q.slerp(mod_q, damp_w))
+	# Align duffel to gravity after bone transforms evaluate so BoneAttachment3D never flips the bag upright
 	var body_y: float = global_rotation.y
-	var amp_p: float = 0.015 if _move_speed_visual <= 0.2 else (0.16 if _is_sprinting_visual else 0.08)
-	var amp_r: float = 0.008 if _move_speed_visual <= 0.2 else (0.09 if _is_sprinting_visual else 0.04)
+	var amp_p: float = 0.012 if _move_speed_visual <= 0.2 else (0.14 if _is_sprinting_visual else 0.07)
+	var amp_r: float = 0.008 if _move_speed_visual <= 0.2 else (0.07 if _is_sprinting_visual else 0.03)
 	var sway_p: float = sin(_loco_phase) * amp_p
 	var sway_r: float = cos(_loco_phase * 0.5) * amp_r
 	_duffel_mesh.position = Vector3.ZERO
@@ -250,7 +300,12 @@ func _find_head_bones() -> void:
 		if lidx >= 0:
 			_upperarm_l_idx = lidx
 			break
+	_lowerarm_r_idx = skeleton.find_bone("lowerarm_r")
+	_hand_r_idx = skeleton.find_bone("hand_r")
+	_spine_01_idx = skeleton.find_bone("spine_01")
+	_spine_02_idx = skeleton.find_bone("spine_02")
 	_left_finger_bones.clear()
+	_right_finger_bones.clear()
 	var finger_specs: Array = [
 		["index_01_l", Vector3.RIGHT, 0.62], ["index_02_l", Vector3.RIGHT, 0.78], ["index_03_l", Vector3.RIGHT, 0.55],
 		["middle_01_l", Vector3.RIGHT, 0.66], ["middle_02_l", Vector3.RIGHT, 0.82], ["middle_03_l", Vector3.RIGHT, 0.58],
@@ -259,13 +314,23 @@ func _find_head_bones() -> void:
 		["thumb_01_l", Vector3.RIGHT, 0.52], ["thumb_02_l", Vector3.RIGHT, 0.44],
 	]
 	for fs in finger_specs:
-		var fidx: int = skeleton.find_bone(String(fs[0]))
+		var bn_l := String(fs[0])
+		var fidx: int = skeleton.find_bone(bn_l)
 		if fidx >= 0:
 			_left_finger_bones.append({
 				"idx": fidx,
 				"axis": fs[1],
 				"angle": float(fs[2]),
 				"rest_q": skeleton.get_bone_rest(fidx).basis.get_rotation_quaternion(),
+			})
+		var bn_r := bn_l.replace("_l", "_r")
+		var r_fidx: int = skeleton.find_bone(bn_r)
+		if r_fidx >= 0:
+			_right_finger_bones.append({
+				"idx": r_fidx,
+				"axis": fs[1],
+				"angle": float(fs[2]),
+				"rest_q": skeleton.get_bone_rest(r_fidx).basis.get_rotation_quaternion(),
 			})
 
 
@@ -572,17 +637,18 @@ func update_locomotion(
 
 	_crouch_visual = lerpf(_crouch_visual, 1.0 if (is_crouching and is_grounded) else 0.0, minf(1.0, 12.0 * delta))
 	var tgt_bank: float = clampf(-turn_rate * 0.055, -0.09, 0.09) if (not _is_first_person and horiz_speed > 0.6) else 0.0
-	var tgt_lean: float = (0.08 if is_sprinting else 0.025) if (not _is_first_person and horiz_speed > 0.6 and not is_crouching) else 0.0
+	var tgt_lean: float = (0.095 if is_sprinting else 0.025) if (not _is_first_person and horiz_speed > 0.6 and not is_crouching) else 0.0
 	_turn_bank_visual = lerpf(_turn_bank_visual, tgt_bank, minf(1.0, 8.0 * delta))
 	_sprint_lean_visual = lerpf(_sprint_lean_visual, tgt_lean, minf(1.0, 7.0 * delta))
 	if _body_root != null:
 		var has_native_crouch: bool = anim_player.has_animation("crouch_walk") or anim_player.has_animation("crouch_idle")
 		if not has_native_crouch:
 			_body_root.scale = Vector3(1.0, lerpf(1.0, 0.74, _crouch_visual), 1.0)
-			_body_root.rotation = Vector3(-lerpf(0.0, 0.14, _crouch_visual) - _sprint_lean_visual, PI, _turn_bank_visual)
+			# Body faces +Z locally before rotation.y = PI, so +X pitches FORWARD into the sprint!
+			_body_root.rotation = Vector3(lerpf(0.0, 0.14, _crouch_visual) + _sprint_lean_visual * 0.52, PI, -_turn_bank_visual)
 		else:
 			_body_root.scale = Vector3.ONE
-			_body_root.rotation = Vector3(-_sprint_lean_visual, PI, _turn_bank_visual)
+			_body_root.rotation = Vector3(_sprint_lean_visual * 0.52, PI, -_turn_bank_visual)
 
 	play_locomotion(horiz_speed, is_grounded, is_sprinting, _use_look_idle, vel_y, is_crouching, local_move)
 
@@ -620,9 +686,9 @@ func play_locomotion(
 			blend = 0.28
 	elif horiz_speed > 2.45 or (is_sprinting and horiz_speed > 1.5):
 		target = "run"
-		# Matched to base_body_anim.glb measured stride speed (1.94 m/s) -> zero foot skating!
-		speed_scale = clampf(horiz_speed / 1.94, 0.85, 2.00)
-		blend = 0.18
+		# Balanced cadence matched to 3.55 m/s sprint speed without frantic cartoon leg churn
+		speed_scale = clampf(horiz_speed / 2.38, 0.85, 1.52)
+		blend = 0.20
 	elif horiz_speed > 0.20:
 		# Directional clips when moving backwards or sideways in FP / strafe
 		if local_move.length_squared() > 0.04:
@@ -828,10 +894,10 @@ func _attach_chest_flashlight_socket() -> void:
 	buckle.position = (st_l + st_r) * 0.5 + Vector3(0.0, 0.0, 0.004)
 	_harness_root.add_child(buckle)
 
-	# Shoulder-strap torch mount clamp positioned flush on the RIGHT shoulder strap surface (+Z front)
-	var mount_y: float = 1.325
+	# Shoulder-strap torch mount clamp seated flush on the RIGHT shoulder strap surface (+Z front)
+	var mount_y: float = 1.320
 	var mount_x: float = -0.118
-	var mount_z: float = _sample_jacket_surface_z(jverts, mount_x, mount_y, true, 0.128) + 0.007
+	var mount_z: float = _sample_jacket_surface_z(jverts, mount_x, mount_y, true, 0.128) - 0.006
 	var mount_local: Vector3 = spine_inv * Vector3(mount_x, mount_y, mount_z)
 
 	var torch_root := Node3D.new()
@@ -842,26 +908,25 @@ func _attach_chest_flashlight_socket() -> void:
 
 	# Metal retaining cradle clasping the nylon strap
 	var cradle := MeshInstance3D.new()
-	var cbm := BoxMesh.new(); cbm.size = Vector3(0.052, 0.046, 0.014)
+	var cbm := BoxMesh.new(); cbm.size = Vector3(0.048, 0.042, 0.014)
 	cradle.mesh = cbm; cradle.material_override = metal_mat
-	cradle.position = Vector3(0.0, 0.0, 0.004)
+	cradle.position = Vector3(0.0, 0.0, 0.002)
 	torch_root.add_child(cradle)
 
-	# Single-flashlight rule: mount the same box lantern scaled to shoulder-cradle proportions
-	# with its rear housing seated flush against the strap clamp and lens aimed forward (+Z).
+	# Mount box lantern flush against the cradle (rear AABB at -0.153 * 0.28 = -0.043m)
 	_chest_torch_lens_mat = ForestMaterials.build_emissive_material(Color(1.0, 0.94, 0.82), 4.2).duplicate() as StandardMaterial3D
 	var tps: PackedScene = ResourceLoader.load("res://assets/models/props_hd/vintage_flashlight/vintage_flashlight.gltf") as PackedScene
 	if tps != null:
 		var stowed_torch: Node3D = tps.instantiate() as Node3D
 		stowed_torch.name = "StowedFieldLantern"
-		stowed_torch.position = Vector3(0.0, -0.024, 0.064)
-		stowed_torch.scale = Vector3.ONE * 0.36
+		stowed_torch.position = Vector3(0.0, -0.020, 0.008)
+		stowed_torch.scale = Vector3.ONE * 0.28
 		apply_torch_lens_material(stowed_torch, _chest_torch_lens_mat)
 		torch_root.add_child(stowed_torch)
 
 	_shoulder_lens_anchor = Node3D.new()
 	_shoulder_lens_anchor.name = "ShoulderLensOrigin"
-	_shoulder_lens_anchor.position = Vector3(0.0, 0.014, 0.120)
+	_shoulder_lens_anchor.position = Vector3(0.0, 0.008, 0.052)
 	torch_root.add_child(_shoulder_lens_anchor)
 
 	# Store torch_root visibility node via bone-attachment lookup cleanly
@@ -934,7 +999,7 @@ func _attach_bag_mounts() -> void:
 
 		_duffel_anchor = Node3D.new()
 		_duffel_anchor.name = "DuffelAnchor"
-		_duffel_anchor.position = Vector3(0.02, 0.02, 0.0)
+		_duffel_anchor.position = Vector3(0.02, 0.075, 0.0)
 		hand_attach.add_child(_duffel_anchor)
 
 		# Parent directly under DuffelAnchor so hand position never lags 1 frame behind sprint velocity
