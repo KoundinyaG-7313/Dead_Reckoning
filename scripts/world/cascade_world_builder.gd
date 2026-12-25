@@ -261,6 +261,8 @@ func _physics_process(_delta: float) -> void:
 		if player.rig != null:
 			player.rig.set_bag_visuals(inventory.has_rucksack, inventory.has_duffel)
 			player.rig.apply_clothing_visuals(inventory.equipped_gear, inventory.wetness)
+		if player._fp_viewmodel != null:
+			player._fp_viewmodel.apply_clothing_state(inventory.equipped_gear, inventory.wetness)
 
 	if rain_particles != null and is_instance_valid(rain_particles):
 		rain_particles.global_position = player.global_position + Vector3(0.0, 7.5, 0.0)

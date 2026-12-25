@@ -40,6 +40,8 @@ var _duffel_sway_phase: float = 0.0
 var _hand_item_mount: Node3D
 var _hair_meshes: Array[MeshInstance3D] = []
 var _head_bone_idx: int = -1
+var _neck_bone_idx: int = -1
+var _upperarm_r_idx: int = -1
 
 var _current_clip: String = ""
 var _idle_variation_timer: float = 0.0
@@ -66,8 +68,17 @@ func _process(delta: float) -> void:
 	if skeleton != null and _head_bone_idx >= 0:
 		if _is_first_person:
 			skeleton.set_bone_pose_scale(_head_bone_idx, Vector3(0.001, 0.001, 0.001))
+			if _neck_bone_idx >= 0:
+				skeleton.set_bone_pose_scale(_neck_bone_idx, Vector3(0.62, 0.22, 0.62))
+			if _upperarm_r_idx >= 0:
+				var hide_body_r: bool = (_held_item_id != "") and (_duffel_mesh == null or not _duffel_mesh.visible)
+				skeleton.set_bone_pose_scale(_upperarm_r_idx, Vector3(0.001, 0.001, 0.001) if hide_body_r else Vector3.ONE)
 		else:
 			skeleton.set_bone_pose_scale(_head_bone_idx, Vector3.ONE)
+			if _neck_bone_idx >= 0:
+				skeleton.set_bone_pose_scale(_neck_bone_idx, Vector3.ONE)
+			if _upperarm_r_idx >= 0:
+				skeleton.set_bone_pose_scale(_upperarm_r_idx, Vector3.ONE)
 	var spd_norm: float = clampf(_move_speed_visual / 4.5, 0.0, 1.25)
 	if _move_speed_visual > 0.2:
 		_loco_phase += delta * (11.2 if _is_sprinting_visual else (5.2 if _crouch_visual > 0.5 else 7.4)) * maxf(0.65, spd_norm)
@@ -167,6 +178,16 @@ func _find_head_bones() -> void:
 			if skeleton.get_bone_name(i).to_lower().contains("head"):
 				_head_bone_idx = i
 				break
+	for nname in ["neck_01", "neck", "Neck", "mixamorig_Neck"]:
+		var nidx: int = skeleton.find_bone(nname)
+		if nidx >= 0:
+			_neck_bone_idx = nidx
+			break
+	for rname in ["upperarm_r", "RightArm", "mixamorig_RightArm"]:
+		var ridx: int = skeleton.find_bone(rname)
+		if ridx >= 0:
+			_upperarm_r_idx = ridx
+			break
 
 
 func set_first_person_mode(enabled: bool) -> void:
@@ -179,6 +200,11 @@ func set_first_person_mode(enabled: bool) -> void:
 		_hand_item_mount.visible = not enabled
 	if skeleton != null and _head_bone_idx >= 0:
 		skeleton.set_bone_pose_scale(_head_bone_idx, Vector3(0.001, 0.001, 0.001) if enabled else Vector3.ONE)
+	if skeleton != null and _neck_bone_idx >= 0:
+		skeleton.set_bone_pose_scale(_neck_bone_idx, Vector3(0.62, 0.22, 0.62) if enabled else Vector3.ONE)
+	if skeleton != null and _upperarm_r_idx >= 0:
+		var hide_body_r: bool = enabled and (_held_item_id != "") and (_duffel_mesh == null or not _duffel_mesh.visible)
+		skeleton.set_bone_pose_scale(_upperarm_r_idx, Vector3(0.001, 0.001, 0.001) if hide_body_r else Vector3.ONE)
 	if _headgear_mesh != null and is_instance_valid(_headgear_mesh):
 		_headgear_mesh.visible = (not enabled) and bool(_headgear_mesh.get_meta("has_hat", false))
 
@@ -444,23 +470,20 @@ func _attach_chest_flashlight_socket() -> void:
 
 	# Single-flashlight rule: mount the SAME 6V torch model clipped to the chest strap ONLY when
 	# another item occupies the player's hand (_held_item_id != "flashlight").
+	# Override the model's REAL glass lens surface directly so there is no floating disc offset.
+	_chest_torch_lens_mat = ForestMaterials.build_emissive_material(Color(1.0, 0.94, 0.82), 4.2).duplicate() as StandardMaterial3D
 	var stowed_torch: Node3D = build_held_item_mesh("flashlight", false)
 	if stowed_torch != null:
 		stowed_torch.position = Vector3(-0.08, 0.08, 0.16)
 		stowed_torch.scale = Vector3.ONE * 0.72
 		chest_lamp_mount.add_child(stowed_torch)
-
-	var lens := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = 0.029
-	disc.bottom_radius = 0.029
-	disc.height = 0.008
-	lens.mesh = disc
-	lens.rotation.x = PI * 0.5
-	lens.position = Vector3(-0.08, 0.08, 0.254)
-	_chest_torch_lens_mat = ForestMaterials.build_emissive_material(Color(1.0, 0.94, 0.82), 4.2).duplicate() as StandardMaterial3D
-	lens.material_override = _chest_torch_lens_mat
-	chest_lamp_mount.add_child(lens)
+		for mi in _collect_meshes(stowed_torch):
+			if mi.mesh == null:
+				continue
+			for s in range(mi.mesh.get_surface_count()):
+				var sm := mi.get_active_material(s)
+				if sm != null and sm.resource_name.to_lower().contains("glass"):
+					mi.set_surface_override_material(s, _chest_torch_lens_mat)
 	chest_lamp_mount.visible = false
 
 

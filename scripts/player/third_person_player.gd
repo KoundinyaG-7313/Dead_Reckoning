@@ -26,9 +26,9 @@ const STAND_CAPSULE_H: float = 1.72
 const CROUCH_CAPSULE_H: float = 1.12
 const STAND_CAM_Y: float = 1.32
 const CROUCH_CAM_Y: float = 0.86
-const STAND_FP_EYE_Y: float = 1.56
-const CROUCH_FP_EYE_Y: float = 1.00
-const FP_EYE_FORWARD_M: float = 0.21
+const STAND_FP_EYE_Y: float = 1.58
+const CROUCH_FP_EYE_Y: float = 1.01
+const FP_EYE_FORWARD_M: float = 0.15
 const COYOTE_TIME_SEC: float = 0.12
 const JUMP_BUFFER_SEC: float = 0.12
 
@@ -48,8 +48,10 @@ var _crouch_blend: float = 0.0
 var _crouch_toggled: bool = false
 var _mouse_warp_skip: int = 0
 
-# First-person held 3D item viewmodel anchor & raise sway
+# First-person held 3D item viewmodel anchor, articulated hand/sleeve & raise sway
 var _fp_item_anchor: Node3D = null
+var _fp_prop_holder: Node3D = null
+var _fp_viewmodel: FPViewmodelRig = null
 var _held_item_id: String = ""
 var _fp_equip_dip: float = 0.0
 var _fp_use_kick: float = 0.0
@@ -94,11 +96,17 @@ func _ready() -> void:
 		col_shape.shape = col_shape.shape.duplicate()
 
 	if camera != null:
-		camera.near = 0.07
+		camera.near = 0.05
 		_fp_item_anchor = Node3D.new()
 		_fp_item_anchor.name = "FPHeldItemAnchor"
-		_fp_item_anchor.position = Vector3(0.22, -0.20, -0.44)
+		_fp_item_anchor.position = Vector3(0.24, -0.14, -0.49)
 		camera.add_child(_fp_item_anchor)
+		_fp_prop_holder = Node3D.new()
+		_fp_prop_holder.name = "FPPropHolder"
+		_fp_item_anchor.add_child(_fp_prop_holder)
+		_fp_viewmodel = FPViewmodelRig.new()
+		_fp_viewmodel.name = "FPViewmodelRig"
+		_fp_item_anchor.add_child(_fp_viewmodel)
 
 	_yaw = rotation.y
 	_air_peak_y = global_position.y
@@ -178,21 +186,25 @@ func set_held_item_visual(item_id: String, force_reset: bool = true) -> void:
 	_fp_use_kick = 0.0
 	if rig != null:
 		rig.set_held_item(item_id, true)
-	if _fp_item_anchor != null:
-		for ch in _fp_item_anchor.get_children():
-			_fp_item_anchor.remove_child(ch)
+	if _fp_prop_holder != null:
+		for ch in _fp_prop_holder.get_children():
+			_fp_prop_holder.remove_child(ch)
 			ch.queue_free()
-		_fp_item_anchor.position = Vector3(0.22, -0.20, -0.44)
+		_fp_item_anchor.position = Vector3(0.24, -0.14, -0.49)
 		_fp_item_anchor.rotation = Vector3.ZERO
 		if item_id != "":
 			var fp_prop: Node3D = CharacterRig.build_held_item_mesh(item_id, true)
 			if fp_prop != null:
-				_fp_item_anchor.add_child(fp_prop)
+				_fp_prop_holder.add_child(fp_prop)
+		if _fp_viewmodel != null:
+			_fp_viewmodel.set_grip_for_item(item_id)
 		_fp_item_anchor.visible = is_first_person and item_id != ""
 
 
 func pulse_held_item_use() -> void:
 	_fp_use_kick = 1.0
+	if _fp_viewmodel != null:
+		_fp_viewmodel.trigger_use_pulse()
 
 
 func toggle_first_person() -> void:
@@ -391,8 +403,10 @@ func _update_camera_and_flashlight(delta: float, horiz_speed: float, is_sprintin
 
 	if camera_pivot != null:
 		var base_cam_y: float = lerpf(STAND_FP_EYE_Y, CROUCH_FP_EYE_Y, _crouch_blend) if is_first_person else lerpf(STAND_CAM_Y, CROUCH_CAM_Y, _crouch_blend)
-		# Forward eye offset in FP keeps looking straight down aligned cleanly over chest/boots without collar clipping
-		var fp_fwd: Vector3 = (Basis(Vector3.UP, _yaw) * Vector3(0.0, 0.0, -FP_EYE_FORWARD_M)) if is_first_person else Vector3.ZERO
+		# Anatomical neck-arc forward offset when looking down keeps chest/jeans/boots visible
+		# cleanly without clipping inside open front jacket lapels.
+		var look_down_arc: float = maxf(0.0, -_pitch - 0.32) * 0.15
+		var fp_fwd: Vector3 = (Basis(Vector3.UP, _yaw) * Vector3(0.0, 0.0, -(FP_EYE_FORWARD_M + look_down_arc))) if is_first_person else Vector3.ZERO
 		var pivot_target: Vector3 = global_position + fp_fwd + Vector3(0.0, base_cam_y + cam_bob_y - _cam_land_dip * bob_scale, 0.0)
 		var follow_spd: float = 28.0 if is_first_person else 16.0
 		camera_pivot.global_position = camera_pivot.global_position.lerp(pivot_target, minf(1.0, follow_spd * delta))
@@ -410,11 +424,13 @@ func _update_camera_and_flashlight(delta: float, horiz_speed: float, is_sprintin
 		var bob_y: float = absf(cos(_bob_phase)) * (0.042 if is_sprinting else 0.022) * minf(1.0, mv_scale) if horiz_speed > 0.25 else cos(t_idle * 0.8) * 0.005
 		var stride_fwd: float = sin(_bob_phase) * (0.028 if is_sprinting else 0.012) * minf(1.0, mv_scale) if horiz_speed > 0.25 else 0.0
 		_fp_item_anchor.position = Vector3(
-			0.22 + bob_x,
-			-0.20 + bob_y - _fp_equip_dip - _cam_land_dip * 0.45 + _fp_use_kick * 0.05,
-			-0.44 - _fp_use_kick * 0.08 + stride_fwd
+			0.24 + bob_x,
+			-0.14 + bob_y - _fp_equip_dip - _cam_land_dip * 0.45 + _fp_use_kick * 0.05,
+			-0.49 - _fp_use_kick * 0.08 + stride_fwd
 		)
 		_fp_item_anchor.rotation = Vector3(-_fp_equip_dip * 1.4 + _fp_use_kick * 0.28 + stride_fwd * 1.6, 0.0, -bob_x * 2.8)
+		if _fp_viewmodel != null:
+			_fp_viewmodel.update_state(delta, horiz_speed > 0.25, is_sprinting)
 
 	if flashlight != null:
 		var mount: Node3D = flashlight.get_parent() as Node3D
