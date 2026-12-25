@@ -316,7 +316,7 @@ func show_escape_debrief_now() -> void:
 	if relays == 0:
 		ending_note = (
 			"Picked up on a Forest Service gravel switchback west of Yakima at first light, carrying an intact duffel and three dry flares. "
-			+ "Refused to comment on Work Order #98-412 or why he bypassed every relay tower in District 4.\n\n"
+			+ "Refused to comment on HAMMER-1's dispatch orders or why he bypassed every relay tower in Sector 04.\n\n"
 			+ "All three valley horns remain cold. Yet when the patrol sergeant shut off his truck ignition, the dash receiver clicked once on [b]148.42 MHz[/b]."
 		)
 	elif relays < 3:

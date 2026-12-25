@@ -50,7 +50,7 @@ func _init(p_seed: int = 4041994, p_world_size: float = WorldBlueprint.WORLD_SIZ
 		"time": "17:42",
 		"weather": "HEAVY RAIN",
 		"title": "DETOUR SHORTCUT CRASH — KM 0",
-		"body": "Watch crystal cracked at 17:42. Wooden detour barriers at Km 0 were smashed from the valley side outward before my van hit the downed line.\n\nDispatched solo on Work Order #98-412 to clear culvert grates. Radio broke open on 148.42 MHz after one dull click — voice claimed Highway 9 dropped past the North Switchback, never asked if I was hurt.\n\nNeed to grab the spilled clipboard, check bearings, get shelter heat running, and verify three valley relays toward Station HF-01."
+		"body": "Watch crystal cracked at 17:42. HAMMER-1 took the downed line across Km 0 and rolled off the shoulder — Miller, Reyes, and Chen didn't make it.\n\nOnly survivor of Recon Element HAMMER-1 sent to inspect the Sector 04 facility. VHF cracked open on 148.42 MHz with one dull click — carrier pulse only, zero dispatch reply.\n\nNeed to salvage the cargo bay gear, check bearings, get shelter heat running, and bring three valley relays online toward Station HF-01."
 	})
 
 
