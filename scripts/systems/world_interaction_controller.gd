@@ -514,7 +514,7 @@ func _handle_field_note_interact(target: Node, target_pos: Vector3) -> void:
 				String(doc.get("date", "UNDATED")),
 			]
 			+ String(doc.get("body", ""))
-			+ "\n\n[color=#3b4f3a][b]UNIT-4 OBSERVATION:[/b] %s[/color]" % String(doc.get("unit4_obs", ""))
+			+ "\n\n[color=#3b4f3a][b]VANCE / HAMMER-1 NOTE:[/b] %s[/color]" % String(doc.get("unit4_obs", ""))
 		)
 		_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), String(doc.get("title", "RECOVERED NOTE")), doc_body)
 		_delta_store.state_changed.emit("clue", ckey)
