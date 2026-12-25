@@ -446,12 +446,9 @@ func try_hit_ray(ray_origin_local: Vector3, ray_dir: Vector3, max_dist: float, d
 		b["world_pos"] = wp
 		if nd != null and is_instance_valid(nd):
 			nd.position = _origin.world_to_local(wp)
-			# Brief dark-bark recoil tilt so gunfire reads visually on hit
+			# Brief dark-bark recoil tilt tracked in _step_beings (avoids dangling timer lambda if killed)
+			b["hit_recoil_t"] = 0.14
 			nd.rotation.x = -0.18
-			get_tree().create_timer(0.14, false).timeout.connect(func():
-				if is_instance_valid(nd):
-					nd.rotation.x = 0.0
-			)
 		return {"hit": true, "killed": false, "dist": best_t, "pos": hit_pos, "target": "Woodland Being"}
 	elif hit_kind == "tendril":
 		var tn: Dictionary = active_tendrils[hit_idx]
@@ -644,6 +641,11 @@ func _step_beings(delta: float, p_world: Vector3, tier: int) -> void:
 		var node: Node3D = b["node"]
 		if node == null or not is_instance_valid(node):
 			continue
+		var hr_t: float = float(b.get("hit_recoil_t", 0.0))
+		if hr_t > 0.0:
+			hr_t = maxf(0.0, hr_t - delta)
+			b["hit_recoil_t"] = hr_t
+			node.rotation.x = lerpf(0.0, -0.18, hr_t / 0.14)
 		var wp: Vector3 = b["world_pos"]
 		var mode := String(b["mode"])
 		b["life"] = float(b["life"]) - delta
