@@ -403,16 +403,58 @@ static func place_hd_trail_sign(parent: Node3D, node_name: String, pos: Vector3,
 	sign_root.position = pos
 	sign_root.rotation.y = rot_y
 	parent.add_child(sign_root)
-	var post := LandmarkGeometry.make_box(Vector3(0.13, 1.85, 0.13), assets.mat_creosote)
-	post.position = Vector3(0.0, 0.92, 0.0)
-	sign_root.add_child(post)
-	var board := LandmarkGeometry.make_box(Vector3(0.92, 0.46, 0.05), assets.mat_plank)
-	board.position = Vector3(0.0, 1.56, 0.09)
+
+	for px in [-0.52, 0.52]:
+		var post := LandmarkGeometry.make_box(Vector3(0.10, 1.84, 0.10), assets.mat_creosote)
+		post.position = Vector3(px, 0.92, 0.0)
+		sign_root.add_child(post)
+
+	var board := LandmarkGeometry.make_box(Vector3(0.96, 0.48, 0.055), assets.mat_plank)
+	board.position = Vector3(0.0, 1.56, 0.0)
 	sign_root.add_child(board)
-	var strip := LandmarkGeometry.make_box(Vector3(0.84, 0.10, 0.015), ForestMaterials.build_dark_metal_material(Color(0.68, 0.24, 0.14), 0.75, 0.1))
-	strip.position = Vector3(0.0, 1.66, 0.12)
-	sign_root.add_child(strip)
-	LandmarkCollision.attach_box_col(sign_root, Vector3(0.0, 0.95, 0.0), Vector3(0.95, 1.9, 0.28), Vector3.ZERO)
+
+	var lower_rail := LandmarkGeometry.make_box(Vector3(0.96, 0.10, 0.04), assets.mat_creosote)
+	lower_rail.position = Vector3(0.0, 1.18, 0.0)
+	sign_root.add_child(lower_rail)
+
+	var sign_tex: Texture2D = null
+	var decal_path := "res://assets/textures/decals/road_closed_sign.png"
+	if ResourceLoader.exists(decal_path):
+		sign_tex = ResourceLoader.load(decal_path) as Texture2D
+	if sign_tex == null:
+		var abs_p := ProjectSettings.globalize_path(decal_path)
+		if FileAccess.file_exists(abs_p):
+			var img := Image.load_from_file(abs_p)
+			if img != null and not img.is_empty():
+				sign_tex = ImageTexture.create_from_image(img)
+
+	var mat_decal := StandardMaterial3D.new()
+	mat_decal.roughness = 0.62
+	mat_decal.metallic = 0.08
+	if sign_tex != null:
+		mat_decal.albedo_texture = sign_tex
+	else:
+		mat_decal.albedo_color = Color(0.76, 0.56, 0.16)
+
+	for side in [1.0, -1.0]:
+		var quad := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.92, 0.44)
+		quad.mesh = qm
+		quad.material_override = mat_decal
+		quad.position = Vector3(0.0, 1.56, side * 0.030)
+		if side < 0.0:
+			quad.rotation.y = PI
+		sign_root.add_child(quad)
+
+	var mat_refl := ForestMaterials.build_emissive_material(Color(1.0, 0.62, 0.14), 1.45)
+	for px in [-0.52, 0.52]:
+		for side in [1.0, -1.0]:
+			var refl := LandmarkGeometry.make_box(Vector3(0.068, 0.055, 0.015), mat_refl)
+			refl.position = Vector3(px, 1.18, side * 0.056)
+			sign_root.add_child(refl)
+
+	LandmarkCollision.attach_box_col(sign_root, Vector3(0.0, 0.92, 0.0), Vector3(1.18, 1.88, 0.24), Vector3.ZERO)
 
 
 static func place_hd_highway_guardrail(root: Node3D, assets: CascadeAssetBank) -> void:
