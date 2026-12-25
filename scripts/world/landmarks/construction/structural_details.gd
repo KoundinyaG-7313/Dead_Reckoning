@@ -78,9 +78,21 @@ static func build_simple_shack_shell(parent: Node3D, w: float, d: float, h: floa
 		jamb_b.position = Vector3(sx, 1.48, 0.63)
 		parent.add_child(jamb_b)
 		var win_pane := LandmarkGeometry.make_box(Vector3(0.025, 0.84, 1.12), mat_win_glass)
+		win_pane.name = "WinPane_%s" % ("L" if sx < 0.0 else "R")
 		win_pane.position = Vector3(sx, 1.48, 0.05)
 		win_pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(win_pane)
+		var win_sb := StaticBody3D.new()
+		win_sb.name = "WinGlassCol_%s" % ("L" if sx < 0.0 else "R")
+		win_sb.position = win_pane.position
+		win_sb.set_meta("surface_type", "glass")
+		win_sb.set_meta("destructible_glass", true)
+		win_sb.set_meta("linked_glass_name", win_pane.name)
+		var win_cs := CollisionShape3D.new()
+		var win_bs := BoxShape3D.new(); win_bs.size = Vector3(0.09, 0.86, 1.14)
+		win_cs.shape = win_bs
+		win_sb.add_child(win_cs)
+		parent.add_child(win_sb)
 		var mullion_v := LandmarkGeometry.make_box(Vector3(0.08, 0.86, 0.05), assets.mat_creosote)
 		mullion_v.position = Vector3(sx, 1.48, 0.05)
 		parent.add_child(mullion_v)
@@ -109,6 +121,17 @@ static func build_simple_shack_shell(parent: Node3D, w: float, d: float, h: floa
 		var m_dust := LandmarkGeometry.make_box(Vector3(0.68, 0.90, 0.008), m_glass_tint)
 		m_dust.position = Vector3(0.0, 1.54, -d * 0.5 + 0.135)
 		parent.add_child(m_dust)
+		var mir_sb := StaticBody3D.new()
+		mir_sb.name = "CabinMirrorGlassCol"
+		mir_sb.position = Vector3(0.0, 1.54, -d * 0.5 + 0.14)
+		mir_sb.set_meta("surface_type", "glass")
+		mir_sb.set_meta("destructible_glass", true)
+		mir_sb.set_meta("is_mirror", true)
+		var mir_cs := CollisionShape3D.new()
+		var mir_bs := BoxShape3D.new(); mir_bs.size = Vector3(0.72, 0.92, 0.08)
+		mir_cs.shape = mir_bs
+		mir_sb.add_child(mir_cs)
+		parent.add_child(mir_sb)
 		for fbar in [
 			[Vector3(0.76, 0.06, 0.05), Vector3(0.0, 2.01, -d * 0.5 + 0.13)],
 			[Vector3(0.76, 0.06, 0.05), Vector3(0.0, 1.07, -d * 0.5 + 0.13)],
