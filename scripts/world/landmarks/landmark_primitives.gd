@@ -81,6 +81,10 @@ static func attach_node_bounds_col(parent: Node3D, target: Node3D, cache_key: St
 static func tag_interactable(parent: Node3D, pos: Vector3, size: Vector3, itype: String, ilabel: String, extra: Dictionary = {}) -> StaticBody3D:
 	var sb := StaticBody3D.new()
 	sb.position = pos
+	# Keep ground pickups, notes, corpses, and carcasses off layer 1 so they never snag player movement or camera spring arms
+	if itype == "pickup" or itype == "body_inspect" or itype == "field_note" or itype == "carcass_inspect":
+		sb.collision_layer = 4
+		sb.collision_mask = 0
 	sb.set_meta("interact_type", itype)
 	sb.set_meta("interact_label", ilabel)
 	for k in extra.keys():
