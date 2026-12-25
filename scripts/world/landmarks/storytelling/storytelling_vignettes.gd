@@ -19,7 +19,7 @@ static func build_storytelling_vignettes(
 	if not doc.is_empty():
 		var note_parent: Node3D = root
 		var note_pos: Vector3 = Vector3.ZERO
-		var use_binder: bool = (sid % 2 == 0)
+		var use_binder: bool = (sid % 2 == 0) and kind != WorldBlueprint.StructureKind.ISOLATED_DISCOVERY
 		var spawn_prop: bool = true
 
 		match kind:
@@ -60,8 +60,8 @@ static func build_storytelling_vignettes(
 				AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_crate_01/wooden_crate_01.gltf", root, "SiteNoteCrate_%d" % sid, Vector3(2.15, gy_fw, 2.55), Vector3(0.0, 0.35, 0.0), Vector3(0.52, 0.38, 0.44))
 				note_pos = Vector3(2.15, gy_fw + 0.39, 2.55)
 			_:
-				var lx: float = -0.85 if kind == WorldBlueprint.StructureKind.TUNNEL_PORTAL else 1.25
-				var lz: float = 1.95 if kind == WorldBlueprint.StructureKind.TUNNEL_PORTAL else 1.65
+				var lx: float = -0.85 if kind == WorldBlueprint.StructureKind.TUNNEL_PORTAL else (1.05 if kind == WorldBlueprint.StructureKind.ISOLATED_DISCOVERY else 1.25)
+				var lz: float = 1.95 if kind == WorldBlueprint.StructureKind.TUNNEL_PORTAL else (1.25 if kind == WorldBlueprint.StructureKind.ISOLATED_DISCOVERY else 1.65)
 				var gy: float = LandmarkGeometry.local_ground_y(site, anchor_world, sampler, Vector2(lx, lz))
 				if kind == WorldBlueprint.StructureKind.TUNNEL_PORTAL:
 					gy = maxf(0.05, gy)
@@ -116,8 +116,10 @@ static func build_storytelling_vignettes(
 				body_yaw = -0.35
 				AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "vintage_flashlight/vintage_flashlight.gltf", root, "SurveyorTorch_%d" % sid, Vector3(-1.62, gy + 0.03, 3.05), Vector3(0.0, 1.1, PI * 0.5), Vector3.ONE)
 			_:
-				var gy := LandmarkGeometry.local_ground_y(site, anchor_world, sampler, Vector2(1.75, 2.35))
-				body_pos = Vector3(1.75, gy, 2.35)
+				var bx: float = 2.35 if kind == WorldBlueprint.StructureKind.ISOLATED_DISCOVERY else 1.75
+				var bz: float = 2.55 if kind == WorldBlueprint.StructureKind.ISOLATED_DISCOVERY else 2.35
+				var gy := LandmarkGeometry.local_ground_y(site, anchor_world, sampler, Vector2(bx, bz))
+				body_pos = Vector3(bx, gy, bz)
 				body_yaw = 2.45
-				AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "seadogs_compass/seadogs_compass.gltf", root, "SmashedCompass_%d" % sid, Vector3(1.45, gy + 0.03, 2.05), Vector3(0.18, 1.2, 0.0), Vector3.ONE * 1.2)
+				AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "seadogs_compass/seadogs_compass.gltf", root, "SmashedCompass_%d" % sid, Vector3(bx - 0.42, gy + 0.03, bz - 0.32), Vector3(0.18, 1.2, 0.0), Vector3.ONE * 1.2)
 		PosedBodyBuilder.spawn_posed_body_vignette(body_parent, body_pos, body_yaw, bv, sid)

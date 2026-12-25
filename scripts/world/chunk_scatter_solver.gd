@@ -442,12 +442,13 @@ static func _build_corridor_instances(
 							var fhx: float = clampf(fwd_h.x - x0, 0.0, CHUNK_SIZE - 0.01)
 							var fhz: float = clampf(fwd_h.y - z0, 0.0, CHUNK_SIZE - 0.01)
 							var gy_f: float = _sample_height_bilinear(fhx, fhz, grid, stride, step, heights)
-							var pitch: float = -atan2(gy_f - gy, 1.5)
-							var b_rail := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, clampf(pitch, -0.45, 0.45))
+							var horiz_d: float = maxf(0.25, Vector2(fhx - glx, fhz - glz).length())
+							var pitch: float = clampf(-atan2(gy_f - gy, horiz_d), -0.28, 0.28)
+							var b_rail := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 							mm_data["guardrail_post"][0].append(Transform3D(Basis(Vector3.UP, yaw), Vector3(glx, gy + 0.36, glz)))
 							mm_data["hw_guardrail"][0].append(Transform3D(b_rail, Vector3(glx, gy + 0.62, glz)))
 							if guardrail_colliders.size() < 400:
-								guardrail_colliders.append({"pos": Vector3(glx, gy + 0.50, glz), "yaw": yaw, "pitch": clampf(pitch, -0.45, 0.45)})
+								guardrail_colliders.append({"pos": Vector3(glx, gy + 0.50, glz), "yaw": yaw, "pitch": pitch})
 							added += 2
 
 			elif kind == WorldBlueprint.RouteKind.POWER_LINE:

@@ -81,12 +81,10 @@ static func pose_corpse_skeleton(inst: Node3D, skel: Skeleton3D, pose_kind: Stri
 			_rot_char(skel, "spine_01", Vector3.RIGHT, 20.0)
 			_rot_char(skel, "neck_01", Vector3.RIGHT, 18.0)
 			_rot_char(skel, "head", Vector3.RIGHT, 20.0)
-			_rot_char(skel, "upperarm_l", Vector3.RIGHT, -36.0)
-			_rot_char(skel, "upperarm_l", Vector3.FORWARD, -18.0)
-			_rot_char(skel, "lowerarm_l", Vector3.RIGHT, -56.0)
-			_rot_char(skel, "upperarm_r", Vector3.RIGHT, -28.0)
-			_rot_char(skel, "upperarm_r", Vector3.FORWARD, 18.0)
-			_rot_char(skel, "lowerarm_r", Vector3.RIGHT, -46.0)
+			_solve_two_bone_arm(skel, "l", Vector3(0.24, 1.04, 0.04), Vector3(0.10, 0.86, 0.22))
+			_solve_two_bone_arm(skel, "r", Vector3(-0.22, 1.04, 0.16), Vector3(-0.14, 0.88, 0.36))
+			_curl_fingers(skel, "l", 0.35)
+			_curl_fingers(skel, "r", 0.35)
 		_:
 			# Seated slumped against a wall/tree
 			inst.position.y = -0.72
