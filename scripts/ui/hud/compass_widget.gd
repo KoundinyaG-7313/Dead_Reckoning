@@ -15,8 +15,8 @@ func build(hud_safe_frame: Control) -> void:
 	compass_panel = Control.new()
 	compass_panel.anchor_left = 0.03
 	compass_panel.anchor_right = 0.03
-	compass_panel.anchor_top = 0.70
-	compass_panel.anchor_bottom = 0.70
+	compass_panel.anchor_top = 0.665
+	compass_panel.anchor_bottom = 0.665
 	compass_panel.offset_left = 0
 	compass_panel.offset_right = 132
 	compass_panel.offset_top = 0
