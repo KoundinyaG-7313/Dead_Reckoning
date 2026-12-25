@@ -597,16 +597,20 @@ func _update_energy_bar(delta: float) -> void:
 	if _inventory == null or active_sheet != ActiveSheet.NONE or (_player != null and _player.controls_locked):
 		_energy_bar_bg.visible = false
 		return
-	var eng: float = clampf(_inventory.energy / 100.0, 0.0, 1.0)
-	var show_want: bool = (_player != null and _player.is_sprinting_now) or _inventory.energy < 92.0
-	_energy_alpha = move_toward(_energy_alpha, 1.0 if show_want else 0.0, delta * (4.5 if show_want else 1.4))
+	var eng_ratio: float = clampf(_inventory.energy / 100.0, 0.0, 1.0)
+	if _player != null:
+		_player.max_stamina_cap = clampf(_inventory.energy, 30.0, 100.0)
+	var stam_ratio: float = clampf(_player.stamina / 100.0, 0.0, 1.0) if _player != null else eng_ratio
+	var show_ratio: float = minf(stam_ratio, eng_ratio)
+	var show_want: bool = (_player != null and (_player.is_sprinting_now or _player.stamina < _player.max_stamina_cap - 1.5)) or _inventory.energy < 92.0
+	_energy_alpha = move_toward(_energy_alpha, 1.0 if show_want else 0.0, delta * (5.0 if show_want else 1.4))
 	_energy_bar_bg.visible = _energy_alpha > 0.01
 	if _energy_bar_bg.visible:
 		_energy_bar_bg.modulate.a = _energy_alpha
-		_energy_bar_fill.anchor_right = eng
-		if eng < 0.16:
+		_energy_bar_fill.anchor_right = show_ratio
+		if show_ratio < 0.16:
 			_energy_bar_fill.color = Color(0.94, 0.28, 0.22, 0.90)
-		elif eng < 0.36:
+		elif show_ratio < 0.36:
 			_energy_bar_fill.color = Color(0.94, 0.68, 0.24, 0.88)
 		else:
 			_energy_bar_fill.color = Color(0.84, 0.86, 0.82, 0.82)
