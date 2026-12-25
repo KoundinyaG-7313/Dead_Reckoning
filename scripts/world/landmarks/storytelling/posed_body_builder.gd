@@ -92,6 +92,8 @@ static func spawn_posed_body_vignette(parent: Node3D, pos: Vector3, yaw_rad: flo
 				mi.set_surface_override_material(s, mat)
 
 		var pose_name: String = String(bv.get("pose", "collapsed_wall"))
+		if outfit == "squad":
+			_attach_squad_tactical_headgear(skel)
 		if skel.is_inside_tree():
 			SkeletonPoseController.pose_corpse_skeleton(inst, skel, pose_name)
 		else:
@@ -105,3 +107,88 @@ static func spawn_posed_body_vignette(parent: Node3D, pos: Vector3, yaw_rad: flo
 		"obs_text": String(bv["obs"]),
 		"body_title": String(bv["tag"]).to_upper(),
 	})
+
+
+static func _attach_squad_tactical_headgear(skel: Skeleton3D) -> void:
+	if skel.find_bone("head") < 0:
+		return
+	var att := BoneAttachment3D.new()
+	att.name = "SquadHeadgear"
+	att.bone_name = "head"
+	skel.add_child(att)
+
+	# Matte OD-green PASGT Kevlar ballistic helmet (zero plastic bowling-ball gloss!)
+	var helmet_mat := StandardMaterial3D.new()
+	helmet_mat.albedo_color = Color(0.14, 0.17, 0.12)
+	helmet_mat.roughness = 0.88
+	helmet_mat.metallic_specular = 0.14
+	helmet_mat.clearcoat_enabled = false
+
+	var gear_black := StandardMaterial3D.new()
+	gear_black.albedo_color = Color(0.045, 0.05, 0.05)
+	gear_black.roughness = 0.88
+	gear_black.metallic = 0.10
+
+	var visor_mat := StandardMaterial3D.new()
+	visor_mat.albedo_color = Color(0.03, 0.04, 0.05)
+	visor_mat.roughness = 0.12
+	visor_mat.metallic = 0.68
+	visor_mat.clearcoat_enabled = true
+	visor_mat.clearcoat = 0.85
+	visor_mat.clearcoat_roughness = 0.06
+
+	# Tightly seated dome shell wrapping snugly down over hairline & upper brow
+	var dome := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.114; sm.height = 0.135
+	sm.radial_segments = 24; sm.rings = 14; sm.is_hemisphere = true
+	dome.mesh = sm
+	dome.position = Vector3(0.0, 0.064, -0.008)
+	dome.scale = Vector3(1.02, 1.06, 1.16)
+	dome.rotation.x = deg_to_rad(-10.0)
+	dome.material_override = helmet_mat
+	att.add_child(dome)
+
+	# Flared lower Kevlar brim hugging the browline & temples
+	var rim := MeshInstance3D.new()
+	var tm := TorusMesh.new(); tm.inner_radius = 0.098; tm.outer_radius = 0.118
+	rim.mesh = tm
+	rim.position = Vector3(0.0, 0.064, -0.010)
+	rim.scale = Vector3(1.02, 0.42, 1.16)
+	rim.rotation.x = deg_to_rad(-10.0)
+	rim.material_override = helmet_mat
+	att.add_child(rim)
+
+	# Front NVG rhino mount shroud
+	var nvg := MeshInstance3D.new()
+	var nb := BoxMesh.new(); nb.size = Vector3(0.040, 0.036, 0.018)
+	nvg.mesh = nb; nvg.position = Vector3(0.0, 0.118, 0.114)
+	nvg.rotation.x = deg_to_rad(-18.0); nvg.material_override = gear_black
+	att.add_child(nvg)
+
+	# Smoked tactical goggles mounted cleanly against browline / upper helmet rim
+	var gog := MeshInstance3D.new()
+	var gb := BoxMesh.new(); gb.size = Vector3(0.132, 0.034, 0.036)
+	gog.mesh = gb; gog.position = Vector3(0.0, 0.056, 0.094)
+	gog.material_override = visor_mat
+	att.add_child(gog)
+
+	var strap := MeshInstance3D.new()
+	var stb := TorusMesh.new(); stb.inner_radius = 0.096; stb.outer_radius = 0.106
+	strap.mesh = stb; strap.position = Vector3(0.0, 0.060, -0.002)
+	strap.scale = Vector3(1.01, 0.85, 1.12); strap.material_override = gear_black
+	att.add_child(strap)
+
+	# Compact tactical comms earcups + subtle boom mic (no rigid collar ring)
+	for side in [-1.0, 1.0]:
+		var cup := MeshInstance3D.new()
+		var cb := CylinderMesh.new(); cb.top_radius = 0.030; cb.bottom_radius = 0.030; cb.height = 0.022
+		cup.mesh = cb; cup.position = Vector3(side * 0.092, 0.032, -0.004)
+		cup.rotation.z = PI * 0.5; cup.material_override = gear_black
+		att.add_child(cup)
+	var mic := MeshInstance3D.new()
+	var mb := CylinderMesh.new(); mb.top_radius = 0.003; mb.bottom_radius = 0.004; mb.height = 0.085
+	mic.mesh = mb; mic.position = Vector3(0.066, 0.006, 0.058)
+	mic.rotation = Vector3(deg_to_rad(74.0), deg_to_rad(-28.0), 0.0)
+	mic.material_override = gear_black
+	att.add_child(mic)
