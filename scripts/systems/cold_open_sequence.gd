@@ -283,18 +283,24 @@ func _build_scare_entity() -> void:
 	if parent_n == null:
 		_scare_entity.queue_free(); _scare_entity = null; return
 	parent_n.add_child(_scare_entity)
-	# Position 19m dead ahead of the truck's front bumper (-X in van space), grounded via raycast!
-	var world_ahead := _van_node.to_global(Vector3(-21.5, 0.0, 0.6))
+	# Lock creature strictly inside the truck's road frame so framing is immune to world seed,
+	# hills, boulders, or missing chunk colliders — only allow tiny clamped grade follow (±0.35m).
+	var local_spot := Vector3(-20.0, 0.0, 0.45)
+	var base_global := _van_node.to_global(local_spot)
+	var ref_y: float = base_global.y
 	var ss := _van_node.get_world_3d().direct_space_state
 	if ss != null:
-		var q := PhysicsRayQueryParameters3D.create(world_ahead + Vector3(0.0, 8.0, 0.0), world_ahead - Vector3(0.0, 12.0, 0.0))
+		var q := PhysicsRayQueryParameters3D.create(base_global + Vector3(0.0, 1.6, 0.0), base_global - Vector3(0.0, 2.0, 0.0))
+		q.exclude = []
 		var hit := ss.intersect_ray(q)
 		if not hit.is_empty():
-			world_ahead.y = (hit["position"] as Vector3).y
-	_scare_entity.global_position = world_ahead
+			var hit_y: float = (hit["position"] as Vector3).y
+			base_global.y = clampf(hit_y, ref_y - 0.35, ref_y + 0.35)
+	_scare_entity.global_position = base_global
 	var face_target := _van_node.to_global(Vector3(-2.0, 0.0, 0.0))
-	face_target.y = world_ahead.y
-	_scare_entity.look_at(face_target, Vector3.UP)
+	face_target.y = base_global.y
+	if base_global.distance_squared_to(face_target) > 0.04:
+		_scare_entity.look_at(face_target, Vector3.UP)
 
 
 static func _make_rain_particles(cnt: int, extents: Vector3, vel: Vector3) -> GPUParticles3D:
