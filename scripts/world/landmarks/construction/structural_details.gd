@@ -457,6 +457,43 @@ static func place_hd_trail_sign(parent: Node3D, node_name: String, pos: Vector3,
 	LandmarkCollision.attach_box_col(sign_root, Vector3(0.0, 0.92, 0.0), Vector3(1.18, 1.88, 0.24), Vector3.ZERO)
 
 
+static func place_decal_placard(parent: Node3D, node_name: String, decal_path: String, pos: Vector3, rot_y: float, size_xy: Vector2, assets: CascadeAssetBank, double_sided: bool = false) -> void:
+	var pr := Node3D.new()
+	pr.name = node_name
+	pr.position = pos
+	pr.rotation.y = rot_y
+	parent.add_child(pr)
+	var board := LandmarkGeometry.make_box(Vector3(size_xy.x + 0.06, size_xy.y + 0.06, 0.04), assets.mat_rusted_iron)
+	pr.add_child(board)
+	var tex: Texture2D = null
+	if ResourceLoader.exists(decal_path):
+		tex = ResourceLoader.load(decal_path) as Texture2D
+	if tex == null:
+		var abs_p := ProjectSettings.globalize_path(decal_path)
+		if FileAccess.file_exists(abs_p):
+			var img := Image.load_from_file(abs_p)
+			if img != null and not img.is_empty():
+				tex = ImageTexture.create_from_image(img)
+	var mat := StandardMaterial3D.new()
+	mat.roughness = 0.56
+	mat.metallic = 0.14
+	if tex != null:
+		mat.albedo_texture = tex
+	else:
+		mat.albedo_color = Color(0.68, 0.66, 0.60)
+	var sides: Array[float] = [1.0, -1.0] if double_sided else [1.0]
+	for sd in sides:
+		var q := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = size_xy
+		q.mesh = qm
+		q.material_override = mat
+		q.position = Vector3(0.0, 0.0, sd * 0.023)
+		if sd < 0.0:
+			q.rotation.y = PI
+		pr.add_child(q)
+
+
 static func place_hd_highway_guardrail(root: Node3D, assets: CascadeAssetBank) -> void:
 	var mat_steel := ForestMaterials.build_dark_metal_material(Color(0.46, 0.48, 0.50), 0.45, 0.85)
 	var mat_refl := ForestMaterials.build_emissive_material(Color(1.0, 0.62, 0.12), 1.8)

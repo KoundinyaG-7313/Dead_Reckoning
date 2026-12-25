@@ -40,6 +40,7 @@ static func build(root: Node3D, assets: CascadeAssetBank, beacons: Array, flicke
 	LandmarkCollision.tag_interactable(root, Vector3(0.0, 0.28, 1.8), Vector3(1.15, 0.45, 1.15), "hf_hatch", "Inspect Sub-Level 04 Access Hatch", {"site_id": 9999})
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "power_box_01/power_box_01.gltf", root, "CachePowerBox", Vector3(2.68, 1.45, -2.6), Vector3(0.0, -PI * 0.5, 0.0), Vector3.ONE * 1.2)
 	LandmarkCollision.tag_interactable(root, Vector3(2.68, 1.45, -2.6), Vector3(0.75, 0.90, 0.75), "hf_purge", "Pull Thermal Purge Breaker (Burn Site 04)", {"site_id": 9999})
+	StructuralDetails.place_decal_placard(root, "HF01SubLevelPlacard", "res://assets/textures/decals/hf01_sublevel_placard.png", Vector3(2.62, 2.28, -2.55), -PI * 0.25, Vector2(1.12, 0.70), assets, true)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "CacheMilCrate", Vector3(2.1, 0.175, -1.6), Vector3(0.0, 0.35, 0.0), Vector3.ONE)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "medical_box/medical_box.gltf", root, "CacheMedKit", Vector3(2.2, 0.64, -1.6), Vector3(0.0, -0.4, 0.0), Vector3.ONE)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "metal_jerrycan_green/metal_jerrycan_green.gltf", root, "CacheJerrycan", Vector3(-1.4, 0.175, 2.2), Vector3(0.0, -0.2, 0.0), Vector3.ONE)
