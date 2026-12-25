@@ -50,6 +50,10 @@ var _hurt_rect: ColorRect
 var _hurt_mat: ShaderMaterial
 var _hurt_flash: float = 0.0
 var _last_hp: float = 100.0
+var _status_pill: PanelContainer
+var _status_lbl: Label
+var _status_pulse_t: float = 0.0
+var _status_last_crit: int = -1
 
 
 func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_clock: WorldClockWeather, p_store: ChunkDeltaStore, p_bp: WorldBlueprint, p_smp: TerrainSampler, p_org: FloatingOrigin) -> void:
@@ -322,6 +326,7 @@ func _process(delta: float) -> void:
 			var low_t: float = clampf((38.0 - _inventory.health) / 38.0, 0.0, 1.0)
 			low_hp_pulse = low_t * (0.28 + 0.14 * sin(Time.get_ticks_msec() * 0.0055))
 		_hurt_mat.set_shader_parameter("intensity", clampf(maxf(_hurt_flash, low_hp_pulse), 0.0, 0.92))
+	_update_status_pill(delta)
 	if active_sheet == ActiveSheet.RADIO_FACE:
 		_radio_panel.refresh(_inventory, _delta_store, _radio_music_ref)
 	if active_sheet == ActiveSheet.BAG_INSPECT:
@@ -366,6 +371,22 @@ func _build_all_overlays() -> void:
 	_hud.build(root)
 	_hud_safe_frame = _hud.safe_frame
 	_hotbar.build(_hud.bottom_stack)
+
+	_status_pill = PanelContainer.new()
+	_status_pill.name = "InjuryStatusPill"
+	_status_pill.anchor_left = 0.022
+	_status_pill.anchor_right = 0.022
+	_status_pill.anchor_top = 0.895
+	_status_pill.anchor_bottom = 0.942
+	_status_pill.grow_horizontal = Control.GROW_DIRECTION_END
+	_status_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status_pill.visible = false
+	_status_pill.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.05, 0.02, 0.02, 0.84), Color(0.86, 0.28, 0.22, 0.78), 10, 5))
+	_hud.safe_frame.add_child(_status_pill)
+	_status_lbl = Label.new()
+	_status_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	DetourUITheme.style_label(_status_lbl, DetourUITheme.FONT_TECH, 11, Color(0.98, 0.86, 0.80))
+	_status_pill.add_child(_status_lbl)
 
 	_overlay_backdrop = ColorRect.new()
 	_overlay_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -506,6 +527,45 @@ func _get_item_icon(iid: String) -> Texture2D:
 	if _thumb_studio != null:
 		return _thumb_studio.get_item_icon(iid)
 	return DetourUITheme.icon_tex(String(UIThumbnailQueue.FALLBACK_SVG.get(iid, "backpack.svg")))
+
+
+func _update_status_pill(delta: float) -> void:
+	if _status_pill == null or _status_lbl == null:
+		return
+	if _inventory == null or active_sheet != ActiveSheet.NONE or (_player != null and _player.controls_locked):
+		_status_pill.visible = false
+		return
+	var tags: Array[String] = []
+	var critical: bool = false
+	if _inventory.bleeding_severity > 0.5:
+		tags.append("BLEEDING")
+		critical = true
+	if _inventory.sprain_hours > 0.05 and _inventory.painkiller_hours <= 0.05:
+		tags.append("SPRAINED")
+	if _inventory.hypothermia_stage >= 2:
+		tags.append("HYPOTHERMIA")
+		critical = true
+	elif _inventory.hypothermia_stage == 1:
+		tags.append("CHILLED")
+	if _inventory.waterborne_illness_hours > 0.05:
+		tags.append("ILL")
+	if tags.is_empty():
+		_status_pill.visible = false
+		return
+	_status_pill.visible = true
+	_status_lbl.text = " · ".join(tags)
+	var crit_key: int = 1 if critical else 0
+	if crit_key != _status_last_crit:
+		_status_last_crit = crit_key
+		var border: Color = Color(0.90, 0.26, 0.20, 0.82) if critical else Color(0.94, 0.68, 0.24, 0.74)
+		var bg: Color = Color(0.08, 0.02, 0.02, 0.84) if critical else Color(0.04, 0.035, 0.02, 0.80)
+		_status_pill.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(bg, border, 10, 5))
+		_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.78) if critical else Color(0.98, 0.88, 0.64))
+	if critical:
+		_status_pulse_t += delta * 4.2
+		_status_pill.modulate.a = 0.80 + 0.20 * sin(_status_pulse_t)
+	else:
+		_status_pill.modulate.a = 0.94
 
 
 func _on_vitals_changed() -> void:
