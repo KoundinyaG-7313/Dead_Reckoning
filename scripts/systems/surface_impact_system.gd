@@ -137,14 +137,17 @@ func play_impact_sfx(file_name: String, local_pos: Vector3, vol_db: float = -2.0
 
 func _build_debris_materials() -> void:
 	_shard_glass_mat = StandardMaterial3D.new()
-	_shard_glass_mat.albedo_color = Color(0.86, 0.94, 0.98, 0.68)
+	_shard_glass_mat.albedo_color = Color(0.84, 0.93, 0.98, 0.56)
 	_shard_glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_shard_glass_mat.roughness = 0.03
-	_shard_glass_mat.metallic = 0.30
+	_shard_glass_mat.roughness = 0.04
+	_shard_glass_mat.metallic = 0.28
 	_shard_glass_mat.emission_enabled = true
 	_shard_glass_mat.emission = Color(0.55, 0.68, 0.78)
-	_shard_glass_mat.emission_energy_multiplier = 0.38
+	_shard_glass_mat.emission_energy_multiplier = 0.24
 	_shard_glass_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_shard_glass_mat.rim_enabled = true
+	_shard_glass_mat.rim = 0.62
+	_shard_glass_mat.rim_tint = 0.22
 
 	_shard_wood_mat = StandardMaterial3D.new()
 	_shard_wood_mat.albedo_color = Color(0.38, 0.26, 0.16)
@@ -626,19 +629,53 @@ func _spawn_impact_mark(hit_pos: Vector3, hit_nrm: Vector3, mat_key: String, siz
 			old.queue_free()
 
 
+var _glass_shard_meshes: Array[ArrayMesh] = []
+
+
+func _ensure_glass_shard_meshes() -> void:
+	if not _glass_shard_meshes.is_empty():
+		return
+	var shapes := [
+		[Vector3(-0.042, 0.0, -0.022), Vector3(0.048, 0.0, -0.010), Vector3(-0.008, 0.0, 0.062)],
+		[Vector3(-0.048, 0.0, 0.0), Vector3(0.016, 0.0, -0.034), Vector3(0.052, 0.0, 0.014), Vector3(-0.010, 0.0, 0.042)],
+		[Vector3(-0.028, 0.0, -0.054), Vector3(0.034, 0.0, -0.016), Vector3(0.005, 0.0, 0.056)],
+	]
+	for pts in shapes:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var th: float = 0.003
+		var n: int = pts.size()
+		for k in range(1, n - 1):
+			st.add_vertex((pts[0] as Vector3) + Vector3(0.0, th, 0.0))
+			st.add_vertex((pts[k] as Vector3) + Vector3(0.0, th, 0.0))
+			st.add_vertex((pts[k + 1] as Vector3) + Vector3(0.0, th, 0.0))
+			st.add_vertex((pts[0] as Vector3) - Vector3(0.0, th, 0.0))
+			st.add_vertex((pts[k + 1] as Vector3) - Vector3(0.0, th, 0.0))
+			st.add_vertex((pts[k] as Vector3) - Vector3(0.0, th, 0.0))
+		for k in range(n):
+			var a := pts[k] as Vector3
+			var b := pts[(k + 1) % n] as Vector3
+			st.add_vertex(a + Vector3(0.0, th, 0.0)); st.add_vertex(b + Vector3(0.0, th, 0.0)); st.add_vertex(b - Vector3(0.0, th, 0.0))
+			st.add_vertex(a + Vector3(0.0, th, 0.0)); st.add_vertex(b - Vector3(0.0, th, 0.0)); st.add_vertex(a - Vector3(0.0, th, 0.0))
+		st.generate_normals()
+		_glass_shard_meshes.append(st.commit())
+
+
 func _spawn_burst(hit_pos: Vector3, hit_nrm: Vector3, shot_dir: Vector3, surf: String, count: int) -> void:
 	var reflect_dir := (shot_dir.bounce(hit_nrm) if shot_dir.length_squared() > 0.01 else hit_nrm).lerp(hit_nrm, 0.52).normalized()
 	var mat: StandardMaterial3D = _shard_stone_mat
 	var sz_base := Vector3(0.032, 0.032, 0.032)
 	var spd_min := 2.4; var spd_max := 6.0
 	var life := 0.85
+	var use_shards := false
 	match surf:
 		"steel":
-			mat = _spark_mat; sz_base = Vector3(0.012, 0.012, 0.095); spd_min = 4.5; spd_max = 10.5; life = 0.28
+			mat = _spark_mat; sz_base = Vector3(0.011, 0.011, 0.115); spd_min = 4.8; spd_max = 11.2; life = 0.28
 		"wood":
 			mat = _shard_wood_mat; sz_base = Vector3(0.018, 0.014, 0.085); spd_min = 2.0; spd_max = 5.4; life = 1.6
 		"glass":
-			mat = _shard_glass_mat; sz_base = Vector3(0.048, 0.008, 0.056); spd_min = 2.2; spd_max = 6.2; life = 3.2
+			_ensure_glass_shard_meshes()
+			mat = _shard_glass_mat; sz_base = Vector3.ONE; spd_min = 1.2; spd_max = 3.4; life = 2.6; use_shards = true
 		"dirt":
 			mat = _shard_dirt_mat; sz_base = Vector3(0.04, 0.03, 0.04); spd_min = 2.0; spd_max = 4.8; life = 0.9
 
@@ -646,19 +683,24 @@ func _spawn_burst(hit_pos: Vector3, hit_nrm: Vector3, shot_dir: Vector3, surf: S
 	unit_box.size = Vector3.ONE
 	for _i in range(count):
 		var mi := MeshInstance3D.new()
-		mi.mesh = unit_box
-		mi.scale = sz_base * randf_range(0.65, 1.45)
+		if use_shards and not _glass_shard_meshes.is_empty():
+			mi.mesh = _glass_shard_meshes[randi() % _glass_shard_meshes.size()]
+			var sc_f := randf_range(0.50, 1.15)
+			mi.scale = Vector3(sc_f, 1.0, sc_f * randf_range(0.75, 1.25))
+		else:
+			mi.mesh = unit_box
+			mi.scale = sz_base * randf_range(0.65, 1.45)
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_debris_root.add_child(mi)
-		var jitter := Vector3(randf_range(-0.65, 0.65), randf_range(-0.25, 0.65), randf_range(-0.65, 0.65))
+		var jitter := Vector3(randf_range(-0.95, 0.95), randf_range(-0.35, 0.55), randf_range(-0.55, 0.55)) if use_shards else Vector3(randf_range(-0.65, 0.65), randf_range(-0.25, 0.65), randf_range(-0.65, 0.65))
 		var v := (reflect_dir + jitter).normalized() * randf_range(spd_min, spd_max)
-		mi.global_position = hit_pos + hit_nrm * 0.04
+		mi.global_position = hit_pos + (Vector3(randf_range(-0.18, 0.18), randf_range(-0.18, 0.18), 0.0) if use_shards else hit_nrm * 0.04)
 		mi.rotation = Vector3(randf_range(0, TAU), randf_range(0, TAU), randf_range(0, TAU))
 		_debris_list.append({
 			"node": mi,
 			"vel": v,
-			"ang": Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9)),
+			"ang": Vector3(randf_range(-14, 14), randf_range(-14, 14), randf_range(-14, 14)) if use_shards else Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9)),
 			"life": life * randf_range(0.75, 1.25),
 			"floor_y": hit_pos.y - 1.35,
 			"spark": surf == "steel",
@@ -712,7 +754,7 @@ func _handle_glass_hit(collider: Node, hit_pos: Vector3, hit_nrm: Vector3, shot_
 		for sib in collider.get_parent().get_children():
 			if sib is OmniLight3D and (sib as OmniLight3D).omni_range <= 9.0 and (sib as Node3D).global_position.distance_to(hit_pos) < 1.1:
 				(sib as Light3D).visible = false
-	_spawn_burst(hit_pos, hit_nrm, -shot_dir if shot_dir.length_squared() > 0.01 else hit_nrm, "glass", 16)
+	_spawn_burst(hit_pos, hit_nrm, shot_dir if shot_dir.length_squared() > 0.01 else hit_nrm, "glass", 18)
 	play_impact_sfx("glass_shatter.wav", hit_pos, 1.5)
 
 
@@ -777,6 +819,10 @@ func _detonate_propane(collider: Node, hit_pos: Vector3) -> void:
 	_spawn_impact_mark(ground_p, ground_n, "blast_scorch", 3.6)
 	_spawn_burst(hit_pos, Vector3.UP, Vector3.UP, "steel", 18)
 	_spawn_burst(hit_pos, Vector3.UP, Vector3.UP, "dirt", 14)
+	if _threats != null:
+		_threats.alert_gunshot(hit_pos, 115.0)
+	if _wildlife != null:
+		_wildlife.alert_gunshot(hit_pos, 135.0)
 	# Fiery expanding additive fireball puffs
 	for _fi in range(7):
 		var fmi := MeshInstance3D.new()
