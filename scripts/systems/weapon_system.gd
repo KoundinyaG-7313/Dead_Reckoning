@@ -19,6 +19,9 @@ const WEAPON_SPECS: Dictionary = {
 		"recoil_y": 0.55,
 		"sfx": "res://assets/audio/sfx/weapons/pistol_shot.wav",
 		"range": 115.0,
+		"muzzle_vel": 175.0,
+		"drag": 0.22,
+		"wood_pen": false,
 	},
 	"rifle": {
 		"label": "7.62MM RIFLE",
@@ -33,6 +36,9 @@ const WEAPON_SPECS: Dictionary = {
 		"recoil_y": 0.9,
 		"sfx": "res://assets/audio/sfx/weapons/rifle_shot.wav",
 		"range": 185.0,
+		"muzzle_vel": 285.0,
+		"drag": 0.12,
+		"wood_pen": true,
 	},
 }
 
@@ -63,6 +69,9 @@ var _recoil_y_pending: float = 0.0
 var _spread_kick: float = 0.0
 var _impact_t: float = 0.0
 var _impact_hit_entity: bool = false
+var _bullets: Array[Dictionary] = []
+var _bullet_mesh: BoxMesh
+var _bullet_mat: StandardMaterial3D
 
 var _muzzle_light: OmniLight3D
 var _muzzle_flash_mi: MeshInstance3D
@@ -183,6 +192,14 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_wild: Wildli
 	_tracer_mi.material_override = _tracer_mat
 	_tracer_mi.visible = false
 	add_child(_tracer_mi)
+
+	_bullet_mesh = BoxMesh.new()
+	_bullet_mesh.size = Vector3(0.014, 0.014, 1.85)
+	_bullet_mat = StandardMaterial3D.new()
+	_bullet_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_bullet_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_bullet_mat.albedo_color = Color(1.0, 0.84, 0.44, 0.82)
+	_bullet_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
 	var imp_grad := Gradient.new()
 	imp_grad.offsets = PackedFloat32Array([0.0, 0.35, 0.72, 1.0])
@@ -460,6 +477,134 @@ func set_impact_system(p_impacts: SurfaceImpactSystem) -> void:
 	_impacts = p_impacts
 
 
+func apply_origin_shift(shift_vec: Vector3) -> void:
+	for b in _bullets:
+		b["pos"] = (b["pos"] as Vector3) - shift_vec
+		var mi := b.get("node") as Node3D
+		if mi != null and is_instance_valid(mi):
+			mi.position -= shift_vec
+
+
+func _physics_process(delta: float) -> void:
+	if _bullets.is_empty():
+		return
+	var keep: Array[Dictionary] = []
+	for b in _bullets:
+		if _step_bullet(b, delta):
+			keep.append(b)
+	_bullets = keep
+
+
+func _step_bullet(b: Dictionary, dt: float) -> bool:
+	var prev_p: Vector3 = b["pos"]
+	var vel: Vector3 = b["vel"]
+	var drag: float = float(b["drag"])
+	vel *= maxf(0.15, 1.0 - drag * dt)
+	vel.y -= 9.8 * dt
+	var next_p := prev_p + vel * dt
+	var seg := next_p - prev_p
+	var seg_len := seg.length()
+	if seg_len < 0.001:
+		return false
+	var dir := seg / seg_len
+	b["dist"] = float(b["dist"]) + seg_len
+	if float(b["dist"]) > float(b["max_d"]) or vel.length() < 28.0:
+		var old_n := b.get("node") as Node3D
+		if old_n != null and is_instance_valid(old_n):
+			old_n.queue_free()
+		return false
+
+	# Swept entity checks first (wildlife & threats)
+	var dmg: float = float(b["dmg"])
+	var w_res: Dictionary = _wildlife.try_hit_ray(prev_p, dir, seg_len, dmg) if _wildlife != null else {"hit": false}
+	var t_res: Dictionary = _threats.try_hit_ray(prev_p, dir, seg_len, dmg) if _threats != null else {"hit": false}
+	var hit_entity := false
+	var chosen: Dictionary = {"hit": false}
+	var is_mycelial := false
+	if bool(w_res.get("hit", false)) and (not bool(t_res.get("hit", false)) or float(w_res["dist"]) <= float(t_res["dist"])):
+		chosen = w_res; hit_entity = true; is_mycelial = false
+	elif bool(t_res.get("hit", false)):
+		chosen = t_res; hit_entity = true; is_mycelial = true
+	if hit_entity:
+		var ep: Vector3 = chosen["pos"]
+		_hit_marker_t = 0.16
+		_hit_kill = bool(chosen.get("killed", false))
+		_impact_hit_entity = true
+		_impact_t = 0.28
+		if _impact_mi != null:
+			_impact_mi.global_position = ep
+			_impact_mi.scale = Vector3.ONE * 0.55
+			_impact_mi.visible = true
+		if _impacts != null:
+			_impacts.register_entity_hit(ep, dir, is_mycelial)
+		var en := b.get("node") as Node3D
+		if en != null and is_instance_valid(en):
+			en.queue_free()
+		return false
+
+	# Swept world physics check (glass pierce, shallow ricochet, wood penetration, crater/puncture)
+	var space := get_world_3d().direct_space_state if get_world_3d() != null else null
+	if space != null:
+		var rq := PhysicsRayQueryParameters3D.create(prev_p, next_p)
+		var ex: Array[RID] = []
+		if _player != null: ex.append(_player.get_rid())
+		for er in (b.get("exclude", []) as Array):
+			ex.append(er as RID)
+		rq.exclude = ex
+		var hit := space.intersect_ray(rq)
+		if not hit.is_empty():
+			var hp: Vector3 = hit["position"]
+			var hn: Vector3 = hit.get("normal", Vector3.UP)
+			var col_n := hit.get("collider", null) as Node
+			_impact_hit_entity = false
+			_impact_t = 0.28
+			if _impact_mi != null:
+				_impact_mi.global_position = hp + hn * 0.08
+				_impact_mi.scale = Vector3.ONE * 0.55
+				_impact_mi.visible = true
+			var surf := _impacts.register_impact(hp, hn, dir, col_n, "bullet", dmg) if _impacts != null else "concrete"
+			# Glass shatters & round continues through at reduced velocity
+			if surf == "glass":
+				if col_n is CollisionObject3D:
+					(b["exclude"] as Array).append((col_n as CollisionObject3D).get_rid())
+				b["pos"] = hp + dir * 0.10
+				b["vel"] = vel * 0.86
+				b["dmg"] = dmg * 0.88
+				return true
+			# Shallow grazing ricochet off steel or concrete
+			if int(b["ricochets"]) > 0 and (surf == "steel" or surf == "concrete") and absf(dir.dot(hn)) < 0.36:
+				b["ricochets"] = int(b["ricochets"]) - 1
+				var bounce_d := dir.bounce(hn).normalized()
+				b["pos"] = hp + hn * 0.06
+				b["vel"] = bounce_d * (vel.length() * 0.52)
+				b["dmg"] = dmg * 0.48
+				if _impacts != null:
+					_impacts.spawn_ricochet(hp, hn, dir)
+				return true
+			# High-velocity 7.62mm rifle punches through thin wood surfaces once
+			if bool(b["wood_pen"]) and int(b["pen_left"]) > 0 and surf == "wood":
+				b["pen_left"] = int(b["pen_left"]) - 1
+				if col_n is CollisionObject3D:
+					(b["exclude"] as Array).append((col_n as CollisionObject3D).get_rid())
+				b["pos"] = hp + dir * 0.28
+				b["vel"] = vel * 0.62
+				b["dmg"] = dmg * 0.60
+				return true
+			var bn := b.get("node") as Node3D
+			if bn != null and is_instance_valid(bn):
+				bn.queue_free()
+			return false
+
+	b["pos"] = next_p
+	b["vel"] = vel
+	var mi := b.get("node") as MeshInstance3D
+	if mi != null and is_instance_valid(mi):
+		var up_v := Vector3.RIGHT if absf(dir.dot(Vector3.UP)) > 0.98 else Vector3.UP
+		mi.global_position = next_p - dir * 0.85
+		mi.look_at(next_p + dir, up_v)
+	return true
+
+
 func try_fire() -> void:
 	var wid := _equipped_weapon()
 	if wid == "" or _fire_cd > 0.0 or _reload_timer > 0.0:
@@ -522,71 +667,36 @@ func try_fire() -> void:
 	if _threats != null:
 		_threats.alert_gunshot(origin, shot_radius)
 
-	# Raycast priority: wildlife & threats first, then world collision
-	var max_d: float = float(sp["range"])
-	var dmg: float = float(sp["dmg"])
-	var end_p := origin + dir * max_d
-	var w_res: Dictionary = _wildlife.try_hit_ray(origin, dir, max_d, dmg) if _wildlife != null else {"hit": false}
-	var t_res: Dictionary = _threats.try_hit_ray(origin, dir, max_d, dmg) if _threats != null else {"hit": false}
-	var chosen: Dictionary = {"hit": false}
-	if bool(w_res.get("hit", false)) and (not bool(t_res.get("hit", false)) or float(w_res["dist"]) <= float(t_res["dist"])):
-		chosen = w_res
-	elif bool(t_res.get("hit", false)):
-		chosen = t_res
+	# Eject spinning brass casing from weapon right side
+	if _impacts != null:
+		_impacts.spawn_shell_casing(muzzle_pos, cam.global_transform.basis.x.normalized(), cam.global_transform.basis.y.normalized(), fwd, wid == "rifle")
 
-	if bool(chosen.get("hit", false)):
-		end_p = chosen["pos"] as Vector3
-		_hit_marker_t = 0.16
-		_hit_kill = bool(chosen.get("killed", false))
-		_impact_hit_entity = true
-		_impact_t = 0.28
-		if _impact_mi != null:
-			_impact_mi.global_position = end_p
-			_impact_mi.scale = Vector3.ONE * 0.55
-			_impact_mi.visible = true
-	else:
-		var space := get_world_3d().direct_space_state
-		if space != null:
-			var rq := PhysicsRayQueryParameters3D.create(origin, end_p)
-			rq.exclude = [_player.get_rid()]
-			var hit := space.intersect_ray(rq)
-			if not hit.is_empty():
-				end_p = hit["position"] as Vector3
-				var hit_n: Vector3 = hit.get("normal", Vector3.UP)
-				_impact_hit_entity = false
-				_impact_t = 0.28
-				if _impact_mi != null:
-					_impact_mi.global_position = end_p + hit_n * 0.08
-					_impact_mi.scale = Vector3.ONE * 0.55
-					_impact_mi.visible = true
-				if _impacts != null:
-					var col_node := hit.get("collider", null) as Node
-					var surf_kind := _impacts.register_impact(end_p, hit_n, dir, col_node, "bullet", dmg)
-					# High-velocity rifle rounds pierce through thin glass windows to mark the back wall
-					if surf_kind == "glass" and wid == "rifle" and col_node != null:
-						var rq2 := PhysicsRayQueryParameters3D.create(end_p + dir * 0.12, origin + dir * max_d)
-						rq2.exclude = [_player.get_rid(), (col_node as CollisionObject3D).get_rid()] if col_node is CollisionObject3D else [_player.get_rid()]
-						var hit2 := space.intersect_ray(rq2)
-						if not hit2.is_empty():
-							end_p = hit2["position"] as Vector3
-							_impacts.register_impact(end_p, hit2.get("normal", Vector3.UP), dir, hit2.get("collider", null) as Node, "bullet", dmg * 0.65)
-
-	var seg := end_p - muzzle_pos
-	var slen := seg.length()
-	if slen > 1.2 and _tracer_mi != null:
-		_tracer_start = muzzle_pos
-		_tracer_end = muzzle_pos + seg.normalized() * minf(slen, 48.0)
-		_tracer_elapsed = 0.025
-		_tracer_mi.scale = Vector3(1.0, 1.0, 1.0)
-		var spawn_d: float = clampf(minf(slen * 0.35, 6.5), 0.0, maxf(0.0, _tracer_start.distance_to(_tracer_end) - 0.35))
-		if _orient_tracer(_tracer_start + seg.normalized() * spawn_d, _tracer_end):
-			_tracer_mi.visible = true
-			_tracer_t = 0.065
-			_tracer_frames = 2
-		else:
-			_tracer_mi.visible = false
-			_tracer_t = 0.0
-			_tracer_frames = 0
+	# Spawn real physical ballistic projectile (velocity + gravity drop + drag + ricochet + penetration)
+	var b_mi := MeshInstance3D.new()
+	b_mi.mesh = _bullet_mesh
+	b_mi.material_override = _bullet_mat
+	b_mi.scale = Vector3(1.2, 1.2, 1.25) if wid == "rifle" else Vector3(0.85, 0.85, 0.85)
+	b_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(b_mi)
+	var b_up := Vector3.RIGHT if absf(dir.dot(Vector3.UP)) > 0.98 else Vector3.UP
+	b_mi.global_position = origin
+	b_mi.look_at(origin + dir * 2.0, b_up)
+	var b_rec := {
+		"node": b_mi,
+		"pos": origin,
+		"vel": dir * float(sp.get("muzzle_vel", 185.0)),
+		"drag": float(sp.get("drag", 0.20)),
+		"dmg": float(sp["dmg"]),
+		"dist": 0.0,
+		"max_d": float(sp["range"]),
+		"ricochets": 1,
+		"wood_pen": bool(sp.get("wood_pen", false)),
+		"pen_left": 1 if bool(sp.get("wood_pen", false)) else 0,
+		"exclude": [],
+	}
+	# Step initial 12ms immediately for zero-latency point-blank hits
+	if _step_bullet(b_rec, 0.012):
+		_bullets.append(b_rec)
 
 
 func _orient_tracer(pos: Vector3, target: Vector3) -> bool:

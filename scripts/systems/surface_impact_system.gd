@@ -40,6 +40,10 @@ var _shard_dirt_mat: StandardMaterial3D
 var _spark_mat: StandardMaterial3D
 var _smoke_mat: StandardMaterial3D
 var _fire_mat: StandardMaterial3D
+var _brass_mat: StandardMaterial3D
+var _blood_drop_mat: StandardMaterial3D
+var _spore_drop_mat: StandardMaterial3D
+var _casing_mesh: CylinderMesh
 
 
 func setup(
@@ -93,6 +97,7 @@ func _load_sfx() -> void:
 		"glass_shatter.wav", "metal_puncture.wav", "wood_impact.wav",
 		"concrete_chip.wav", "dirt_thud.wav", "knife_slash.wav",
 		"knife_scrape_metal.wav", "explosion_propane.wav",
+		"brass_casing.wav", "ricochet_ping.wav", "flesh_impact.wav",
 	]:
 		var nm_s: String = String(nm)
 		var p: String = SFX_BASE + nm_s
@@ -206,6 +211,24 @@ func _build_debris_materials() -> void:
 	_fire_mat.no_depth_test = false
 	_fire_mat.render_priority = 4
 
+	_brass_mat = StandardMaterial3D.new()
+	_brass_mat.albedo_color = Color(0.86, 0.68, 0.28)
+	_brass_mat.metallic = 0.94
+	_brass_mat.roughness = 0.24
+	_casing_mesh = CylinderMesh.new()
+	_casing_mesh.top_radius = 0.0055
+	_casing_mesh.bottom_radius = 0.0058
+	_casing_mesh.height = 0.032
+	_casing_mesh.radial_segments = 8
+
+	_blood_drop_mat = StandardMaterial3D.new()
+	_blood_drop_mat.albedo_color = Color(0.32, 0.03, 0.03, 0.92)
+	_blood_drop_mat.roughness = 0.28
+
+	_spore_drop_mat = StandardMaterial3D.new()
+	_spore_drop_mat.albedo_color = Color(0.80, 0.78, 0.62, 0.88)
+	_spore_drop_mat.roughness = 0.65
+
 
 func _make_decal_mat(img: Image, roughness: float = 0.82, metallic: float = 0.0) -> StandardMaterial3D:
 	var tex := ImageTexture.create_from_image(img)
@@ -230,6 +253,8 @@ func _build_decal_textures() -> void:
 	_decal_mats["knife_steel"] = _make_decal_mat(_gen_slash_img(Color(0.14, 0.15, 0.17), Color(0.84, 0.87, 0.90), 43), 0.24, 0.92)
 	_decal_mats["knife_concrete"] = _make_decal_mat(_gen_slash_img(Color(0.24, 0.23, 0.21), Color(0.72, 0.70, 0.65), 47), 0.92, 0.0)
 	_decal_mats["blast_scorch"] = _make_decal_mat(_gen_scorch_img(53), 0.96, 0.0)
+	_decal_mats["blood_splatter"] = _make_decal_mat(_gen_splatter_img(Color(0.18, 0.008, 0.008), Color(0.08, 0.004, 0.004), 61), 0.14, 0.0)
+	_decal_mats["spore_splatter"] = _make_decal_mat(_gen_splatter_img(Color(0.68, 0.66, 0.44), Color(0.36, 0.34, 0.20), 67), 0.78, 0.0)
 
 
 func _gen_crater_img(core: Color, rim: Color, r_core: float, r_rim: float, sd: int) -> Image:
@@ -343,6 +368,95 @@ func _gen_slash_img(core: Color, edge: Color, sd: int) -> Image:
 				var g := rng.randf_range(-0.04, 0.04)
 				img.set_pixel(x, y, Color(clampf(edge.r + g, 0, 1), clampf(edge.g + g, 0, 1), clampf(edge.b + g, 0, 1), 0.82 * taper))
 	return img
+
+
+func _gen_splatter_img(core: Color, outer: Color, sd: int) -> Image:
+	var rng := RandomNumberGenerator.new(); rng.seed = sd
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for _b in range(18):
+		var ang := rng.randf_range(0.0, TAU)
+		var dist := rng.randf_range(0.0, 20.0)
+		var cx := 32.0 + cos(ang) * dist
+		var cy := 32.0 + sin(ang) * dist
+		var rad := rng.randf_range(3.0, 9.5) * (1.0 - dist / 28.0)
+		for y in range(maxi(0, int(cy - rad - 1)), mini(64, int(cy + rad + 2))):
+			for x in range(maxi(0, int(cx - rad - 1)), mini(64, int(cx + rad + 2))):
+				var d := sqrt((float(x) - cx) * (float(x) - cx) + (float(y) - cy) * (float(y) - cy))
+				if d < rad:
+					var t := d / maxf(0.5, rad)
+					var col := core.lerp(outer, t * 0.65)
+					img.set_pixel(x, y, Color(col.r, col.g, col.b, clampf((1.0 - t * 0.35) * 0.96, 0.0, 0.98)))
+	return img
+
+
+func spawn_shell_casing(origin_pos: Vector3, right_vec: Vector3, up_vec: Vector3, fwd_vec: Vector3, is_rifle: bool) -> void:
+	if _debris_root == null or _casing_mesh == null:
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = _casing_mesh
+	mi.material_override = _brass_mat
+	mi.scale = Vector3(1.15, 1.55, 1.15) if is_rifle else Vector3.ONE
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_debris_root.add_child(mi)
+	mi.global_position = origin_pos + right_vec * 0.24 - up_vec * 0.06 + fwd_vec * 0.30
+	mi.rotation = Vector3(randf_range(0, TAU), randf_range(0, TAU), randf_range(0, TAU))
+	var vel := right_vec * randf_range(2.1, 3.1) + up_vec * randf_range(1.9, 2.7) - fwd_vec * randf_range(0.3, 0.9)
+	_debris_list.append({
+		"node": mi,
+		"vel": vel,
+		"ang": Vector3(randf_range(-16, 16), randf_range(-10, 10), randf_range(-16, 16)),
+		"life": 6.0,
+		"floor_y": origin_pos.y - 1.55,
+		"spark": false,
+		"casing": true,
+		"bounced": false,
+	})
+	_trim_debris()
+
+
+func spawn_ricochet(hit_pos: Vector3, hit_nrm: Vector3, shot_dir: Vector3) -> void:
+	var nrm := hit_nrm.normalized() if hit_nrm.length_squared() > 0.01 else Vector3.UP
+	_spawn_burst(hit_pos, nrm, shot_dir, "steel", 16)
+	play_impact_sfx("ricochet_ping.wav", hit_pos, -1.0, 0.12)
+
+
+func register_entity_hit(hit_pos: Vector3, shot_dir: Vector3, is_mycelial: bool) -> void:
+	var d := shot_dir.normalized() if shot_dir.length_squared() > 0.01 else Vector3.FORWARD
+	var mat_drop := _spore_drop_mat if is_mycelial else _blood_drop_mat
+	var unit_box := BoxMesh.new(); unit_box.size = Vector3.ONE
+	for _i in range(10):
+		var mi := MeshInstance3D.new()
+		mi.mesh = unit_box
+		mi.scale = Vector3.ONE * randf_range(0.022, 0.052)
+		mi.material_override = mat_drop
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_debris_root.add_child(mi)
+		mi.global_position = hit_pos
+		var spread_v := Vector3(randf_range(-0.55, 0.55), randf_range(0.05, 0.55), randf_range(-0.55, 0.55))
+		_debris_list.append({
+			"node": mi,
+			"vel": (d + spread_v).normalized() * randf_range(2.2, 5.8),
+			"ang": Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6)),
+			"life": 1.15,
+			"floor_y": hit_pos.y - 1.4,
+			"spark": false,
+		})
+	_trim_debris()
+	play_impact_sfx("flesh_impact.wav", hit_pos, -1.5, 0.12)
+	# Stamp persistent blood / mycelial spore splatter behind target or on ground beneath
+	var space := get_world_3d().direct_space_state if get_world_3d() != null else null
+	if space != null:
+		var q_back := PhysicsRayQueryParameters3D.create(hit_pos, hit_pos + d * 4.2)
+		var hit_b := space.intersect_ray(q_back)
+		var d_key := "spore_splatter" if is_mycelial else "blood_splatter"
+		if not hit_b.is_empty():
+			_spawn_impact_mark(hit_b["position"] as Vector3, hit_b.get("normal", Vector3.UP), d_key, randf_range(0.45, 0.78))
+		else:
+			var q_dn := PhysicsRayQueryParameters3D.create(hit_pos + d * 0.6, hit_pos + d * 0.6 - Vector3(0.0, 3.0, 0.0))
+			var hit_dn := space.intersect_ray(q_dn)
+			if not hit_dn.is_empty():
+				_spawn_impact_mark(hit_dn["position"] as Vector3, hit_dn.get("normal", Vector3.UP), d_key, randf_range(0.55, 0.92))
 
 
 func _gen_scorch_img(sd: int) -> Image:
@@ -691,7 +805,10 @@ func _process(delta: float) -> void:
 			fy = maxf(fy, _origin.world_to_local(Vector3(wp.x, _sampler.get_height(wp.x, wp.z) + 0.02, wp.z)).y)
 		if n.global_position.y < fy:
 			n.global_position.y = fy
-			vel.y = absf(vel.y) * 0.28
+			if bool(d.get("casing", false)) and not bool(d.get("bounced", false)):
+				d["bounced"] = true
+				play_impact_sfx("brass_casing.wav", n.global_position, -9.5, 0.14)
+			vel.y = absf(vel.y) * (0.36 if bool(d.get("casing", false)) else 0.28)
 			vel.x *= 0.62
 			vel.z *= 0.62
 			d["ang"] = (d["ang"] as Vector3) * 0.45

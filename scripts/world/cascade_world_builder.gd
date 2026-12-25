@@ -348,6 +348,7 @@ func _setup_phase4_systems(spawn_world: Vector3) -> void:
 	add_child(surface_impacts)
 	surface_impacts.setup(self, floating_origin, sampler, inventory, strain_system, wildlife_system, threats_system, diegetic_ui)
 	_tracked_nodes.append(surface_impacts)
+	_tracked_nodes.append(weapon_system)
 	weapon_system.set_impact_system(surface_impacts)
 	interaction.set_impact_system(surface_impacts)
 
