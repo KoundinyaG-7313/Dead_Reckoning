@@ -58,22 +58,46 @@ static func spawn_posed_body_vignette(parent: Node3D, pos: Vector3, yaw_rad: flo
 				var mn := String(mi.name)
 				if mn == "Cloth_jacket":
 					mat.albedo_color = coat_col
-					mat.roughness = 0.80 if outfit == "squad" else 0.72
+					mat.roughness = 0.90
+					mat.metallic_specular = 0.14
+					mat.clearcoat_enabled = false
 				elif mn == "Cloth_shirt":
 					mat.albedo_color = Color(0.16, 0.17, 0.15) if outfit == "squad" else mat.albedo_color
-					mat.roughness = 0.85
+					mat.roughness = 0.92
+					mat.metallic_specular = 0.12
 				elif mn == "Cloth_jeans":
 					mat.albedo_color = Color(0.12, 0.14, 0.12) if outfit == "squad" else Color(0.18, 0.21, 0.26)
-					mat.roughness = 0.86
+					mat.roughness = 0.92
+					mat.metallic_specular = 0.12
+					mat.clearcoat_enabled = false
 				elif mn == "Cloth_boots":
 					mat.albedo_color = Color(0.08, 0.08, 0.07) if outfit == "squad" else Color(0.14, 0.11, 0.09)
-					mat.roughness = 0.68
+					mat.roughness = 0.56
+					mat.clearcoat_enabled = true
+					mat.clearcoat = 0.22
+					mat.clearcoat_roughness = 0.34
 				elif String(mat.resource_name).begins_with("Skin"):
-					mat.albedo_color = Color(0.50, 0.46, 0.43) if outfit == "squad" else Color(0.62, 0.59, 0.56)
-					mat.roughness = 0.82
+					var is_dead: bool = String(bv.get("pose", "")) != "seated_drive"
+					mat.albedo_color = Color(0.58, 0.51, 0.47) if is_dead else Color(0.76, 0.64, 0.55)
+					mat.roughness = 0.74 if is_dead else 0.68
+					mat.metallic_specular = 0.22
+					mat.subsurf_scatter_enabled = true
+					mat.subsurf_scatter_strength = 0.12
+					mat.clearcoat_enabled = false
+				elif String(mat.resource_name).to_lower().contains("eye"):
+					# Darken eyes on corpses so dead crew don't stare brightly into headlights
+					if String(bv.get("pose", "")) != "seated_drive":
+						mat.albedo_color = Color(0.10, 0.09, 0.09)
+						mat.roughness = 0.85
 				mi.set_surface_override_material(s, mat)
 
-		SkeletonPoseController.pose_corpse_skeleton(inst, skel, String(bv.get("pose", "collapsed_wall")))
+		var pose_name: String = String(bv.get("pose", "collapsed_wall"))
+		if skel.is_inside_tree():
+			SkeletonPoseController.pose_corpse_skeleton(inst, skel, pose_name)
+		else:
+			skel.tree_entered.connect(func() -> void:
+				SkeletonPoseController.pose_corpse_skeleton(inst, skel, pose_name)
+			, CONNECT_ONE_SHOT)
 
 	LandmarkCollision.tag_interactable(holder, Vector3(0.0, 0.45, 0.0), Vector3(0.95, 0.95, 0.95), "body_inspect", String(bv.get("tag", "Inspect Body")), {
 		"pickup_id": String(bv["pickup_id"]),

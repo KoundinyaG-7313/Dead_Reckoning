@@ -133,8 +133,8 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 		{"id": "squad_point", "outfit": "squad", "pose": "lying_flat", "tag": "Cpl. Reyes (Point)", "pickup_id": "body_squad_reyes", "loot": "ammo_762", "obs": "Thrown flat along the steel load floor of the troop bay next to the spilled weapon crate. Zero signs of breath."},
 		{"id": "squad_comms", "outfit": "squad", "pose": "lying_flat", "tag": "Spc. Chen (Comms)", "pickup_id": "body_squad_chen", "loot": "medkit", "obs": "Lying motionless in the rear doorway beside the dead VHF handset. Squad freq 148.42 MHz is dead air."},
 	]
-	# Driver seat cushion top = 0.945 -> seated_slump hip is at y+0.60, so spawn at y=0.34 -> hip sits dead-flat on seat!
-	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(-1.32, 0.34, 0.47), -PI * 0.5, squad_bodies[0], 0)
+	# Driver seat cushion top = 0.945 -> seated_slump hip is at y+0.60, facing van forward (-X) requires holder yaw = +PI*0.5!
+	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(-1.26, 0.34, 0.47), PI * 0.5, squad_bodies[0], 0)
 	# Rear bay load floor = (1.03, 0.585, 0.0) -> lying_flat lengthwise along X inside the 3.76m x 1.84m walls!
 	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(0.15, 0.62, -0.35), -PI * 0.5, squad_bodies[1], 1)
 	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(1.15, 0.62, 0.38), PI * 0.5 + 0.14, squad_bodies[2], 2)
