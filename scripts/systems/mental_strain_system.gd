@@ -193,7 +193,7 @@ func _physics_process(delta: float) -> void:
 		elif perception_tier >= 2:
 			_cue_timer = randf_range(16.0, 28.0)
 			if _world_audio != null and dread_scale > 0.1:
-				# Triple guy-wire tap pattern echoing Becker 1989 / Nolan 1998!
+				# Triple guy-wire tap pattern echoing Blackwood 1989 / Orderly Bell 1998
 				var side_ang := _player.rotation.y + (PI * 0.65 if randf() < 0.5 else -PI * 0.65)
 				var local_off: Vector3 = Vector3(-sin(side_ang), 0.2, -cos(side_ang)) * 18.0
 				for k in range(3):

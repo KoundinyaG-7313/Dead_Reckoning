@@ -64,6 +64,7 @@ var _drone_clip: AudioStream = null
 var _tendril_spawn_timer: float = 4.0
 var _being_spawn_timer: float = 18.0
 var _being_attack_cooldown: float = 0.0
+var _flare_caption_cd: float = 0.0
 var _mat_blight_dark: StandardMaterial3D
 var _mat_being_bark: StandardMaterial3D
 
@@ -467,6 +468,8 @@ func get_active_counts() -> Dictionary:
 func _physics_process(delta: float) -> void:
 	if _player == null or _sampler == null or _origin == null or _delta_store == null:
 		return
+	if _flare_caption_cd > 0.0:
+		_flare_caption_cd = maxf(0.0, _flare_caption_cd - delta)
 	if _being_attack_cooldown > 0.0:
 		_being_attack_cooldown -= delta
 
@@ -501,6 +504,44 @@ func _step_tendril_spawning(delta: float, p_world: Vector3, bid: int) -> void:
 		spawn_blight_tendril(Vector3(wx, _sampler.get_height(wx, wz), wz))
 
 
+func _nearest_flare_info(local_pos: Vector3, max_range: float) -> Dictionary:
+	var pw := get_parent()
+	if pw == null:
+		return {"found": false, "dist": INF, "pos": Vector3.ZERO}
+	var flares_root := pw.get_node_or_null("ActiveRoadFlares")
+	if flares_root == null:
+		return {"found": false, "dist": INF, "pos": Vector3.ZERO}
+	var best_d := max_range
+	var best_p := Vector3.ZERO
+	var found := false
+	for ch in flares_root.get_children():
+		if ch is Node3D and is_instance_valid(ch):
+			var fp := (ch as Node3D).global_position
+			var d := Vector2(local_pos.x - fp.x, local_pos.z - fp.z).length()
+			if d < best_d:
+				best_d = d
+				best_p = fp
+				found = true
+	return {"found": found, "dist": best_d, "pos": best_p}
+
+
+func alert_gunshot(shot_local: Vector3, radius_m: float) -> void:
+	if _origin == null:
+		return
+	var shot_world := _origin.local_to_world(shot_local)
+	for b in active_beings:
+		var mode := String(b.get("mode", "observe"))
+		if mode != "observe":
+			continue
+		var wp: Vector3 = b["world_pos"]
+		if Vector2(wp.x - shot_world.x, wp.z - shot_world.z).length() <= radius_m:
+			b["mode"] = "stalk"
+			b["life"] = maxf(float(b.get("life", 20.0)), 28.0)
+			if _flare_caption_cd <= 0.0:
+				_flare_caption_cd = 6.0
+				threat_caption.emit("STAGE-3 CONTACT", "Something past the ridge froze toward the gunfire")
+
+
 func _step_tendrils(delta: float, p_world: Vector3) -> void:
 	var forward_dir := -Basis(Vector3.UP, _player._yaw).z.normalized()
 	var safe_warm := (_inventory != null and _inventory.warmth > 95.0)
@@ -521,6 +562,7 @@ func _step_tendrils(delta: float, p_world: Vector3) -> void:
 
 		var to_tendril_xz := Vector3(-to_player.x, 0.0, -to_player.z).normalized()
 		var flashed := _player.flashlight_enabled and dist < 11.0 and forward_dir.dot(to_tendril_xz) > 0.84
+		var flared := bool(_nearest_flare_info(local_p, 11.0)["found"])
 		var state := String(t["state"])
 		var tm: float = float(t["timer"]) + delta
 		t["timer"] = tm
@@ -533,7 +575,7 @@ func _step_tendrils(delta: float, p_world: Vector3) -> void:
 		match state:
 			"coiled":
 				glow_tgt = 0.0
-				if dist < 5.4 and not safe_warm and not flashed:
+				if dist < 5.4 and not safe_warm and not flashed and not flared:
 					t["state"] = "warning"
 					t["timer"] = 0.0
 					tm = 0.0
@@ -543,7 +585,10 @@ func _step_tendrils(delta: float, p_world: Vector3) -> void:
 						sfx.play()
 					threat_caption.emit("BLIGHT TENDRIL", "Dry sulfur roots hiss and uncoil along the ground")
 			"warning":
-				if safe_warm or flashed:
+				if safe_warm or flashed or flared:
+					if flared and _flare_caption_cd <= 0.0:
+						_flare_caption_cd = 7.0
+						threat_caption.emit("BLIGHT TENDRIL", "Sulfur roots recoil from the burning magnesium flare")
 					t["state"] = "recover"
 					t["timer"] = 0.0
 					tm = 0.0
@@ -705,6 +750,24 @@ func _step_beings(delta: float, p_world: Vector3, tier: int) -> void:
 				node.queue_free()
 				continue
 		elif mode == "stalk" or mode == "pursue":
+			var flare_hit: Dictionary = _nearest_flare_info(_origin.world_to_local(wp), 10.5)
+			if bool(flare_hit["found"]):
+				var f_world := _origin.local_to_world(flare_hit["pos"] as Vector3)
+				var away_f := Vector3(wp.x - f_world.x, 0.0, wp.z - f_world.z)
+				if away_f.length_squared() < 0.01:
+					away_f = dir_to_b
+				away_f = away_f.normalized()
+				var back_wp := wp + away_f * (2.1 * delta)
+				if not _too_close_to_structure(back_wp.x, back_wp.z, 6.2):
+					wp = back_wp
+					wp.y = _sampler.get_height(wp.x, wp.z)
+				if _flare_caption_cd <= 0.0:
+					_flare_caption_cd = 7.5
+					threat_caption.emit("STAGE-3 CONTACT", "The pale figure halts and retreats from the flare glare")
+				b["world_pos"] = wp
+				node.position = _origin.world_to_local(wp)
+				keep.append(b)
+				continue
 			var should_advance: bool = (mode == "pursue") or (not looked_at) or (radio_mask > 0.25)
 			var spd: float = (2.65 if tier >= 3 else 1.85) * (1.2 if radio_mask > 0.28 else 1.0)
 			if should_advance and dist > 1.8:

@@ -41,6 +41,7 @@ var _inventory: SurvivalInventory
 var _wildlife: WildlifeSystem
 var _threats: ThreatsSystem
 var _diegetic_ui: DiegeticUIManager
+var _strain: MentalStrainSystem
 
 var _fire_cd: float = 0.0
 var _reload_timer: float = 0.0
@@ -450,6 +451,10 @@ func _exit_tree() -> void:
 		_player.ads_fov_override = -1.0
 
 
+func set_strain_system(p_strain: MentalStrainSystem) -> void:
+	_strain = p_strain
+
+
 func try_fire() -> void:
 	var wid := _equipped_weapon()
 	if wid == "" or _fire_cd > 0.0 or _reload_timer > 0.0:
@@ -503,6 +508,14 @@ func try_fire() -> void:
 	_recoil_y_pending = clampf(_recoil_y_pending + rec_y * 0.55, deg_to_rad(-4.0), deg_to_rad(4.0))
 	_spread_kick = minf(14.0, _spread_kick + (9.5 if wid == "rifle" else 6.0))
 	_player.pulse_held_item_use()
+	# Acoustic pressure: gunfire spikes stress, startles prey, and draws nearby Stage-3 contacts
+	var shot_radius: float = 75.0 if wid == "rifle" else 48.0
+	if _strain != null:
+		_strain.add_strain(3.5 if wid == "rifle" else 2.0)
+	if _wildlife != null:
+		_wildlife.alert_gunshot(origin, 65.0 if wid == "rifle" else 42.0)
+	if _threats != null:
+		_threats.alert_gunshot(origin, shot_radius)
 
 	# Raycast priority: wildlife & threats first, then world collision
 	var max_d: float = float(sp["range"])

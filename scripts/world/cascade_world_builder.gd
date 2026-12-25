@@ -340,6 +340,7 @@ func _setup_phase4_systems(spawn_world: Vector3) -> void:
 	weapon_system.name = "WeaponSystem"
 	add_child(weapon_system)
 	weapon_system.setup(player, inventory, wildlife_system, threats_system, diegetic_ui)
+	weapon_system.set_strain_system(strain_system)
 
 	finale_director = FinaleDirector.new()
 	finale_director.name = "FinaleDirector"

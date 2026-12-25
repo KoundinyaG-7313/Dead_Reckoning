@@ -6,7 +6,7 @@ extends Node3D
 ## - Healthy timber & Green Islands: shy Stag, Deer, Fox, Wolf, and territorial Grizzly Bear silhouettes
 ## that graze/walk and roar or flee when approached, emitting spatial 3D calls.
 ## - Blighted / Quarantine zones: zero living animals; sparse untouched carcasses
-## consistent with Dr. Lind's necropsy clue & late-game woodland-being mystery.
+## consistent with Dr. Sato's necropsy clue & late-game Stage-3 mystery.
 
 const WILDLIFE_BASE := "res://assets/models/wildlife/"
 const CELL_SIZE_M: float = 260.0
@@ -331,6 +331,50 @@ func _carcass_observation(species: String, biome_id: int) -> String:
 			return "Blacktail deer down near %s border. No gunshot entry, no predator throat tears, and zero carrion flies on open eyes." % bname
 
 
+func _nearest_flare_dir_xz(local_pos: Vector3, max_range: float) -> Dictionary:
+	if _world == null:
+		return {"found": false, "away": Vector3.FORWARD}
+	var flares_root := _world.get_node_or_null("ActiveRoadFlares")
+	if flares_root == null:
+		return {"found": false, "away": Vector3.FORWARD}
+	var best_d := max_range
+	var away_best := Vector3.FORWARD
+	var found := false
+	for ch in flares_root.get_children():
+		if ch is Node3D and is_instance_valid(ch):
+			var fp := (ch as Node3D).global_position
+			var diff := Vector2(local_pos.x - fp.x, local_pos.z - fp.z)
+			var d := diff.length()
+			if d < best_d:
+				best_d = d
+				away_best = Vector3(diff.x, 0.0, diff.y).normalized() if d > 0.01 else Vector3.FORWARD
+				found = true
+	return {"found": found, "away": away_best}
+
+
+func alert_gunshot(shot_local: Vector3, radius_m: float) -> void:
+	if _origin == null:
+		return
+	var shot_world := _origin.local_to_world(shot_local)
+	for ck in _entities.keys():
+		var ent: Dictionary = _entities[ck]
+		if bool(ent["is_carcass"]):
+			continue
+		var species := String(ent["species"])
+		var wp: Vector3 = ent["world_pos"]
+		var diff := Vector2(wp.x - shot_world.x, wp.z - shot_world.z)
+		if diff.length() <= radius_m:
+			if species == "bear" or species == "wolf":
+				if String(ent["state"]) != "flee" and diff.length() <= radius_m * 0.55:
+					ent["state"] = "warn"
+					ent["state_timer"] = 2.0
+			else:
+				ent["state"] = "flee"
+				ent["state_timer"] = 10.0
+				ent["walk_dir"] = Vector3(diff.x, 0.0, diff.y).normalized() if diff.length() > 0.05 else Vector3.FORWARD
+				_play_loop_anim(ent.get("anim") as AnimationPlayer, "Gallop")
+
+
 func _step_live_animals(delta: float) -> void:
 	if _world == null or _world.player == null:
 		return
@@ -360,6 +404,13 @@ func _step_live_animals(delta: float) -> void:
 				_audio.play_world_sfx_3d(sfx_tag, holder.global_position, -4.0)
 
 		var st := String(ent["state"])
+		var fl_chk := _nearest_flare_dir_xz(holder.global_position, 12.0)
+		if bool(fl_chk["found"]) and st != "flee":
+			ent["state"] = "flee"
+			ent["state_timer"] = 10.0
+			ent["walk_dir"] = fl_chk["away"] as Vector3
+			_play_loop_anim(ap, "Gallop")
+			st = "flee"
 		if species == "bear" and dist < 24.0 and st != "flee" and st != "warn":
 			ent["state"] = "warn"
 			ent["state_timer"] = 2.6
