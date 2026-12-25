@@ -211,8 +211,6 @@ func trigger_item_action(iid: String) -> void:
 				_inventory.swap_battery()
 			elif _player != null:
 				_player.flashlight_enabled = not _player.flashlight_enabled
-				if _sfx_cb.is_valid():
-					_sfx_cb.call("flashlight_click", -3.0)
 		"ration":
 			if _inventory.rations <= 0 or _inventory.hunger >= 98.0:
 				_inventory.eat_ration()

@@ -34,7 +34,7 @@ static func create_gear(p_tag: String, p_volume_db: float = 0.0, p_pitch_overrid
 	return ev
 
 
-static func create_spatial(p_tag: String, p_local_pos: Vector3, p_volume_db: float = 2.0) -> AudioEvent:
+static func create_spatial(p_tag: String, p_local_pos: Vector3, p_volume_db: float = 2.0, p_caption_enabled: bool = true) -> AudioEvent:
 	var ev := AudioEvent.new()
 	ev.tag = p_tag
 	ev.bus = &"WorldSFX"
@@ -42,5 +42,5 @@ static func create_spatial(p_tag: String, p_local_pos: Vector3, p_volume_db: flo
 	ev.pitch_scale = randf_range(0.95, 1.05)
 	ev.spatial = true
 	ev.local_pos = p_local_pos
-	ev.caption_enabled = true
+	ev.caption_enabled = p_caption_enabled
 	return ev

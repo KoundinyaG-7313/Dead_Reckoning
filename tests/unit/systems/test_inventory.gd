@@ -11,6 +11,25 @@ func _initialize() -> void:
 	var initial_medkits: int = inv.medkits
 	a.is_true(inv.get_max_carry_weight_kg() > 0.0, "positive max carry capacity")
 	a.is_true(inv.get_total_weight_kg() > 0.0, "starting kit has positive weight")
+	a.is_true(not inv.has_compass, "starting kit does not own compass")
+
+	# Verify SFX tags never emit compass_click on unrelated items or failed actions
+	var seen_sfx: Array[String] = []
+	inv.item_action_sfx.connect(func(tag: String, _ok: bool): seen_sfx.append(tag))
+	for iid in ItemRegistry.get_all_ids():
+		a.is_true(ItemRegistry.get_sfx(iid, "fail") != "compass_click", "fail sfx not compass_click for " + iid)
+		if iid != "compass":
+			a.is_true(ItemRegistry.get_sfx(iid, "pickup") != "compass_click", "pickup sfx not compass_click for " + iid)
+			a.is_true(ItemRegistry.get_sfx(iid, "use") != "compass_click", "use sfx not compass_click for " + iid)
+	inv.assign_hotbar_slot(0, "flashlight")
+	inv.equip_item("compass", -1)
+	inv.use_quick_slot(3)
+	inv.rest_outdoor_camp(2.0)
+	inv.swap_radio_battery()
+	inv.repair_most_worn_gear()
+	inv.cycle_gear_slot("accessory")
+	a.is_true(not seen_sfx.has("compass_click"), "unowned compass and unrelated actions never emit compass_click")
+	seen_sfx.clear()
 
 	# Pickup quantities and bounds
 	var msg: String = inv.grant_pickup("ration", 2.0)

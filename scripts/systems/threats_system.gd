@@ -595,7 +595,7 @@ func _step_beings(delta: float, p_world: Vector3, tier: int) -> void:
 		if float(b["tap_timer"]) <= 0.0:
 			b["tap_timer"] = randf_range(9.0, 15.0)
 			if _world_audio != null:
-				_world_audio.play_world_sfx_3d("compass_click", node.position, -9.0)
+				_world_audio.play_world_sfx_3d("metal_tap", node.position, -9.0)
 
 		if mode == "observe":
 			if looked_at and _player.flashlight_enabled and dist < 44.0:

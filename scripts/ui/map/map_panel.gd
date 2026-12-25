@@ -8,7 +8,7 @@ var usgs_map: UsgsMapController
 var controls := UIMapAnnotationControls.new()
 
 
-func build(sheets_safe_frame: Control, toast_cb: Callable, confirm_cb: Callable, feedback_cb: Callable, sfx_cb: Callable, delta_store: ChunkDeltaStore) -> void:
+func build(sheets_safe_frame: Control, toast_cb: Callable, confirm_cb: Callable, feedback_cb: Callable, sfx_cb: Callable, delta_store: ChunkDeltaStore, inventory: SurvivalInventory = null) -> void:
 	panel = PanelContainer.new()
 	panel.anchor_left = 0.02
 	panel.anchor_right = 0.98
@@ -37,7 +37,7 @@ func build(sheets_safe_frame: Control, toast_cb: Callable, confirm_cb: Callable,
 
 	controls.build(hb, usgs_map)
 	controls.dr_mark_placed.connect(func():
-		if sfx_cb.is_valid():
+		if sfx_cb.is_valid() and (inventory == null or inventory.has_usgs_map):
 			sfx_cb.call("paper_turn", -7.0)
 	)
 	controls.clear_requested.connect(func():

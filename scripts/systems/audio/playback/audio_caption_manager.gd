@@ -9,6 +9,7 @@ const SFX_CAPTIONS: Dictionary = {
 	"door_creak": "Timber door hinges groan",
 	"flashlight_click": "Halogen torch switch clicks",
 	"compass_click": "Compass brass housing clicks shut",
+	"metal_tap": "Faint metallic tap echoes in the timber",
 	"radio_squelch": "VHF carrier static bursts",
 	"van_door_kick": "Cargo van door latch breaks open",
 	"stag_call": "Bull elk grunts in distant timber",

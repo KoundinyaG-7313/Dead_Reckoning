@@ -128,6 +128,9 @@ func open_sheet(sheet: int) -> void:
 		return
 	_confirm_dialog.close(false)
 	_inline_error.hide_error()
+	if sheet == ActiveSheet.USGS_MAP and not _inventory.has_usgs_map:
+		_on_inventory_action_feedback(false, "No USGS map carried.")
+		return
 	if sheet == ActiveSheet.USGS_MAP and _inventory.is_one_handed_restricted():
 		_on_inventory_action_feedback(false, "Hands full (carrying Duffel Bag). Press [%s] to set it down first." % InputRebindService.get_service().get_action_key_label("toggle_duffel"))
 		return
@@ -163,7 +166,8 @@ func open_sheet(sheet: int) -> void:
 			_inv_view.refresh()
 			_inv_view.grid.focus_selected(_inv_view.selected_item_id)
 		ActiveSheet.USGS_MAP:
-			_play_ui_audio("paper_turn", -4.0)
+			if _inventory.has_usgs_map:
+				_play_ui_audio("paper_turn", -4.0)
 			if _map_panel.usgs_map != null:
 				_map_panel.usgs_map.on_map_opened()
 			_map_panel.refresh_lighting(_clock, _player, _inventory)
@@ -367,7 +371,7 @@ func _build_all_overlays() -> void:
 	_inv_view.close_sheet_requested.connect(func(): open_sheet(ActiveSheet.NONE))
 	_inv_view.toggle_compass_requested.connect(toggle_compass)
 
-	_map_panel.build(_sheets_safe_frame, _show_toast, show_confirm_dialog, _on_inventory_action_feedback, _play_ui_audio, _delta_store)
+	_map_panel.build(_sheets_safe_frame, _show_toast, show_confirm_dialog, _on_inventory_action_feedback, _play_ui_audio, _delta_store, _inventory)
 	_files_panel.build(_sheets_safe_frame)
 	_files_panel.logbook.radio_jump_requested.connect(func(): active_sheet = ActiveSheet.NONE; open_sheet(ActiveSheet.RADIO_FACE))
 	_radio_panel.build(

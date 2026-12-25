@@ -6,14 +6,14 @@ extends RefCounted
 
 static func repair_gear_slot(inv: SurvivalInventory, slot_name: String) -> bool:
 	if inv.repair_kits <= 0:
-		return SurvivalController.emit_result(inv, false, "No Field Repair Kits remaining.", "compass_click")
+		return SurvivalController.emit_result(inv, false, "No Field Repair Kits remaining.", "ui_error")
 	var gid: String = String(inv.equipped_gear.get(slot_name, ""))
 	if gid == "" or not inv.owned_gear.has(gid):
-		return SurvivalController.emit_result(inv, false, "Nothing equipped in that slot.", "compass_click")
+		return SurvivalController.emit_result(inv, false, "Nothing equipped in that slot.", "ui_error")
 	var st: Dictionary = inv.owned_gear[gid]
 	var cond: float = float(st.get("condition", 100.0))
 	if cond >= 98.0:
-		return SurvivalController.emit_result(inv, false, "%s is already in prime condition." % ItemRegistry.get_display_name(gid), "compass_click")
+		return SurvivalController.emit_result(inv, false, "%s is already in prime condition." % ItemRegistry.get_display_name(gid), "ui_error")
 	inv.repair_kits -= 1
 	st["condition"] = minf(100.0, cond + 35.0)
 	inv.owned_gear[gid] = st
@@ -34,5 +34,5 @@ static func repair_most_worn_gear(inv: SurvivalInventory) -> bool:
 			worst_cond = c
 			worst_slot = slot_name
 	if worst_slot == "":
-		return SurvivalController.emit_result(inv, false, "All equipped gear is already in good condition.", "compass_click")
+		return SurvivalController.emit_result(inv, false, "All equipped gear is already in good condition.", "ui_error")
 	return repair_gear_slot(inv, worst_slot)

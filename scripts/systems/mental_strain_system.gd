@@ -176,7 +176,7 @@ func _physics_process(delta: float) -> void:
 			_cue_timer = randf_range(28.0, 44.0)
 			if _world_audio != null and dread_scale > 0.1:
 				var ang := randf_range(0.0, TAU)
-				_world_audio.play_world_sfx_3d("compass_click", _player.global_position + Vector3(cos(ang) * 14.0, 1.5, sin(ang) * 14.0), -11.0 * (2.0 - dread_scale))
+				_world_audio.play_world_sfx_3d("metal_tap", _player.global_position + Vector3(cos(ang) * 14.0, 1.5, sin(ang) * 14.0), -11.0 * (2.0 - dread_scale))
 		elif perception_tier >= 2:
 			_cue_timer = randf_range(16.0, 28.0)
 			if _world_audio != null and dread_scale > 0.1:
@@ -186,7 +186,7 @@ func _physics_process(delta: float) -> void:
 				for k in range(3):
 					get_tree().create_timer(float(k) * 0.42).timeout.connect(func():
 						if is_instance_valid(_world_audio):
-							_world_audio.play_world_sfx_3d("compass_click", tap_pos, -8.5)
+							_world_audio.play_world_sfx_3d("metal_tap", tap_pos, -8.5)
 					)
 		else:
 			_cue_timer = 14.0

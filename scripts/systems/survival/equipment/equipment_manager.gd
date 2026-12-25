@@ -28,9 +28,9 @@ static func equip_gear_item(inv: SurvivalInventory, item_id: String) -> bool:
 	if item_id == "":
 		return false
 	if not ItemRegistry.is_clothing(item_id):
-		return SurvivalController.emit_result(inv, false, "Not wearable equipment.", "compass_click")
+		return SurvivalController.emit_result(inv, false, "Not wearable equipment.", "ui_error")
 	if not inv.owned_gear.has(item_id):
-		return SurvivalController.emit_result(inv, false, "You do not own %s." % ItemRegistry.get_display_name(item_id), "compass_click")
+		return SurvivalController.emit_result(inv, false, "You do not own %s." % ItemRegistry.get_display_name(item_id), "ui_error")
 	var gs: Dictionary = ItemRegistry.get_gear_spec(item_id)
 	var slot_name: String = String(gs.get("slot", ""))
 	if slot_name == "":
@@ -45,7 +45,7 @@ static func cycle_gear_slot(inv: SurvivalInventory, slot_name: String) -> bool:
 	var owned: Array[String] = get_owned_gear_for_slot(inv, slot_name)
 	if slot_name == "accessory":
 		if owned.is_empty():
-			return SurvivalController.emit_result(inv, false, "No peak attachments scavenged yet (Gaiters / Crampons).", "compass_click")
+			return SurvivalController.emit_result(inv, false, "No peak attachments scavenged yet (Gaiters / Crampons).", "ui_error")
 		var cur_a: String = String(inv.equipped_gear.get("accessory", ""))
 		var opts: Array[String] = [""]
 		opts.append_array(owned)
@@ -58,7 +58,7 @@ static func cycle_gear_slot(inv: SurvivalInventory, slot_name: String) -> bool:
 			return SurvivalController.emit_result(inv, true, "Stowed peak attachment.", "pickup")
 		return SurvivalController.emit_result(inv, true, "Attached %s." % ItemRegistry.get_display_name(next_a), "pickup")
 	if owned.size() <= 1:
-		return SurvivalController.emit_result(inv, false, "No spare %s gear in pack." % String(ItemRegistry.GEAR_SLOT_LABELS.get(slot_name, slot_name)), "compass_click")
+		return SurvivalController.emit_result(inv, false, "No spare %s gear in pack." % String(ItemRegistry.GEAR_SLOT_LABELS.get(slot_name, slot_name)), "ui_error")
 	var cur: String = String(inv.equipped_gear.get(slot_name, ""))
 	var idx: int = owned.find(cur)
 	var next_id: String = owned[(idx + 1) % owned.size()]

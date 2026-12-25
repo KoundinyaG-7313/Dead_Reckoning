@@ -12,7 +12,7 @@ static func assign_hotbar_slot(inv: SurvivalInventory, slot_idx: int, item_id: S
 			inv.quick_slots[i] = ""
 	inv.quick_slots[slot_idx] = item_id
 	inv.hotbar_changed.emit()
-	inv.item_action_sfx.emit("compass_click", true)
+	inv.item_action_sfx.emit("ui_click", true)
 	inv.item_feedback.emit("Mapped %s to Hotbar [%d]." % [ItemRegistry.get_display_name(item_id), slot_idx + 1])
 	return true
 
@@ -24,7 +24,7 @@ static func equip_item(inv: SurvivalInventory, item_id: String, slot_idx: int = 
 		inv.equipped_changed.emit("", -1)
 		return true
 	if not InventoryManager.has_item_available(inv, item_id):
-		SurvivalController.emit_result(inv, false, "No %s available to equip." % ItemRegistry.get_display_name(item_id), "compass_click")
+		SurvivalController.emit_result(inv, false, "No %s available to equip." % ItemRegistry.get_display_name(item_id), "ui_error")
 		return false
 	inv.equipped_item_id = item_id
 	inv.active_hotbar_slot = slot_idx
@@ -38,7 +38,7 @@ static func equip_hotbar_slot(inv: SurvivalInventory, slot_idx: int) -> bool:
 		return false
 	var iid: String = inv.quick_slots[slot_idx]
 	if iid == "":
-		SurvivalController.emit_result(inv, false, "Hotbar [%d] is empty - map an item in [Tab] Inventory." % (slot_idx + 1), "compass_click")
+		SurvivalController.emit_result(inv, false, "Hotbar [%d] is empty - map an item in [Tab] Inventory." % (slot_idx + 1), "ui_error")
 		return false
 	if inv.active_hotbar_slot == slot_idx and inv.equipped_item_id == iid:
 		return equip_item(inv, "", -1)

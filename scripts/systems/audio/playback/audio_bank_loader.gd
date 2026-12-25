@@ -100,6 +100,9 @@ static func scan_audio_libraries() -> Dictionary:
 		if not clips.is_empty():
 			sfx_banks[t_str] = clips
 
+	if sfx_banks.has("compass_click") and not sfx_banks.has("metal_tap"):
+		sfx_banks["metal_tap"] = sfx_banks["compass_click"]
+
 	for uitag in ["ui_hover", "ui_click", "ui_confirm", "ui_error", "ui_tab", "ui_open", "ui_close", "ui_drop"]:
 		var u_str: String = String(uitag)
 		var uclips: Array = load_dir_streams(UI_DIR + u_str)

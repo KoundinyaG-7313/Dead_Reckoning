@@ -17,9 +17,9 @@ static func swap_battery(inv: SurvivalInventory) -> bool:
 
 static func swap_radio_battery(inv: SurvivalInventory) -> bool:
 	if inv.batteries <= 0:
-		return SurvivalController.emit_result(inv, false, "No spare 6V Battery in pack for the radio.", "compass_click")
+		return SurvivalController.emit_result(inv, false, "No spare 6V Battery in pack for the radio.", "ui_error")
 	if inv.radio_battery >= 92.0:
-		return SurvivalController.emit_result(inv, false, "Radio cell is already nearly full (%.0f%%)." % inv.radio_battery, "compass_click")
+		return SurvivalController.emit_result(inv, false, "Radio cell is already nearly full (%.0f%%)." % inv.radio_battery, "ui_error")
 	inv.batteries -= 1
 	inv.radio_battery = 100.0
 	inv.vitals_changed.emit()

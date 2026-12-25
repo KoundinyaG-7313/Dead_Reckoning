@@ -105,9 +105,9 @@ static func rest_sleep(inv: SurvivalInventory, hours: float) -> void:
 
 static func rest_outdoor_camp(inv: SurvivalInventory, hours: float, ambient_cold: float = 1.6, is_precip: bool = false) -> bool:
 	if not inv.has_sleeping_bag and not inv.has_bivvy_sack:
-		return SurvivalController.emit_result(inv, false, "Need an Emergency Bivvy Sack or 4-Season Sleeping Bag to rest outdoors.", "compass_click")
+		return SurvivalController.emit_result(inv, false, "Need an Emergency Bivvy Sack or 4-Season Sleeping Bag to rest outdoors.", "ui_error")
 	if inv.bleeding_severity > 0.5:
-		return SurvivalController.emit_result(inv, false, "Stop active bleeding with a Bandage before attempting to sleep!", "compass_click")
+		return SurvivalController.emit_result(inv, false, "Stop active bleeding with a Bandage before attempting to sleep!", "ui_error")
 	var using_bag: bool = inv.has_sleeping_bag
 	var gear_sum: Dictionary = ClothingCondition.get_summary(inv)
 	var total_warmth_c: float = float(gear_sum.get("total_warmth_c", 14.0))

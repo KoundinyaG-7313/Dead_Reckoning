@@ -137,8 +137,8 @@ func play_gear_sfx(tag: String, volume_db: float = 0.0, pitch_override: float = 
 	_gear_audio.play_gear_sfx(AudioEvent.create_gear(tag, volume_db, pitch_override), _sfx_banks, _pool.gear_players, _captions)
 
 
-func play_world_sfx_3d(tag: String, local_pos: Vector3, volume_db: float = 2.0) -> void:
-	_spatial_mgr.play_world_sfx_3d(AudioEvent.create_spatial(tag, local_pos, volume_db), _sfx_banks, _pool, _player, _captions)
+func play_world_sfx_3d(tag: String, local_pos: Vector3, volume_db: float = 2.0, caption_enabled: bool = true) -> void:
+	_spatial_mgr.play_world_sfx_3d(AudioEvent.create_spatial(tag, local_pos, volume_db, caption_enabled), _sfx_banks, _pool, _player, _captions)
 
 
 func play_ui_sfx(tag: String, volume_db: float = -2.0) -> void:

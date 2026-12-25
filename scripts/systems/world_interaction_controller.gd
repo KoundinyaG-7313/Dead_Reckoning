@@ -91,7 +91,10 @@ func _on_item_action_sfx(sfx_tag: String, success: bool) -> void:
 	if _audio == null or sfx_tag == "":
 		return
 	if success:
-		_audio.play_gear_sfx(sfx_tag, -1.5)
+		if sfx_tag.begins_with("ui_"):
+			_audio.play_ui_sfx(sfx_tag, -4.0)
+		else:
+			_audio.play_gear_sfx(sfx_tag, -1.5)
 	else:
 		_audio.play_ui_sfx("ui_error", -4.0)
 
@@ -182,7 +185,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_ui.open_sheet(DiegeticUIOverlays.ActiveSheet.LOGBOOK)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_radio"):
-		_ui.open_sheet(DiegeticUIOverlays.ActiveSheet.RADIO_FACE)
+		if _inventory != null and not _inventory.has_radio:
+			_ui._show_toast("No VHF transceiver carried.")
+		else:
+			_ui.open_sheet(DiegeticUIOverlays.ActiveSheet.RADIO_FACE)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_compass"):
 		_ui.toggle_compass()
@@ -383,7 +389,10 @@ func _try_interact_hovered() -> void:
 				_apply_site_power_visuals(sid)
 			else:
 				if _audio != null:
-					_audio.play_world_sfx_3d("breaker_throw" if (used_d > 0.0 or used_p) else "compass_click", target_pos, -1.0)
+					if used_d > 0.0 or used_p:
+						_audio.play_world_sfx_3d("breaker_throw", target_pos, -1.0)
+					else:
+						_audio.play_ui_sfx("ui_error", -3.0)
 				var need_d: String = "Needs Diesel Can" if float(updated["diesel"]) < 1.0 else ""
 				var need_p: String = "Needs Spark Plug" if not bool(updated["spark_plug"]) else ""
 				_ui._show_toast("Generator incomplete (%s %s)." % [need_d, need_p])
@@ -391,7 +400,7 @@ func _try_interact_hovered() -> void:
 			var sid: int = int(_hovered_target.get_meta("site_id", -1))
 			if not _delta_store.is_site_powered(sid):
 				if _audio != null:
-					_audio.play_ui_sfx("compass_click", -3.0)
+					_audio.play_ui_sfx("ui_error", -3.0)
 				_ui._show_toast("No grid voltage — repair and fuel site Generator first.")
 				return
 			var wp := _origin.local_to_world(target_pos)
@@ -623,7 +632,7 @@ func throw_road_flare() -> bool:
 	lt.shadow_enabled = false
 	flare.add_child(lt)
 	if _audio != null:
-		_audio.play_world_sfx_3d("breaker_throw", drop_local, 1.5)
+		_audio.play_world_sfx_3d("pickup", drop_local, 1.5, false)
 	_ui._show_toast("Struck emergency magnesium road flare! (%d left)" % _inventory.road_flares)
 	return true
 
