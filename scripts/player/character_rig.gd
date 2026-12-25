@@ -980,43 +980,77 @@ func _attach_gear_visual_sockets() -> void:
 		ba_h.name = "HeadgearMount"
 		ba_h.bone_idx = head_idx
 		skeleton.add_child(ba_h)
-		# Tailored 1998 wool watch-cap fitted strictly to measured skull bounds (half_x=0.071, crown_y=1.659)
+		# Sculpted low-profile ribbed knit watch-cap fitted strictly to measured head skull bounds:
+		# head-bone local skull: half_x=0.071, half_z=0.096 (ctr_z=+0.004), crown_y=+0.145
 		var hat_root := Node3D.new()
 		hat_root.name = "WatchCapRoot"
-		hat_root.position = Vector3(0.0, 0.112, 0.004)
-		hat_root.rotation = Vector3(-0.08, 0.0, 0.0)
+		hat_root.position = Vector3(0.0, 0.068, 0.002)
+		hat_root.rotation = Vector3(-0.10, 0.0, 0.0)
+		hat_root.scale = Vector3(0.91, 1.02, 0.93)
 		hat_root.set_meta("has_hat", true)
 		hat_root.visible = not _is_first_person
 		ba_h.add_child(hat_root)
 
 		var cmat := StandardMaterial3D.new()
-		cmat.albedo_color = Color(0.22, 0.24, 0.20, 1.0)
-		cmat.roughness = 0.92
+		cmat.albedo_color = Color(0.18, 0.20, 0.16, 1.0)
+		cmat.roughness = 0.96
+		cmat.metallic = 0.0
+		cmat.metallic_specular = 0.06
+		cmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# Subtle vertical knit ribbing texture so close-ups read as wool instead of plastic/rubber
+		var rimg := Image.create(64, 16, false, Image.FORMAT_RGBA8)
+		for rx in range(64):
+			var wv: float = 0.5 + 0.5 * cos(float(rx) * TAU * 20.0 / 64.0)
+			var shade: float = lerpf(0.76, 1.0, wv)
+			for ry in range(16):
+				rimg.set_pixel(rx, ry, Color(shade, shade, shade, 1.0))
+		cmat.albedo_texture = ImageTexture.create_from_image(rimg)
 		_headgear_mat = cmat
 
-		var crown := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.078
-		sm.height = 0.112
-		sm.radial_segments = 18
-		sm.rings = 12
-		crown.mesh = sm
-		crown.position = Vector3(0.0, 0.018, 0.0)
-		crown.scale = Vector3(0.96, 1.02, 1.15)
-		crown.material_override = cmat
-		hat_root.add_child(crown)
-
-		var cuff := MeshInstance3D.new()
-		var cm_b := CylinderMesh.new()
-		cm_b.top_radius = 0.079
-		cm_b.bottom_radius = 0.081
-		cm_b.height = 0.036
-		cm_b.radial_segments = 18
-		cuff.mesh = cm_b
-		cuff.position = Vector3(0.0, -0.008, 0.002)
-		cuff.scale = Vector3(0.98, 1.00, 1.17)
-		cuff.material_override = cmat
-		hat_root.add_child(cuff)
+		# Profile rings: [y_offset, rx, rz] — encloses hair_short04 smoothly with cuffed brim & crease
+		var rings: Array = [
+			[0.000, 0.082, 0.106],
+			[0.006, 0.090, 0.115],
+			[0.017, 0.092, 0.117],
+			[0.029, 0.090, 0.115],
+			[0.034, 0.085, 0.109], # cuff fold crease
+			[0.040, 0.087, 0.111],
+			[0.052, 0.083, 0.106],
+			[0.064, 0.072, 0.091],
+			[0.074, 0.050, 0.064],
+			[0.081, 0.022, 0.028],
+			[0.084, 0.001, 0.001],
+		]
+		var segs: int = 28
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for ri in range(rings.size() - 1):
+			var r0: Array = rings[ri]
+			var r1: Array = rings[ri + 1]
+			var v0: float = float(ri) / float(rings.size() - 1)
+			var v1: float = float(ri + 1) / float(rings.size() - 1)
+			for si in range(segs):
+				var a0: float = TAU * float(si) / float(segs)
+				var a1: float = TAU * float(si + 1) / float(segs)
+				var u0: float = float(si) / float(segs)
+				var u1: float = float(si + 1) / float(segs)
+				var p00 := Vector3(cos(a0) * float(r0[1]), float(r0[0]), sin(a0) * float(r0[2]))
+				var p10 := Vector3(cos(a1) * float(r0[1]), float(r0[0]), sin(a1) * float(r0[2]))
+				var p01 := Vector3(cos(a0) * float(r1[1]), float(r1[0]), sin(a0) * float(r1[2]))
+				var p11 := Vector3(cos(a1) * float(r1[1]), float(r1[0]), sin(a1) * float(r1[2]))
+				# Outward-facing CCW winding in Godot
+				st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+				st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+				st.set_uv(Vector2(u0, v1)); st.add_vertex(p01)
+				st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+				st.set_uv(Vector2(u1, v0)); st.add_vertex(p10)
+				st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+		st.generate_normals()
+		var cap_mi := MeshInstance3D.new()
+		cap_mi.name = "SculptedWatchCap"
+		cap_mi.mesh = st.commit()
+		cap_mi.material_override = cmat
+		hat_root.add_child(cap_mi)
 
 		_headgear_mesh = hat_root
 
