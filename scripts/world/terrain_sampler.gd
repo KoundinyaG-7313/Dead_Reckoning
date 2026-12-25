@@ -4,8 +4,8 @@ extends RefCounted
 ## Deterministic terrain height, biome, slope, road, river, and site query evaluator.
 ## Height model:
 ##   h(x,z) = eval_macro_height(x,z)
-##          + noise_elev_detail(x,z) * 4.2 + noise_micro(x,z) * 0.65
-##          + noise_elev_detail(7.5x,7.5z) * 1.45 + noise_micro(4.2x,4.2z) * 0.48
+##          + noise_elev_detail(x,z) * 4.2 + noise_micro(x,z) * 0.55
+##          + relief_mask * (noise_elev_detail(2.4x,2.4z) * 1.15 + noise_micro(0.85x,0.85z) * 0.38)
 ##          + enclave_height_delta * enclave_weight
 ##   then smoothed toward road_base_y with crowned highway/ditch/rut/ballast profiles,
 ##   lerped toward flattened structure pads, and finally carved along rivers with bank wobble.
@@ -123,7 +123,10 @@ func _sample_with_lists(x: float, z: float, enc_list: Array, road_list: Array, r
 	var riv_d: float = float(river_info["dist"])
 	var riv_hw: float = float(river_info["half_width"])
 	if riv_d < riv_hw + 9.0:
-		var uncarved_y: float = blueprint.eval_macro_height(x, z) + blueprint.noise_elev_detail.get_noise_2d(x, z) * 4.2 + float(enc_info["height_delta"]) * float(enc_info["weight"])
+		var uncarved_y: float = _eval_base_relief_height(x, z, cf, enc_info)
+		var sw_riv: float = float(site_info["weight"])
+		if sw_riv > 0.0:
+			uncarved_y = lerpf(uncarved_y, float(site_info["target_y"]), sw_riv)
 		var full_carve: float = 2.6 + riv_hw * 0.25
 		river_water_y = uncarved_y - full_carve * 0.56
 
@@ -185,6 +188,17 @@ func get_normal_sliced(x: float, z: float, slices: Dictionary, step: float = 1.5
 	return Vector3(hl - hr, 2.0 * step, hd - hu).normalized()
 
 
+func _eval_base_relief_height(x: float, z: float, cf: Dictionary, enc_info: Dictionary) -> float:
+	var h: float = blueprint.eval_macro_height(x, z)
+	var macro_relief: float = blueprint.noise_elev_detail.get_noise_2d(x, z) * 4.2 + float(cf["micro"]) * 0.55
+	var relief_mask: float = lerpf(0.35, 1.0, smoothstep(0.18, 0.72, float(cf["elev_norm"])))
+	var fine_relief: float = (
+		blueprint.noise_elev_detail.get_noise_2d(x * 2.4, z * 2.4) * 1.15
+		+ blueprint.noise_micro.get_noise_2d(x * 0.85, z * 0.85) * 0.38
+	) * relief_mask
+	return h + macro_relief + fine_relief + float(enc_info["height_delta"]) * float(enc_info["weight"])
+
+
 func _compute_height_from_fields(
 	x: float,
 	z: float,
@@ -194,12 +208,7 @@ func _compute_height_from_fields(
 	river_info: Dictionary,
 	site_info: Dictionary
 ) -> float:
-	var h: float = blueprint.eval_macro_height(x, z)
-	var fine_relief: float = blueprint.noise_elev_detail.get_noise_2d(x * 7.5, z * 7.5) * 1.45 + blueprint.noise_micro.get_noise_2d(x * 4.2, z * 4.2) * 0.48
-	h += blueprint.noise_elev_detail.get_noise_2d(x, z) * 4.2 + float(cf["micro"]) * 0.65 + fine_relief
-
-	# Enclave relief (sinkholes carve inward, Green Islands lift slightly)
-	h += float(enc_info["height_delta"]) * float(enc_info["weight"])
+	var h: float = _eval_base_relief_height(x, z, cf, enc_info)
 
 	# Road/rail bed cross-profile smoothing (crowned paved highway + roadside ditch + ruts + ballast)
 	var sw: float = float(site_info["weight"])

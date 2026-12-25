@@ -155,6 +155,10 @@ func set_date_offset_for_season(days_since_oct24: int, hour_float: float, force_
 	_cumulus_cov_cur = float(wp["cumulus"])
 	_cirrus_cov_cur = float(wp["cirrus"])
 	_wind_speed_cur = float(wp["wind"])
+	_rain_wetness_cur = 0.95 if weather == WeatherState.HEAVY_RAIN else (0.72 if (weather == WeatherState.DRIZZLE or weather == WeatherState.SLEET) else (0.35 if weather == WeatherState.DENSE_FOG else 0.08))
+	if _terrain_shader_mat != null:
+		_terrain_shader_mat.set_shader_parameter("snow_cover", snow_cover)
+		_terrain_shader_mat.set_shader_parameter("rain_wetness", _rain_wetness_cur)
 
 
 static func _is_leap_year(y: int) -> bool:
@@ -366,7 +370,7 @@ func _update_season_and_atmosphere(sim_hours: float, real_delta: float, moon_lig
 	snow_cover = lerpf(snow_cover, target_snow, clampf(sim_hours * 0.35 + 0.04, 0.02, 1.0))
 	if _terrain_shader_mat != null:
 		_terrain_shader_mat.set_shader_parameter("snow_cover", snow_cover)
-	var target_wet: float = 0.95 if weather == WeatherState.HEAVY_RAIN else (0.72 if (weather == WeatherState.DRIZZLE or weather == WeatherState.SLEET) else (0.35 if weather == WeatherState.DENSE_FOG else 0.12))
+	var target_wet: float = 0.95 if weather == WeatherState.HEAVY_RAIN else (0.72 if (weather == WeatherState.DRIZZLE or weather == WeatherState.SLEET) else (0.35 if weather == WeatherState.DENSE_FOG else 0.08))
 	var target_rip: float = 1.0 if weather == WeatherState.HEAVY_RAIN else (0.55 if (weather == WeatherState.DRIZZLE or weather == WeatherState.SLEET) else 0.0)
 	_rain_wetness_cur = target_wet if real_delta <= 0.0001 else lerpf(_rain_wetness_cur, target_wet, clampf(real_delta * 0.25 + 0.02, 0.01, 1.0))
 	if _terrain_shader_mat != null:

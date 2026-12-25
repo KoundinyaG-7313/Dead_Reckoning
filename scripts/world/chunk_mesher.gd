@@ -409,7 +409,6 @@ static func _compute_surface_splat(
 			var deck_w: float = 1.0 - smoothstep(road_hw * 0.84, road_hw + 0.55, road_dist)
 			asphalt = maxf(asphalt, deck_w * 0.98)
 			gravel = maxf(gravel, rw * (1.0 - deck_w) * 0.92)
-			wet = maxf(wet, deck_w * 0.90)
 			mud *= (1.0 - rw * 0.72)
 		elif road_kind == WorldBlueprint.RouteKind.RAIL_SPUR:
 			gravel = maxf(gravel, rw * 0.92)
@@ -417,7 +416,7 @@ static func _compute_surface_splat(
 			mud = maxf(mud, rw * 0.36)
 		else:
 			mud = maxf(mud, rw * 0.90)
-			wet = maxf(wet, rw * 0.72)
+			wet = maxf(wet, rw * 0.35)
 			leaf *= (1.0 - rw * 0.80)
 
 	# Flattened structure pads blend subtle compacted gravel/wetness
@@ -425,11 +424,11 @@ static func _compute_surface_splat(
 		gravel = maxf(gravel, site_w * 0.42)
 		mud = maxf(mud, site_w * 0.45)
 
-	# River banks become dark rain-slick silt
+	# River banks become dark damp silt
 	if riv_dist < riv_hw + 5.5:
 		var vw: float = 1.0 - smoothstep(riv_hw * 0.5, riv_hw + 5.0, riv_dist)
 		mud = maxf(mud, vw * 0.92)
-		wet = maxf(wet, vw * 0.95)
+		wet = maxf(wet, vw * 0.62)
 		leaf *= (1.0 - vw * 0.82)
 		asphalt *= (1.0 - vw)
 
