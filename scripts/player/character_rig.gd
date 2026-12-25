@@ -108,14 +108,6 @@ func _process(delta: float) -> void:
 	if _duffel_mesh != null and _duffel_anchor != null:
 		var show_duffel: bool = _has_duffel_visual and not (_is_first_person and (_held_item_id != "" or _is_sprinting_visual))
 		_duffel_mesh.visible = show_duffel
-		if show_duffel:
-			var body_y: float = global_rotation.y
-			var amp_p: float = 0.015 if _move_speed_visual <= 0.2 else (0.24 if _is_sprinting_visual else 0.12)
-			var amp_r: float = 0.008 if _move_speed_visual <= 0.2 else (0.12 if _is_sprinting_visual else 0.05)
-			var sway_p: float = sin(_loco_phase) * amp_p
-			var sway_r: float = cos(_loco_phase * 0.5) * amp_r
-			_duffel_mesh.position = Vector3.ZERO
-			_duffel_mesh.global_rotation = Vector3(sway_p, body_y, sway_r)
 	if _rucksack_mesh != null and _rucksack_mesh.visible:
 		var r_bob: float = absf(sin(_loco_phase)) * (0.032 if _is_sprinting_visual else (0.014 if _move_speed_visual > 0.2 else 0.002))
 		var r_tilt: float = sin(_loco_phase * 0.5) * (0.065 if _is_sprinting_visual else (0.032 if _move_speed_visual > 0.2 else 0.004))
@@ -197,8 +189,37 @@ func _assemble_character() -> void:
 	_attach_bag_mounts()
 	_attach_gear_visual_sockets()
 	_attach_hand_item_socket()
+	if not skeleton.skeleton_updated.is_connected(_on_skeleton_updated):
+		skeleton.skeleton_updated.connect(_on_skeleton_updated)
 
 	play_locomotion(0.0, true, false, false, 0.0, false)
+
+
+func _on_skeleton_updated() -> void:
+	if skeleton == null:
+		return
+	var show_duffel: bool = _has_duffel_visual and _duffel_mesh != null and _duffel_anchor != null and not (_is_first_person and (_held_item_id != "" or _is_sprinting_visual))
+	if not show_duffel:
+		return
+	# Dampen right-arm sprint pump so heavy duffel stays down beside the hip instead of swinging up to the chest
+	if _move_speed_visual > 0.2 and not _is_first_person:
+		var damp_w: float = 0.78 if _is_sprinting_visual else 0.56
+		var slight_swing: float = sin(_loco_phase) * (0.10 if _is_sprinting_visual else 0.05)
+		for bname in ["upperarm_r", "lowerarm_r", "hand_r"]:
+			var bi: int = skeleton.find_bone(bname)
+			if bi >= 0:
+				var rq: Quaternion = skeleton.get_bone_rest(bi).basis.get_rotation_quaternion()
+				var cur_q: Quaternion = skeleton.get_bone_pose_rotation(bi)
+				var tgt_q: Quaternion = rq * Quaternion.from_euler(Vector3(slight_swing if bname == "upperarm_r" else 0.0, 0.0, 0.0))
+				skeleton.set_bone_pose_rotation(bi, cur_q.slerp(tgt_q, damp_w))
+	# Apply gravity-aligned duffel rotation AFTER bone transforms evaluate so BoneAttachment3D never flips the bag upright
+	var body_y: float = global_rotation.y
+	var amp_p: float = 0.015 if _move_speed_visual <= 0.2 else (0.16 if _is_sprinting_visual else 0.08)
+	var amp_r: float = 0.008 if _move_speed_visual <= 0.2 else (0.09 if _is_sprinting_visual else 0.04)
+	var sway_p: float = sin(_loco_phase) * amp_p
+	var sway_r: float = cos(_loco_phase * 0.5) * amp_r
+	_duffel_mesh.position = Vector3.ZERO
+	_duffel_mesh.global_rotation = Vector3(sway_p, body_y, sway_r)
 
 
 func _find_head_bones() -> void:
