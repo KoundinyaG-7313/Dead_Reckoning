@@ -58,6 +58,7 @@ var _held_item_id: String = ""
 var _fp_equip_dip: float = 0.0
 var _fp_use_kick: float = 0.0
 var _damage_shake: float = 0.0
+var _strafe_roll: float = 0.0
 var ads_fov_override: float = -1.0
 
 var controls_locked: bool = false
@@ -355,7 +356,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= _gravity * delta
 		_last_air_vel_y = velocity.y
 
-	var is_sprinting: bool = sprint_pressed and not is_crouching_now
+	var is_sprinting: bool = sprint_pressed and not is_crouching_now and not sprint_locked_by_injury
 	var base_speed: float = crouch_speed if is_crouching_now else (sprint_speed if is_sprinting else walk_speed)
 	var slope_mult: float = 1.0
 	current_slope_deg = 0.0
@@ -415,6 +416,8 @@ func _physics_process(delta: float) -> void:
 	if rig != null:
 		rig.update_locomotion(delta, current_horiz_speed, is_on_floor(), is_sprinting, velocity.y, is_crouching_now, local_mv, turn_rate_now)
 
+	var target_roll: float = (-local_mv.x * deg_to_rad(1.3)) if (is_first_person and ads_fov_override <= 0.0 and on_floor_now) else 0.0
+	_strafe_roll = lerpf(_strafe_roll, target_roll, minf(1.0, 9.0 * delta))
 	_update_camera_and_flashlight(delta, current_horiz_speed, is_sprinting)
 
 
@@ -446,7 +449,7 @@ func _update_camera_and_flashlight(delta: float, horiz_speed: float, is_sprintin
 		var shake_p: float = sin(shake_t * 1.13) * _damage_shake * 0.055 * bob_scale
 		var shake_y: float = cos(shake_t * 0.89) * _damage_shake * 0.042 * bob_scale
 		var shake_r: float = sin(shake_t * 1.47) * _damage_shake * 0.048 * bob_scale
-		camera_pivot.rotation = Vector3(_pitch + shake_p, _yaw + shake_y, shake_r)
+		camera_pivot.rotation = Vector3(_pitch + shake_p, _yaw + shake_y, shake_r + _strafe_roll)
 
 	if camera != null:
 		var cfg: Dictionary = CAMERA_MODES[_cam_mode_idx]
