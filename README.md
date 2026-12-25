@@ -17,9 +17,9 @@
 
 ## The Story You Crash Into
 
-You are **Forestry Unit-4**, a seasonal road-tech sent down the closed **Highway 9 Detour Shortcut** on an unsigned work order as an October front slams the Cascades. At **Kilometer 0**, the wooden detour barriers are already shattered *from the inside out*. A downed live power line drops across your hood. Smoke pours into the cab. Your seatbelt is jammed.
+You are **Cpl. D. Vance**, sole survivor of recon squad **HAMMER-1**, sent into the closed **Highway 9** corridor on an unsigned cover order as an October storm slams the Cascades. Two miles past the quarantine roadblock, something pale and ten feet tall steps straight into your high beams. The armored transport rolls off the shoulder — Miller, Reyes, and Chen don't make it.
 
-When you kick the door open into the rain, your VHF receiver breaks squelch on **`148.42 MHz`**, off of the official forestry band, telling you that Highway 9 collapsed behind you. To make it worse, winter is about to seal the basin. To get out now, you have to survive the cold, power **three ridge RF relay towers**, and reach the **USGS Station HF-01** in the north.
+When you crawl into the rain, your VHF receiver locks onto **`148.42 MHz`**, looping containment warnings from **Site Blackwood** — an Alder-Vane bio-research facility hidden beneath **Station HF-01**. Survive the cold, piece together **FILE 01–20**, power **three perimeter relays**, and decide at HF-01 whether to **transmit evac telemetry** or **pull the Thermal Purge Breaker** — or force your way past Gate 01.
 
 <details>
 <summary> RECOVERED LOGBOOK-FRAGMENT 07 // 148.42 MHz \\ SPOILERS </summary>
@@ -33,7 +33,7 @@ CONTENT CLASSIFIED.
 DECRYPTION REQUIRED.
 ```
 
-> Read the spilled logbooks closely enough to start asking why the voice on 148.42 never asked if you were hurt ||| /// \\\ ||| Look for ... another way over the mountains.
+> Read the recovered Alder-Vane files closely enough to ask why Gate 01 was breached from inside ||| /// \\\ ||| Check the east canopy breaker at HF-01 before transmitting.
 
 </details>
 
@@ -105,12 +105,12 @@ DECRYPTION REQUIRED.
 | `M` / `Q` | Unfold Paper USGS Quad Map *(set down Duffel Bag first)* |
 | `J` | Open Recovered Field Logbook (`FILES`) |
 | `R` | Open RF-1994 VHF Radio Transceiver |
-| `B` | Check Lensatic Compass |
+| `B` | Check Pocket / Lensatic Compass |
 | `H` / `G` | Set Down or Pick Up Duffel Bag / Large Rucksack |
 | `1–4` | Quick-Slot Items |
 | `Esc` | Field Pause (Save/Load 4 Slots, Graphics, Audio, Accessibility, Keybinds, Credits) |
 
-*Full survival manual & field lore:* [Docs/PLAYER_GUIDE.md](Docs/PLAYER_GUIDE.md) · [Docs/STORY_BIBLE.md](Docs/STORY_BIBLE.md)
+*Full survival manual & field lore:* [Docs/PLAYER_GUIDE.md](Docs/PLAYER_GUIDE.md) · [Docs/STORY_BIBLE.md](Docs/STORY_BIBLE.md) · [RELEASE_NOTES.md](RELEASE_NOTES.md)
 
 ---
 
