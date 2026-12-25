@@ -1,3 +1,2 @@
-Drop player-recorded radio and ending voice files into this folder.
-Accepts .wav, .ogg, or .mp3 — see Docs/VOICE_RECORDING_GUIDE.md for exact filenames,
-voice directions, pacing, and full scripts.
+Radio and ending voice transmissions (.wav, mono, 24 kHz PCM) loaded automatically
+by RadioMusicSystem and FinaleDirector (priority: .ogg -> .wav -> .mp3).

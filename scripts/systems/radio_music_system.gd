@@ -20,27 +20,27 @@ const VOICE_DIR: String = "res://assets/audio/radio/voices/"
 const TAPES_DIR: String = "res://assets/audio/radio/tapes/"
 
 const BROADCAST_ESSENTIAL: Array[Dictionary] = [
-	{"dur": 6.5, "clip_id": "wx_alert_01", "speaker": "AUTOMATED WX · 148.40 MHz", "line": "Cascade Corridor alert: heavy rain front moving over Highway 9. Seek indoor stove heat below +2°C."},
-	{"dur": 6.2, "clip_id": "quarantine_advisory_01", "speaker": "QUARANTINE NET · 148.20 MHz", "line": "Alder-Vane Advisory: Corridor 04 sealed since Oct 12. Boil all runoff. Avoid pale timber gullies after dark."},
-	{"dur": 6.0, "clip_id": "hf01_beacon_01", "speaker": "SITE 04 BEACON · 148.45 MHz", "line": "Sub-Level HF-01 standby. Unauthorized helicopter approaches will NOT be cleared to land."},
+	{"dur": 9.0, "clip_id": "wx_alert_01", "speaker": "AUTOMATED WX · 148.40 MHz", "line": "Cascade Corridor alert: heavy rain front moving over Highway 9. Seek indoor stove heat below +2°C."},
+	{"dur": 9.9, "clip_id": "quarantine_advisory_01", "speaker": "QUARANTINE NET · 148.20 MHz", "line": "Alder-Vane Advisory: Corridor 04 sealed since Oct 12. Boil all runoff. Avoid pale timber gullies after dark."},
+	{"dur": 7.6, "clip_id": "hf01_beacon_01", "speaker": "SITE 04 BEACON · 148.45 MHz", "line": "Sub-Level HF-01 standby. Unauthorized helicopter approaches will NOT be cleared to land."},
 ]
 
 const BROADCAST_ANOMALY_BY_TIER: Dictionary = {
 	0: [
-		{"dur": 5.6, "tape_id": "tape_tier0_coldstorage", "speaker": "BLACKWOOD · 148.42 MHz", "line": "[wet static hiss] \"...cold storage door four... unlatched...\""},
-		{"dur": 5.8, "clip_id": "tier0_hale_medic", "tape_id": "tape_tier0_coldstorage", "speaker": "BLACKWOOD · 148.42 MHz", "line": "\"Please send a medic. It's cold.\" [T. Hale — pronounced dead Oct 12]"},
+		{"dur": 5.8, "tape_id": "tape_tier0_coldstorage", "speaker": "BLACKWOOD · 148.42 MHz", "line": "[wet static hiss] \"...cold storage door four... unlatched...\""},
+		{"dur": 4.4, "clip_id": "tier0_hale_medic", "tape_id": "tape_tier0_coldstorage", "speaker": "BLACKWOOD · 148.42 MHz", "line": "\"Please send a medic. It's cold.\" [T. Hale — pronounced dead Oct 12]"},
 	],
 	1: [
 		{"dur": 6.4, "clip_id": "tier1_sato_warning", "speaker": "DR. SATO · 148.42 MHz", "line": "\"Do NOT open HF-01 from outside. Route all three relays and burn the east breaker—\" [signal cut]"},
-		{"dur": 6.0, "tape_id": "tape_tier1_ducts", "speaker": "BLACKWOOD · 148.42 MHz", "line": "[loud rhythmic breathing through air ducts, repeating every six seconds]"},
+		{"dur": 6.2, "tape_id": "tape_tier1_ducts", "speaker": "BLACKWOOD · 148.42 MHz", "line": "[loud rhythmic breathing through air ducts, repeating every six seconds]"},
 	],
 	2: [
-		{"dur": 6.8, "clip_id": "tier2_brandt_confession", "speaker": "CAPT. BRANDT · 148.42 MHz", "line": "\"Aim high on the pale ones. Antibiotics fail. Kessler left us down here to rot—\" [metallic slam]"},
-		{"dur": 6.6, "clip_id": "tier2_subject01_vance", "speaker": "SUBJECT 01 · 148.42 MHz", "line": "\"...Vance? Corporal Vance? Gate is open. Come down to Level Four...\" [calm flat monotone]"},
+		{"dur": 7.0, "clip_id": "tier2_brandt_confession", "speaker": "CAPT. BRANDT · 148.42 MHz", "line": "\"Aim high on the pale ones. Antibiotics fail. Kessler left us down here to rot—\" [metallic slam]"},
+		{"dur": 6.7, "clip_id": "tier2_subject01_vance", "speaker": "SUBJECT 01 · 148.42 MHz", "line": "\"...Vance? Corporal Vance? Gate is open. Come down to Level Four...\" [calm flat monotone]"},
 	],
 	3: [
-		{"dur": 7.0, "clip_id": "tier3_purge_armed", "tape_id": "tape_tier3_hatch", "speaker": "BLACKWOOD · 148.42 MHz", "line": "\"480V purge grid ARMED. Access Shaft HF-01 live. Choose: TELEMETRY UPLINK or THERMAL PURGE.\""},
-		{"dur": 6.6, "tape_id": "tape_tier3_hatch", "speaker": "SUBJECT 01 · 148.42 MHz", "line": "[low subterranean roar rising behind hatch steel — distant voices repeating HAMMER-1's names]"},
+		{"dur": 10.1, "clip_id": "tier3_purge_armed", "tape_id": "tape_tier3_hatch", "speaker": "BLACKWOOD · 148.42 MHz", "line": "\"480V purge grid ARMED. Access Shaft HF-01 live. Choose: TELEMETRY UPLINK or THERMAL PURGE.\""},
+		{"dur": 6.8, "tape_id": "tape_tier3_hatch", "speaker": "SUBJECT 01 · 148.42 MHz", "line": "[low subterranean roar rising behind hatch steel — distant voices repeating HAMMER-1's names]"},
 	],
 }
 

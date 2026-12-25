@@ -21,26 +21,26 @@ enum ClimaxStage {
 
 const FINALE_BEATS_STANDARD: Array[Dictionary] = [
 	{
-		"dur": 5.6,
+		"dur": 7.4,
 		"clip_id": "finale_std_01",
 		"speaker": "ALDER-VANE NET · 148.42 MHz",
 		"line": "\"Telemetry received. Director Kessler confirms Sub-Level 04 hatch status: UNSEALED.\""
 	},
 	{
-		"dur": 6.0,
+		"dur": 9.0,
 		"clip_id": "finale_std_02",
 		"speaker": "ALDER-VANE NET · 148.42 MHz",
 		"line": "\"Abort rescue approach. Wildfire sterilization drop shifted to 06:00 hrs. Thank you, Corporal.\""
 	},
 	{
-		"dur": 5.8,
+		"dur": 5.9,
 		"clip_id": "finale_std_03",
 		"tape_id": "tape_tier0_coldstorage",
 		"speaker": "SUBJECT 01 · 148.42 MHz",
 		"line": "[metal studs groan beneath the hatch] \"...Gate is open now. Please send a medic. It's cold.\""
 	},
 	{
-		"dur": 5.2,
+		"dur": 6.8,
 		"tape_id": "tape_tier3_hatch",
 		"speaker": "BLACKWOOD · 148.42 MHz",
 		"line": "[heavy steel hinges slam upward behind your lantern — breathing closes in from the fog]"
@@ -49,19 +49,19 @@ const FINALE_BEATS_STANDARD: Array[Dictionary] = [
 
 const FINALE_BEATS_CARRIER_LOCK: Array[Dictionary] = [
 	{
-		"dur": 5.8,
+		"dur": 9.6,
 		"clip_id": "finale_lock_01",
 		"speaker": "BIO-SCREEN · 148.42 MHz",
 		"line": "\"ALERT — HAMMER-1 telemetry flags VANCE, D. — POSITIVE. Elevated BW-9 neural spore load detected.\""
 	},
 	{
-		"dur": 6.0,
+		"dur": 7.8,
 		"clip_id": "finale_lock_02",
 		"speaker": "ALDER-VANE NET · 148.42 MHz",
 		"line": "\"Evacuation LOCKED. Specimen reclassified: SUBJECT 08. Maintain perimeter lights.\""
 	},
 	{
-		"dur": 5.2,
+		"dur": 4.4,
 		"clip_id": "finale_lock_03",
 		"tape_id": "tape_tier1_ducts",
 		"speaker": "SUBJECT 01 · 148.42 MHz",
