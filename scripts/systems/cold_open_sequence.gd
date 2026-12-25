@@ -203,7 +203,8 @@ func _build_driving_stage() -> void:
 				var mi := MeshInstance3D.new(); var cm := CylinderMesh.new()
 				cm.top_radius = 0.0; cm.bottom_radius = 2.6; cm.height = 14.0
 				mi.mesh = cm; mi.position.y = 7.0; tr_n = mi
-			tr_n.position = Vector3(side * (7.2 + float((i * 7) % 5)), 0.0, float((i % 3) - 1) * 1.4)
+			var lateral_base: float = 13.0 if side > 0.0 else 7.2
+			tr_n.position = Vector3(side * (lateral_base + float((i * 7) % 5)), 0.0, float((i % 3) - 1) * 1.4)
 			tr_n.rotation.y = float(i) * 1.3
 			prop_row.add_child(tr_n)
 		_drive_props.append(prop_row)
