@@ -15,8 +15,8 @@
 This is the biggest update I have shipped for Dead Reckoning so far. I wanted Highway 9 to feel less empty, more tense, and way more physical without shrinking the 64 by 64 km valley.
 
 <p align="center">
-  <img src="Docs/media/hammer1_bay_v2.jpg" alt="Inside the HAMMER 1 cargo bay" width="49%" />
-  <img src="Docs/media/hwy9_milepost_v2.jpg" alt="Highway 9 Sector 04 milepost sign" width="49%" />
+  <img src="Docs/media/lantern_trail_approach.jpg" alt="Lantern lit trail curving into blue Cascade mist" width="49%" />
+  <img src="Docs/media/relay_tower_compound.jpg" alt="Radio relay tower compound in blue night mist" width="49%" />
 </p>
 
 ## What changed
@@ -29,7 +29,7 @@ This is the biggest update I have shipped for Dead Reckoning so far. I wanted Hi
 * **Character polish and fixes.** Fixed the backward sprint lean, stopped the right arm from snapping out while holding the duffel, curled the fingers naturally, balanced the run cadence, seated the shoulder flashlight flush against the strap, and moved non solid ground pickups and bodies onto their own collision layer so you stop snagging on them.
 
 <p align="center">
-  <img src="Docs/media/hf01_finale_v2.jpg" alt="Station HF 01 concrete apron at dusk" width="72%" />
+  <img src="Docs/media/safehouse_dusk.png" alt="Safe house glowing warmly at dusk" width="72%" />
 </p>
 
 ## Downloads and notes

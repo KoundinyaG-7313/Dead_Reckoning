@@ -30,30 +30,44 @@
 
 ## What it is
 
-You play as Cpl. D. Vance, the only survivor from squad HAMMER 1 after a midnight crash along sealed Highway 9. Something pale and way too tall stepped into the headlights. Now the truck is on its side, your crew is gone, and your pocket radio keeps picking up warnings on 148.42 MHz from an Alder Vane lab buried beneath Station HF 01.
+You play as Cpl. D. Vance, only survivor from squad HAMMER 1, who crashed into the highway ridges along the sealed 9th Highway. Preceding the crash, something pale and way too tall stepped into the headlights. Now, the truck is half off the road, your crew is gone, and your pocket radio keeps picking up warnings on 148.42 MHz from an Alder Vane lab buried beneath Station HF 01.
 
-The whole basin spans 64 by 64 km of wet Pacific Northwest forest, checkpoints, cabins, and relay stations. Keep yourself warm, read the paper map, power all three relays, and pick how it ends: burn the shaft, transmit the data, become Subject 08, or slip past the north gate and run.
+The whole basin spans 64 by 64 km of wet Pacific Northwest forest, along with checkpoints, cabins, and relay stations. Test your survival skills as you drive through miles of forest. You are provided with neither HUD Bars nor any assistance. You figure your own way to call off an extraction, before it gets to you.
 
 ## Inside the zone
 
 <p align="center">
-  <img src="Docs/media/clip_hammer1_bay_v2.gif" alt="Walking into the hollow rear cargo bay of the wrecked truck" width="49%" />
-  <img src="Docs/media/clip_relay_surge_v2.gif" alt="Relay tower lights surging on with a radio call" width="49%" />
+  <img src="Docs/media/clip_cold_open.gif" alt="Cold open inside the wrecked transport" width="49%" />
+  <img src="Docs/media/clip_walk_torch.gif" alt="Walking through wet Cascade forest with a flashlight" width="49%" />
 </p>
 
 <p align="center">
-  <img src="Docs/media/hammer1_bay_v2.jpg" alt="Interior of the wrecked cargo bay with fallen crew and rifle" width="49%" />
-  <img src="Docs/media/hwy9_milepost_v2.jpg" alt="Sector 04 milepost sign in Highway 9 fog" width="49%" />
+  <img src="Docs/media/clip_outpost.gif" alt="Approaching a darkened forestry outpost" width="49%" />
+  <img src="Docs/media/clip_tendril_being.gif" alt="Blight tendril and tall figure in the trees" width="49%" />
 </p>
 
 <p align="center">
-  <img src="Docs/media/hf01_finale_v2.jpg" alt="Station HF 01 concrete bowl at dusk" width="49%" />
+  <img src="Docs/media/lantern_trail_approach.jpg" alt="Lantern lit trail curving into blue Cascade mist" width="49%" />
+  <img src="Docs/media/backcountry_camp_aframe.jpg" alt="A frame tent, fire pit, and supply crate in midnight fog" width="49%" />
+</p>
+
+<p align="center">
+  <img src="Docs/media/safehouse_dusk.png" alt="Safe house glowing warmly at dusk" width="49%" />
+  <img src="Docs/media/safehouse_flare.jpg" alt="Road flare illuminating a timber cabin in the rain" width="49%" />
+</p>
+
+<p align="center">
+  <img src="Docs/media/cabin_stove_cot.jpg" alt="Cabin interior with warm barrel stove and cot" width="49%" />
+  <img src="Docs/media/relay_tower_compound.jpg" alt="Radio relay tower compound in blue night mist" width="49%" />
+</p>
+
+<p align="center">
   <img src="Docs/media/inventory_pack.jpg" alt="Inventory pack, vitals, and gear grid" width="49%" />
+  <img src="Docs/media/usgs_map_marked.jpg" alt="Paper USGS map with grease pencil marks" width="49%" />
 </p>
 
 <p align="center">
-  <img src="Docs/media/usgs_map_marked.jpg" alt="Paper USGS map with grease pencil marks" width="49%" />
-  <img src="Docs/media/safehouse_flare.jpg" alt="Road flare glowing beside a timber cabin" width="49%" />
+  <img src="Docs/media/field_logbook.jpg" alt="Recovered field logbook page and compass" width="76%" />
 </p>
 
 ## Quick controls
