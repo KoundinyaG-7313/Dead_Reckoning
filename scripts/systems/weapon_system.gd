@@ -56,6 +56,11 @@ var _tracer_start: Vector3 = Vector3.ZERO
 var _tracer_end: Vector3 = Vector3.ZERO
 var _tracer_elapsed: float = 0.0
 var _smoke_t: float = 0.0
+var _recoil_pending: float = 0.0
+var _recoil_y_pending: float = 0.0
+var _spread_kick: float = 0.0
+var _impact_t: float = 0.0
+var _impact_hit_entity: bool = false
 
 var _muzzle_light: OmniLight3D
 var _muzzle_flash_mi: MeshInstance3D
@@ -64,7 +69,8 @@ var _smoke_mi: MeshInstance3D
 var _smoke_mat: StandardMaterial3D
 var _tracer_mi: MeshInstance3D
 var _tracer_mat: StandardMaterial3D
-var _spark_mi: MeshInstance3D
+var _impact_mi: MeshInstance3D
+var _impact_mat: StandardMaterial3D
 var _sfx_player: AudioStreamPlayer
 var _sfx_cache: Dictionary = {}
 
@@ -72,7 +78,11 @@ var _hud_layer: CanvasLayer
 var _ammo_panel: PanelContainer
 var _ammo_lbl: Label
 var _weapon_lbl: Label
+var _reload_bar_bg: ColorRect
+var _reload_bar_fill: ColorRect
+var _hint_lbl: Label
 var _crosshair_dot: ColorRect
+var _crosshair_ticks: Array[ColorRect] = []
 var _hit_x_lbl: Label
 
 
@@ -172,12 +182,36 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_wild: Wildli
 	_tracer_mi.visible = false
 	add_child(_tracer_mi)
 
-	_spark_mi = MeshInstance3D.new()
-	var sm := SphereMesh.new(); sm.radius = 0.08; sm.height = 0.16
-	_spark_mi.mesh = sm
-	_spark_mi.material_override = _tracer_mat
-	_spark_mi.visible = false
-	add_child(_spark_mi)
+	var imp_grad := Gradient.new()
+	imp_grad.offsets = PackedFloat32Array([0.0, 0.35, 0.72, 1.0])
+	imp_grad.colors = PackedColorArray([
+		Color(0.86, 0.80, 0.68, 0.75),
+		Color(0.68, 0.64, 0.56, 0.42),
+		Color(0.50, 0.48, 0.44, 0.14),
+		Color(0.42, 0.40, 0.38, 0.0),
+	])
+	var imp_tex := GradientTexture2D.new()
+	imp_tex.gradient = imp_grad
+	imp_tex.fill = GradientTexture2D.FILL_RADIAL
+	imp_tex.fill_from = Vector2(0.5, 0.5)
+	imp_tex.fill_to = Vector2(1.0, 0.5)
+	imp_tex.width = 64
+	imp_tex.height = 64
+	_impact_mat = StandardMaterial3D.new()
+	_impact_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_impact_mat.albedo_texture = imp_tex
+	_impact_mat.albedo_color = Color(0.76, 0.72, 0.64, 0.72)
+	_impact_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_impact_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_impact_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_impact_mat.billboard_keep_scale = true
+	_impact_mi = MeshInstance3D.new()
+	var imp_q := QuadMesh.new()
+	imp_q.size = Vector2(0.36, 0.36)
+	_impact_mi.mesh = imp_q
+	_impact_mi.material_override = _impact_mat
+	_impact_mi.visible = false
+	add_child(_impact_mi)
 
 	_build_hud()
 
@@ -194,11 +228,21 @@ func _build_hud() -> void:
 	_crosshair_dot = ColorRect.new()
 	_crosshair_dot.anchor_left = 0.5; _crosshair_dot.anchor_right = 0.5
 	_crosshair_dot.anchor_top = 0.5; _crosshair_dot.anchor_bottom = 0.5
-	_crosshair_dot.offset_left = -2; _crosshair_dot.offset_right = 2
-	_crosshair_dot.offset_top = -2; _crosshair_dot.offset_bottom = 2
-	_crosshair_dot.color = Color(0.92, 0.93, 0.90, 0.82)
+	_crosshair_dot.offset_left = -1.5; _crosshair_dot.offset_right = 1.5
+	_crosshair_dot.offset_top = -1.5; _crosshair_dot.offset_bottom = 1.5
+	_crosshair_dot.color = Color(0.94, 0.94, 0.90, 0.85)
 	_crosshair_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_crosshair_dot)
+
+	_crosshair_ticks.clear()
+	for _ti in range(4):
+		var tk := ColorRect.new()
+		tk.anchor_left = 0.5; tk.anchor_right = 0.5
+		tk.anchor_top = 0.5; tk.anchor_bottom = 0.5
+		tk.color = Color(0.94, 0.94, 0.90, 0.72)
+		tk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(tk)
+		_crosshair_ticks.append(tk)
 
 	_hit_x_lbl = Label.new()
 	_hit_x_lbl.text = "X"
@@ -213,18 +257,35 @@ func _build_hud() -> void:
 	root.add_child(_hit_x_lbl)
 
 	_ammo_panel = PanelContainer.new()
-	_ammo_panel.anchor_left = 0.83; _ammo_panel.anchor_right = 0.97
-	_ammo_panel.anchor_top = 0.84; _ammo_panel.anchor_bottom = 0.94
+	_ammo_panel.anchor_left = 0.815; _ammo_panel.anchor_right = 0.97
+	_ammo_panel.anchor_top = 0.82; _ammo_panel.anchor_bottom = 0.945
 	_ammo_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ammo_panel.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.02, 0.025, 0.03, 0.72), Color(0.55, 0.58, 0.55, 0.35), 14, 8))
 	root.add_child(_ammo_panel)
-	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 1); _ammo_panel.add_child(vb)
+	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 2); _ammo_panel.add_child(vb)
 	_weapon_lbl = Label.new(); _weapon_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	DetourUITheme.style_label(_weapon_lbl, DetourUITheme.FONT_TECH, 10, DetourUITheme.C_SILVER)
 	vb.add_child(_weapon_lbl)
 	_ammo_lbl = Label.new(); _ammo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	DetourUITheme.style_label(_ammo_lbl, DetourUITheme.FONT_HEADER, 22, DetourUITheme.C_BONE)
 	vb.add_child(_ammo_lbl)
+	_reload_bar_bg = ColorRect.new()
+	_reload_bar_bg.custom_minimum_size = Vector2(0, 3)
+	_reload_bar_bg.color = Color(0.18, 0.20, 0.22, 0.75)
+	_reload_bar_bg.visible = false
+	_reload_bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(_reload_bar_bg)
+	_reload_bar_fill = ColorRect.new()
+	_reload_bar_fill.anchor_left = 0.0; _reload_bar_fill.anchor_top = 0.0
+	_reload_bar_fill.anchor_right = 0.0; _reload_bar_fill.anchor_bottom = 1.0
+	_reload_bar_fill.color = Color(0.94, 0.76, 0.34, 0.95)
+	_reload_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_reload_bar_bg.add_child(_reload_bar_fill)
+	_hint_lbl = Label.new()
+	_hint_lbl.text = "LMB Fire · RMB Aim · R Reload"
+	_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	DetourUITheme.style_label(_hint_lbl, DetourUITheme.FONT_TECH, 9, Color(0.68, 0.70, 0.68, 0.72))
+	vb.add_child(_hint_lbl)
 
 
 func _equipped_weapon() -> String:
@@ -283,7 +344,15 @@ func _process(delta: float) -> void:
 			_tracer_mi.look_at(_tracer_end, Vector3.UP)
 		elif not show_tracer:
 			if _tracer_mi != null: _tracer_mi.visible = false
-			if _spark_mi != null: _spark_mi.visible = false
+	if _impact_t > 0.0 and _impact_mi != null:
+		_impact_t = maxf(0.0, _impact_t - delta)
+		var it_n: float = clampf(_impact_t / 0.28, 0.0, 1.0)
+		var ik: float = lerpf(2.15, 0.55, it_n)
+		_impact_mi.scale = Vector3(ik, ik, ik)
+		var base_c: Color = Color(1.0, 0.54, 0.24) if _impact_hit_entity else Color(0.76, 0.72, 0.64)
+		base_c.a = it_n * 0.78
+		_impact_mat.albedo_color = base_c
+		_impact_mi.visible = _impact_t > 0.0
 	if _smoke_t > 0.0 and _smoke_mi != null:
 		_smoke_t = maxf(0.0, _smoke_t - delta)
 		_smoke_mi.global_position += Vector3(0.0, delta * 0.45, 0.0)
@@ -297,10 +366,32 @@ func _process(delta: float) -> void:
 			_hit_x_lbl.visible = _hit_marker_t > 0.0
 			_hit_x_lbl.modulate = Color(1.0, 0.25, 0.20) if _hit_kill else Color(0.95, 0.94, 0.88)
 
+	# Damped recoil spring-back (recovers ~62% pitch and ~55% yaw smoothly after shot kick)
+	if _ui_blocked():
+		_recoil_pending = 0.0
+		_recoil_y_pending = 0.0
+	elif _player != null:
+		var rec_rate: float = minf(1.0, delta * 9.5)
+		if _recoil_pending > 0.0001:
+			var step_p: float = _recoil_pending * rec_rate
+			_player._pitch = clampf(_player._pitch - step_p, deg_to_rad(-82.0), deg_to_rad(80.0))
+			_recoil_pending -= step_p
+		else:
+			_recoil_pending = 0.0
+		if absf(_recoil_y_pending) > 0.0001:
+			var step_y: float = _recoil_y_pending * rec_rate
+			_player._yaw -= step_y
+			_recoil_y_pending -= step_y
+		else:
+			_recoil_y_pending = 0.0
+	_spread_kick = maxf(0.0, _spread_kick - delta * 34.0)
+
 	var wid := _equipped_weapon()
 	var show_hud := (wid != "") and (not _ui_blocked())
 	if _ammo_panel != null: _ammo_panel.visible = show_hud
 	if _crosshair_dot != null: _crosshair_dot.visible = show_hud
+	for tk in _crosshair_ticks:
+		tk.visible = show_hud
 
 	if _reload_timer > 0.0:
 		_reload_timer -= delta
@@ -311,14 +402,37 @@ func _process(delta: float) -> void:
 
 	if show_hud:
 		var sp: Dictionary = WEAPON_SPECS[wid]
-		_weapon_lbl.text = String(sp["label"]) + (" · RELOADING" if _reload_timer > 0.0 else "")
-		if wid == "pistol":
-			_ammo_lbl.text = "%d / %d" % [_inventory.mag_9mm, _inventory.ammo_9mm]
-		else:
-			_ammo_lbl.text = "%d / %d" % [_inventory.mag_762, _inventory.ammo_762]
+		var reloading: bool = _reload_timer > 0.0
+		_weapon_lbl.text = String(sp["label"]) + (" · RELOADING" if reloading else "")
+		var cur_mag: int = _inventory.mag_9mm if wid == "pistol" else _inventory.mag_762
+		var reserve: int = _inventory.ammo_9mm if wid == "pistol" else _inventory.ammo_762
+		_ammo_lbl.text = "%d / %d" % [cur_mag, reserve]
+		var low_thresh: int = 2 if wid == "pistol" else 1
+		var ammo_col: Color = Color(0.96, 0.30, 0.24) if cur_mag <= 0 else (Color(0.98, 0.72, 0.26) if cur_mag <= low_thresh else DetourUITheme.C_BONE)
+		_ammo_lbl.add_theme_color_override("font_color", ammo_col)
+		if _reload_bar_bg != null and _reload_bar_fill != null:
+			_reload_bar_bg.visible = reloading
+			if reloading:
+				var total_r: float = maxf(0.05, float(sp["reload_s"]))
+				_reload_bar_fill.anchor_right = clampf(1.0 - (_reload_timer / total_r), 0.0, 1.0)
 
 	# Delegate ALL camera.fov ownership to ThirdPersonPlayer to avoid FOV fighting
 	_ads_active = show_hud and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	if show_hud and _crosshair_ticks.size() == 4:
+		var base_gap: float = 5.0 if _ads_active else (7.0 if (_player != null and _player.is_crouching_now) else 10.5)
+		if _player != null and _player.is_sprinting_now:
+			base_gap += 6.5
+		var gap: float = base_gap + _spread_kick
+		var ln: float = 6.0 if not _ads_active else 4.5
+		# Left, Right, Top, Bottom ticks
+		_crosshair_ticks[0].offset_left = -(gap + ln); _crosshair_ticks[0].offset_right = -gap
+		_crosshair_ticks[0].offset_top = -1.0; _crosshair_ticks[0].offset_bottom = 1.0
+		_crosshair_ticks[1].offset_left = gap; _crosshair_ticks[1].offset_right = gap + ln
+		_crosshair_ticks[1].offset_top = -1.0; _crosshair_ticks[1].offset_bottom = 1.0
+		_crosshair_ticks[2].offset_left = -1.0; _crosshair_ticks[2].offset_right = 1.0
+		_crosshair_ticks[2].offset_top = -(gap + ln); _crosshair_ticks[2].offset_bottom = -gap
+		_crosshair_ticks[3].offset_left = -1.0; _crosshair_ticks[3].offset_right = 1.0
+		_crosshair_ticks[3].offset_top = gap; _crosshair_ticks[3].offset_bottom = gap + ln
 	if _player != null:
 		if _ads_active and wid != "" and not _player.controls_locked:
 			_player.ads_fov_override = float(WEAPON_SPECS[wid]["ads_fov"])
@@ -376,8 +490,13 @@ func try_fire() -> void:
 		_smoke_t = 0.42
 	_flash_t = 0.065
 	_flash_frames = 2
-	_player._pitch = clampf(_player._pitch + deg_to_rad(float(sp["recoil_p"])), deg_to_rad(-82.0), deg_to_rad(80.0))
-	_player._yaw += deg_to_rad(randf_range(-float(sp["recoil_y"]), float(sp["recoil_y"])))
+	var rec_p: float = deg_to_rad(float(sp["recoil_p"]))
+	var rec_y: float = deg_to_rad(randf_range(-float(sp["recoil_y"]), float(sp["recoil_y"])))
+	_player._pitch = clampf(_player._pitch + rec_p, deg_to_rad(-82.0), deg_to_rad(80.0))
+	_player._yaw += rec_y
+	_recoil_pending = minf(_recoil_pending + rec_p * 0.62, deg_to_rad(10.0))
+	_recoil_y_pending = clampf(_recoil_y_pending + rec_y * 0.55, deg_to_rad(-4.0), deg_to_rad(4.0))
+	_spread_kick = minf(14.0, _spread_kick + (9.5 if wid == "rifle" else 6.0))
 	_player.pulse_held_item_use()
 
 	# Raycast priority: wildlife & threats first, then world collision
@@ -396,8 +515,12 @@ func try_fire() -> void:
 		end_p = chosen["pos"] as Vector3
 		_hit_marker_t = 0.16
 		_hit_kill = bool(chosen.get("killed", false))
-		_spark_mi.global_position = end_p
-		_spark_mi.visible = true
+		_impact_hit_entity = true
+		_impact_t = 0.28
+		if _impact_mi != null:
+			_impact_mi.global_position = end_p
+			_impact_mi.scale = Vector3.ONE * 0.55
+			_impact_mi.visible = true
 	else:
 		var space := get_world_3d().direct_space_state
 		if space != null:
@@ -406,8 +529,12 @@ func try_fire() -> void:
 			var hit := space.intersect_ray(rq)
 			if not hit.is_empty():
 				end_p = hit["position"] as Vector3
-				_spark_mi.global_position = end_p
-				_spark_mi.visible = true
+				_impact_hit_entity = false
+				_impact_t = 0.28
+				if _impact_mi != null:
+					_impact_mi.global_position = end_p + (hit["normal"] as Vector3) * 0.08
+					_impact_mi.scale = Vector3.ONE * 0.55
+					_impact_mi.visible = true
 
 	var seg := end_p - muzzle_pos
 	var slen := seg.length()
