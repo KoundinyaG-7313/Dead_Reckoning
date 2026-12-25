@@ -139,9 +139,16 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(0.15, 0.62, -0.35), -PI * 0.5, squad_bodies[1], 1)
 	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(1.15, 0.62, 0.38), PI * 0.5 + 0.14, squad_bodies[2], 2)
 
-	# Dropped squad rifle & gear inside the open rear cargo bay!
+	# Dropped squad rifle & full lived-in military transport gear inside the hollow rear cargo bay!
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "bolt_action_rifle_7_62/bolt_action_rifle_7_62.gltf", van, "DroppedSquadRifle", Vector3(2.15, 0.66, -0.25), Vector3(1.52, 0.35, 0.12), Vector3.ONE * 1.15)
 	LandmarkCollision.tag_interactable(van, Vector3(2.15, 0.78, -0.25), Vector3(0.9, 0.40, 0.45), "pickup", "Recover 7.62mm Service Rifle", {"pickup_id": "crash_squad_rifle", "loot_kind": "rifle", "linked_visual": "DroppedSquadRifle"})
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", van, "BayMilCrateA", Vector3(-0.32, 0.585, 0.60), Vector3(0.0, 0.12, 0.0), Vector3.ONE * 0.85, 0)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", van, "BayMilCrateB", Vector3(-0.35, 0.90, 0.58), Vector3(0.0, -0.24, 0.0), Vector3.ONE * 0.78, 0)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "vintage_radio_transceiver/vintage_radio_transceiver.gltf", van, "BayVHFRig", Vector3(-0.38, 0.585, -0.62), Vector3(0.0, 0.85, 0.0), Vector3.ONE * 1.25)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "metal_jerrycan_green/metal_jerrycan_green.gltf", van, "BayFuelCan", Vector3(0.75, 0.585, -0.74), Vector3(0.0, 1.32, 0.0), Vector3.ONE * 0.95)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf", van, "BayToolbox", Vector3(1.52, 0.585, -0.72), Vector3(0.0, -0.45, 0.0), Vector3.ONE * 1.05)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "medical_box/medical_box.gltf", van, "BayMedBox", Vector3(1.92, 0.585, 0.68), Vector3(0.0, 0.55, 0.0), Vector3.ONE * 1.05)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "tactical_pack/tactical_pack.glb", van, "BayTacticalPack", Vector3(0.45, 0.74, 0.68), Vector3(0.4, -1.2, 0.2), Vector3.ONE * 0.90)
 
 	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "dead_tree_trunk/dead_tree_trunk.gltf", root, "CrashedFallenPine", Vector3(3.4, 0.08, -5.8), Vector3(0.04, 1.15, 0.08), Vector3.ONE * 1.42)
 	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "HighwayCutRock_L1", Vector3(-8.8, -0.30, -4.2), Vector3(0.08, 0.85, -0.05), Vector3.ONE * 2.4)

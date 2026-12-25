@@ -95,6 +95,7 @@ var _sfx_tinnitus_player: AudioStreamPlayer = null
 var _shot_idx: int = 0
 var _shot_t: float = 0.0
 var _orig_fov: float = 68.0
+var _orig_graphics_quality: String = "high"
 var _screech_sfx_fired: bool = false
 var _tinnitus_sfx_fired: bool = false
 var _storm_swelled: bool = false
@@ -131,6 +132,19 @@ func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_store: Chunk
 		return
 
 	_locate_live_van_nodes()
+	# Boost Forward+ pipeline to Ultra (SDFGI + SSIL + SSAO + SSR + Volumetric Fog) for cutscene!
+	_orig_graphics_quality = GameSettingsService.get_service().graphics_quality
+	if _orig_graphics_quality != "ultra":
+		GameSettingsService.get_service().graphics_quality = "ultra"
+		var we := get_tree().get_root().find_child("CascadeAtmosphere", true, false) as WorldEnvironment
+		if we != null and we.environment != null:
+			we.environment.sdfgi_enabled = true
+			we.environment.ssil_enabled = true
+			we.environment.ssao_enabled = true
+			we.environment.ssao_intensity = 2.6
+			we.environment.ssr_enabled = true
+			we.environment.volumetric_fog_enabled = true
+			we.environment.glow_bloom = 0.06
 	_build_driving_stage()
 	_build_wreck_fx()
 
@@ -162,6 +176,8 @@ func force_complete_immediately() -> void:
 	if _sfx_crash_player != null: _sfx_crash_player.stop()
 	if _sfx_tinnitus_player != null: _sfx_tinnitus_player.stop()
 	if _audio != null: _audio.force_sheltered = false
+	if GameSettingsService.get_service().graphics_quality != _orig_graphics_quality:
+		GameSettingsService.get_service().graphics_quality = _orig_graphics_quality
 	if _player != null:
 		_player.visible = true
 		_player.global_position = _get_van_exit_pos()
@@ -325,20 +341,30 @@ func _build_driving_stage() -> void:
 			var rm := BoxMesh.new(); rm.size = Vector3(0.08, 0.28, LOOP_LEN_M / 22.0 + 0.15)
 			rail.mesh = rm; rail.position = Vector3(side * 5.1, 0.62, 0.0); rail.material_override = guard_mat
 			prop_row.add_child(rail)
-			var lateral_base: float = 14.5 if side > 0.0 else 6.8
-			for layer_idx in range(2):
+			var lateral_base: float = 14.5 if side > 0.0 else 6.4
+			var layers: int = 2 if side > 0.0 else 3
+			for layer_idx in range(layers):
 				var tr_n: Node3D
 				if pine_mesh != null:
 					var mi := MeshInstance3D.new(); mi.mesh = pine_mesh
-					mi.scale = Vector3.ONE * (1.05 + float((i + layer_idx * 3) % 4) * 0.24)
+					mi.scale = Vector3.ONE * (1.05 + float((i + layer_idx * 3) % 4) * 0.28)
 					tr_n = mi
 				else:
 					var mi := MeshInstance3D.new(); var cm := CylinderMesh.new()
 					cm.top_radius = 0.0; cm.bottom_radius = 2.6; cm.height = 14.0
 					mi.mesh = cm; mi.position.y = 7.0; tr_n = mi
-				tr_n.position = Vector3(side * (lateral_base + float(layer_idx) * 6.5 + float((i * 7 + layer_idx * 3) % 4)), 0.0, float(((i + layer_idx) % 3) - 1) * 1.8)
+				tr_n.position = Vector3(side * (lateral_base + float(layer_idx) * 5.8 + float((i * 7 + layer_idx * 3) % 4)), -0.2, float(((i + layer_idx) % 3) - 1) * 1.8)
 				tr_n.rotation.y = float(i * 2 + layer_idx) * 1.3
 				prop_row.add_child(tr_n)
+		# Dark rocky forested embankment blocking empty orange horizon behind guardrails!
+		if i % 3 == 0:
+			var r_bank := AssetPlacement.load_scene(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf")
+			if r_bank != null:
+				var rk := r_bank.instantiate() as Node3D
+				rk.position = Vector3(-9.8 - float(i % 4), -0.6, 0.0)
+				rk.scale = Vector3.ONE * (2.6 + float(i % 3) * 0.8)
+				rk.rotation.y = float(i) * 1.7
+				prop_row.add_child(rk)
 		_drive_props.append(prop_row)
 
 	# Full rain-soaked OD-green military transport moving forward along -Z
@@ -397,8 +423,8 @@ func _build_driving_stage() -> void:
 		_drive_van.add_child(tail_lt)
 
 	var dash_lt := OmniLight3D.new()
-	dash_lt.position = Vector3(-0.46, 1.24, -1.66)
-	dash_lt.light_color = Color(0.24, 0.88, 0.56); dash_lt.light_energy = 0.78; dash_lt.omni_range = 2.6
+	dash_lt.position = Vector3(-0.46, 1.18, -1.68)
+	dash_lt.light_color = Color(0.24, 0.88, 0.56); dash_lt.light_energy = 0.52; dash_lt.omni_range = 2.2
 	_drive_van.add_child(dash_lt)
 
 	_drive_panic_lt = OmniLight3D.new()
@@ -630,22 +656,22 @@ static func _make_bouncing_sparks(cnt: int, life: float, c_hot: Color, c_tail: C
 
 static func _make_tire_spray_emitter() -> GPUParticles3D:
 	var gp := GPUParticles3D.new()
-	gp.amount = 110
-	gp.lifetime = 0.62
-	gp.visibility_aabb = AABB(Vector3(-3, -2, -2), Vector3(6, 5, 18))
+	gp.amount = 72
+	gp.lifetime = 0.50
+	gp.visibility_aabb = AABB(Vector3(-3, -2, -2), Vector3(6, 5, 16))
 	var pm := ParticleProcessMaterial.new()
-	pm.direction = Vector3(0.0, 0.28, 1.0)
-	pm.spread = 22.0
-	pm.initial_velocity_min = 4.5
-	pm.initial_velocity_max = 10.5
-	pm.gravity = Vector3(0.0, -5.0, 0.0)
-	pm.scale_min = 0.55; pm.scale_max = 1.65
+	pm.direction = Vector3(0.0, 0.24, 1.0)
+	pm.spread = 20.0
+	pm.initial_velocity_min = 4.0
+	pm.initial_velocity_max = 9.0
+	pm.gravity = Vector3(0.0, -6.5, 0.0)
+	pm.scale_min = 0.42; pm.scale_max = 1.10
 	var gf := Gradient.new()
-	gf.colors = PackedColorArray([Color(1,1,1,0.0), Color(0.82,0.86,0.92,0.22), Color(0.75,0.80,0.88,0.0)])
-	gf.offsets = PackedFloat32Array([0.0, 0.2, 1.0])
+	gf.colors = PackedColorArray([Color(1,1,1,0.0), Color(0.80,0.85,0.92,0.11), Color(0.75,0.80,0.88,0.0)])
+	gf.offsets = PackedFloat32Array([0.0, 0.22, 1.0])
 	var rt := GradientTexture1D.new(); rt.gradient = gf; pm.color_ramp = rt
 	gp.process_material = pm
-	var qm := QuadMesh.new(); qm.size = Vector2(0.75, 0.75)
+	var qm := QuadMesh.new(); qm.size = Vector2(0.54, 0.54)
 	var rg := Gradient.new(); rg.colors = PackedColorArray([Color(1,1,1,0.34), Color(1,1,1,0.0)])
 	var rx := GradientTexture2D.new(); rx.width = 64; rx.height = 64
 	rx.fill = GradientTexture2D.FILL_RADIAL; rx.fill_from = Vector2(0.5, 0.5); rx.fill_to = Vector2(0.5, 0.0); rx.gradient = rg
