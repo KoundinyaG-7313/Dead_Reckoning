@@ -39,12 +39,14 @@ var _rucksack_mesh: Node3D
 var _duffel_mesh: Node3D
 var _duffel_anchor: Node3D
 var _duffel_sway_phase: float = 0.0
+var _has_duffel_visual: bool = false
 var _hand_item_mount: Node3D
 var _back_rifle_mount: Node3D
 var _hair_meshes: Array[MeshInstance3D] = []
 var _head_bone_idx: int = -1
 var _neck_bone_idx: int = -1
 var _upperarm_r_idx: int = -1
+var _upperarm_l_idx: int = -1
 
 var _current_clip: String = ""
 var _idle_variation_timer: float = 0.0
@@ -80,30 +82,39 @@ func _process(delta: float) -> void:
 			skeleton.set_bone_pose_scale(_head_bone_idx, Vector3(0.001, 0.001, 0.001))
 			if _neck_bone_idx >= 0:
 				skeleton.set_bone_pose_scale(_neck_bone_idx, Vector3(0.62, 0.22, 0.62))
+			# Hide both TP arms whenever FP viewmodel owns hands OR while sprinting so arms never swing across the lens
+			var hide_tp_arms: bool = (_held_item_id != "") or _is_sprinting_visual
+			var arm_sc: Vector3 = Vector3(0.001, 0.001, 0.001) if hide_tp_arms else Vector3.ONE
 			if _upperarm_r_idx >= 0:
-				var hide_body_r: bool = (_held_item_id != "") and (_duffel_mesh == null or not _duffel_mesh.visible)
-				skeleton.set_bone_pose_scale(_upperarm_r_idx, Vector3(0.001, 0.001, 0.001) if hide_body_r else Vector3.ONE)
+				skeleton.set_bone_pose_scale(_upperarm_r_idx, arm_sc)
+			if _upperarm_l_idx >= 0:
+				skeleton.set_bone_pose_scale(_upperarm_l_idx, arm_sc)
 		else:
 			skeleton.set_bone_pose_scale(_head_bone_idx, Vector3.ONE)
 			if _neck_bone_idx >= 0:
 				skeleton.set_bone_pose_scale(_neck_bone_idx, Vector3.ONE)
 			if _upperarm_r_idx >= 0:
 				skeleton.set_bone_pose_scale(_upperarm_r_idx, Vector3.ONE)
+			if _upperarm_l_idx >= 0:
+				skeleton.set_bone_pose_scale(_upperarm_l_idx, Vector3.ONE)
 	var spd_norm: float = clampf(_move_speed_visual / 4.5, 0.0, 1.25)
 	if _move_speed_visual > 0.2:
 		_loco_phase += delta * (11.2 if _is_sprinting_visual else (5.2 if _crouch_visual > 0.5 else 7.4)) * maxf(0.65, spd_norm)
 	else:
 		_loco_phase += delta * 1.4
-	if _duffel_mesh != null and _duffel_anchor != null and _duffel_mesh.visible:
-		var hand_gp: Vector3 = _duffel_anchor.global_position
-		var body_y: float = global_rotation.y
-		var amp_p: float = 0.015 if _move_speed_visual <= 0.2 else (0.28 if _is_sprinting_visual else 0.14)
-		var amp_r: float = 0.008 if _move_speed_visual <= 0.2 else (0.14 if _is_sprinting_visual else 0.06)
-		var sway_p: float = sin(_loco_phase) * amp_p
-		var sway_r: float = cos(_loco_phase * 0.5) * amp_r
-		var bob_y: float = absf(sin(_loco_phase)) * (0.045 if _is_sprinting_visual else (0.020 if _move_speed_visual > 0.2 else 0.004))
-		_duffel_mesh.global_position = hand_gp + Vector3(0.0, -0.02 + bob_y, 0.0)
-		_duffel_mesh.global_rotation = Vector3(sway_p, body_y, sway_r)
+	if _duffel_mesh != null and _duffel_anchor != null:
+		var show_duffel: bool = _has_duffel_visual and not (_is_first_person and (_held_item_id != "" or _is_sprinting_visual))
+		_duffel_mesh.visible = show_duffel
+		if show_duffel:
+			var hand_gp: Vector3 = _duffel_anchor.global_position
+			var body_y: float = global_rotation.y
+			var amp_p: float = 0.015 if _move_speed_visual <= 0.2 else (0.28 if _is_sprinting_visual else 0.14)
+			var amp_r: float = 0.008 if _move_speed_visual <= 0.2 else (0.14 if _is_sprinting_visual else 0.06)
+			var sway_p: float = sin(_loco_phase) * amp_p
+			var sway_r: float = cos(_loco_phase * 0.5) * amp_r
+			var bob_y: float = absf(sin(_loco_phase)) * (0.045 if _is_sprinting_visual else (0.020 if _move_speed_visual > 0.2 else 0.004))
+			_duffel_mesh.global_position = hand_gp + Vector3(0.0, -0.02 + bob_y, 0.0)
+			_duffel_mesh.global_rotation = Vector3(sway_p, body_y, sway_r)
 	if _rucksack_mesh != null and _rucksack_mesh.visible:
 		var r_bob: float = absf(sin(_loco_phase)) * (0.032 if _is_sprinting_visual else (0.014 if _move_speed_visual > 0.2 else 0.002))
 		var r_tilt: float = sin(_loco_phase * 0.5) * (0.065 if _is_sprinting_visual else (0.032 if _move_speed_visual > 0.2 else 0.004))
@@ -205,6 +216,11 @@ func _find_head_bones() -> void:
 		if ridx >= 0:
 			_upperarm_r_idx = ridx
 			break
+	for lname in ["upperarm_l", "LeftArm", "mixamorig_LeftArm"]:
+		var lidx: int = skeleton.find_bone(lname)
+		if lidx >= 0:
+			_upperarm_l_idx = lidx
+			break
 
 
 func set_first_person_mode(enabled: bool) -> void:
@@ -221,9 +237,12 @@ func set_first_person_mode(enabled: bool) -> void:
 		skeleton.set_bone_pose_scale(_head_bone_idx, Vector3(0.001, 0.001, 0.001) if enabled else Vector3.ONE)
 	if skeleton != null and _neck_bone_idx >= 0:
 		skeleton.set_bone_pose_scale(_neck_bone_idx, Vector3(0.62, 0.22, 0.62) if enabled else Vector3.ONE)
+	var hide_tp_arms: bool = enabled and ((_held_item_id != "") or _is_sprinting_visual)
+	var arm_sc: Vector3 = Vector3(0.001, 0.001, 0.001) if hide_tp_arms else Vector3.ONE
 	if skeleton != null and _upperarm_r_idx >= 0:
-		var hide_body_r: bool = enabled and (_held_item_id != "") and (_duffel_mesh == null or not _duffel_mesh.visible)
-		skeleton.set_bone_pose_scale(_upperarm_r_idx, Vector3(0.001, 0.001, 0.001) if hide_body_r else Vector3.ONE)
+		skeleton.set_bone_pose_scale(_upperarm_r_idx, arm_sc)
+	if skeleton != null and _upperarm_l_idx >= 0:
+		skeleton.set_bone_pose_scale(_upperarm_l_idx, arm_sc)
 	if _headgear_mesh != null and is_instance_valid(_headgear_mesh):
 		_headgear_mesh.visible = (not enabled) and bool(_headgear_mesh.get_meta("has_hat", false))
 
@@ -908,10 +927,11 @@ func _attach_bag_mounts() -> void:
 
 
 func set_bag_visuals(has_ruck: bool, has_duffel: bool) -> void:
+	_has_duffel_visual = has_duffel
 	if _rucksack_mesh != null:
 		_rucksack_mesh.visible = has_ruck
 	if _duffel_mesh != null:
-		_duffel_mesh.visible = has_duffel
+		_duffel_mesh.visible = has_duffel and not (_is_first_person and (_held_item_id != "" or _is_sprinting_visual))
 
 
 func _apply_nocturnal_material_tuning(skel: Skeleton3D) -> void:
