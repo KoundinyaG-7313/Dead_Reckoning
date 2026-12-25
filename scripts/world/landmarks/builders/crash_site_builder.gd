@@ -148,7 +148,7 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "metal_jerrycan_green/metal_jerrycan_green.gltf", van, "BayFuelCan", Vector3(0.75, 0.585, -0.74), Vector3(0.0, 1.32, 0.0), Vector3.ONE * 0.95)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf", van, "BayToolbox", Vector3(1.52, 0.585, -0.72), Vector3(0.0, -0.45, 0.0), Vector3.ONE * 1.05)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "medical_box/medical_box.gltf", van, "BayMedBox", Vector3(1.92, 0.585, 0.68), Vector3(0.0, 0.55, 0.0), Vector3.ONE * 1.05)
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "tactical_pack/tactical_pack.glb", van, "BayTacticalPack", Vector3(0.45, 0.74, 0.68), Vector3(0.4, -1.2, 0.2), Vector3.ONE * 0.90)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "tactical_pack/tactical_pack.glb", van, "BayTacticalPack", Vector3(0.18, 0.64, 0.45), Vector3(-1.48, 0.3, 0.0), Vector3.ONE * 0.28)
 
 	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "dead_tree_trunk/dead_tree_trunk.gltf", root, "CrashedFallenPine", Vector3(3.4, 0.08, -5.8), Vector3(0.04, 1.15, 0.08), Vector3.ONE * 1.42)
 	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "HighwayCutRock_L1", Vector3(-8.8, -0.30, -4.2), Vector3(0.08, 0.85, -0.05), Vector3.ONE * 2.4)
