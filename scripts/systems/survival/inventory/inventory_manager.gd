@@ -15,6 +15,10 @@ static func has_item_available(inv: SurvivalInventory, item_id: String) -> bool:
 		"compass": return inv.has_compass
 		"radio": return inv.has_radio
 		"knife": return inv.has_utility_knife
+		"pistol": return inv.has_pistol
+		"rifle": return inv.has_rifle
+		"ammo_9mm": return inv.ammo_9mm > 0
+		"ammo_762": return inv.ammo_762 > 0
 		"tools", "mechanic_tools": return inv.has_mechanic_tools
 		"diesel": return inv.diesel_liters > 0.1
 		"repair_kit": return inv.repair_kits > 0

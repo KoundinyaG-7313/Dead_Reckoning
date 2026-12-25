@@ -47,6 +47,7 @@ Third-party 3D models, characters, wildlife, PBR textures, SFX, and music under 
    - `assets/models/entities/woodland_being_hd.glb`: Gaunt horror silhouette tuned to wet charred bark (`grab3d.com/dl/horror-monster/`).
    - License: CC0 1.0 Universal (`grab3d.com/license/`).
 
-9. **Mint Free 3D Models — Tactical Backpack (CC0 1.0)**
+9. **Mint Free 3D Models — Tactical Backpack & Armored Vehicle (CC0 1.0)**
    - `assets/models/props_hd/tactical_pack/tactical_pack.glb`: *Military Tactical Backpack* (`mint.gg/free-3d-models/military-tactical-backpack`), rigid shoulder straps trimmed and albedo weathered to damp ranger olive for seamless integration with the custom player harness.
+   - `assets/models/vehicles/military_armored_truck.glb`: *SWAT Armored Truck* (`mint.gg/free-3d-models/swat-armored-truck`), used as the wrecked convoy transport at Km 0.
    - License: CC0 1.0 Universal (`github.com/mintdotgg/free-3d-models`).

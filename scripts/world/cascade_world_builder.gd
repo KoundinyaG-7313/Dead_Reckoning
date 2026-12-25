@@ -26,6 +26,7 @@ var wildlife_system: WildlifeSystem
 var radio_music: RadioMusicSystem
 var strain_system: MentalStrainSystem
 var threats_system: ThreatsSystem
+var weapon_system: WeaponSystem
 var finale_director: FinaleDirector
 var sky3d: Node = null
 var rain_particles: GPUParticles3D
@@ -334,6 +335,11 @@ func _setup_phase4_systems(spawn_world: Vector3) -> void:
 	threats_system.name = "ThreatsSystem"
 	add_child(threats_system)
 	threats_system.setup(player, inventory, delta_store, sampler, floating_origin, strain_system, world_audio, radio_music)
+
+	weapon_system = WeaponSystem.new()
+	weapon_system.name = "WeaponSystem"
+	add_child(weapon_system)
+	weapon_system.setup(player, inventory, wildlife_system, threats_system, diegetic_ui)
 
 	finale_director = FinaleDirector.new()
 	finale_director.name = "FinaleDirector"

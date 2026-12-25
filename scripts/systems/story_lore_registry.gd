@@ -10,18 +10,18 @@ const ACT_I_MAX_M: float = 7000.0
 const ACT_II_MAX_M: float = 15000.0
 
 const DOCUMENTS: Dictionary = {
-	# KM 0: CRASH SCENE
+	# KM 0: MILITARY CONVOY CRASH SCENE
 	"doc_unit4_workorder": {
 		"act": 1,
-		"title": "WORK ORDER #98-412 · HIGHWAY 9 DETOUR",
-		"author": "Yakima Sector Routing Slip",
-		"date": "SAT, OCT 24, 1998 · 14:15",
-		"medium": "RAIN-STAINED DISPATCH CLIPBOARD",
+		"title": "OPORD #98-412 · TASK FORCE HAMMER-1 RECON",
+		"author": "Sector Command Yakima",
+		"date": "SAT, OCT 24, 1998 · 19:30",
+		"medium": "BLOOD-STAINED TACTICAL CLIPBOARD",
 		"category": "log",
-		"pin_label": "WORK ORDER #98-412",
+		"pin_label": "OPORD #98-412",
 		"reveals_hf": false,
-		"unit4_obs": "Clamped beside the spilled cargo crate outside my passenger door. Routine culvert-check stamp is missing a supervisor signature and bears no Yakima desk routing number.",
-		"body": "[b]CASCADE DISTRICT 4 · SEASONAL ROAD TASKING[/b]\nASSIGNEE: Forestry Unit-4 (Solo Cargo Van)\nROUTE: Highway 9 Detour Shortcut — Mileposts 0 to 12\nTASK: Clear wet culvert grates, photograph storm blowdown, confirm relay shelter fuel levels.\n\n[i][Printed footer, faded ribbon ink:][/i]\nStatus: Open corridor. Standard dusk travel cleared.\n\n[color=#5c4b3b][SUPERVISOR SIGNATURE: BLANK  ·  ROUTING STAMP: UNNUMBERED][/color]"
+		"unit4_obs": "Recovered beside Spc. Chen's rig outside our overturned armored transport. Routing authorization is missing a command signature. Four-man squad sent blind into a blackout zone.",
+		"body": "[b]CASCADE SECTOR 04 · CONTAINMENT RECON ORDER[/b]\nUNIT: Squad Hammer-1 (4x Personnel, Armored Transport)\nROUTE: Highway 9 Exclusion Corridor — Mileposts 0 to 12\nMISSION: Establish contact with District 4 Relay Station, confirm generator power status, report any biological anomaly.\n\n[i][Printed footer, faded ink:][/i]\nROE: Defensive fire authorized against hostile wildlife or unidentified threats. Preserve ammunition.\n\n[color=#5c4b3b][COMMAND SIGNATURE: BLANK  ·  EXTRACTION WINDOW: UNCONFIRMED][/color]"
 	},
 
 	# ACT I (< 7 KM): PULLOUT, OUTWARD BARRICADES & MINDLESS BLIGHT

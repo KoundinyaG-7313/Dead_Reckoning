@@ -1,7 +1,7 @@
 class_name CrashSiteBuilder
 extends RefCounted
 
-# Builds the Kilometer 0 Highway crash site with cargo van, hinged passenger door, downed wire, and salvage.
+# Builds the Kilometer 0 Highway military convoy crash site with armored truck, fallen squadmates, flares, and salvage.
 
 
 static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> void:
@@ -10,21 +10,35 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 
 	var van := Node3D.new()
 	van.name = "WreckedCargoVan"
-	van.position = Vector3(2.35, 0.05, -0.8)
-	van.rotation = Vector3(-0.015, -PI * 0.5 + 0.34, -0.02)
+	van.position = Vector3(2.35, 0.0, -0.8)
+	van.rotation = Vector3(0.0, -PI * 0.5 + 0.34, 0.0)
 	root.add_child(van)
 
-	var van_ps: PackedScene = AssetPlacement.load_scene("res://assets/models/vehicles/cargo_van.glb")
-	if van_ps != null:
-		var van_inst := van_ps.instantiate() as Node3D
-		van_inst.name = "CargoVanModel"
-		van.add_child(van_inst)
-		EnvironmentalDressing.weather_vehicle(van_inst, Color(0.50, 0.54, 0.50), 0.52)
-		_setup_hinged_passenger_door(van, van_inst)
-		LandmarkCollision.attach_box_col(van, Vector3(0.0, 1.39, 0.0), Vector3(6.03, 2.78, 2.50), Vector3.ZERO)
+	var truck_ps: PackedScene = AssetPlacement.load_scene("res://assets/models/vehicles/military_armored_truck.glb")
+	if truck_ps != null:
+		var truck_inst := truck_ps.instantiate() as Node3D
+		truck_inst.name = "MilitaryArmoredTruckModel"
+		# Raw AABB size = (1.11, 1.05, 1.91), min.y = -0.527 -> 3.06m x 2.88m x 5.24m tactical armored transport
+		truck_inst.scale = Vector3.ONE * 2.75
+		truck_inst.position = Vector3(0.0, 1.42, 0.0)
+		truck_inst.rotation.y = PI * 0.5
+		van.add_child(truck_inst)
+		for mi_n in truck_inst.find_children("*", "MeshInstance3D", true, false):
+			var mi := mi_n as MeshInstance3D
+			if mi.mesh == null: continue
+			for s in range(mi.mesh.get_surface_count()):
+				var src := mi.get_active_material(s)
+				if src is StandardMaterial3D:
+					var mat := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+					mat.albedo_color = Color(0.68, 0.72, 0.67)
+					mat.roughness = 0.56
+					mat.metallic = 0.24
+					mi.set_surface_override_material(s, mat)
+		LandmarkCollision.attach_box_col(van, Vector3(0.0, 1.42, 0.0), Vector3(5.24, 2.82, 2.95), Vector3.ZERO)
 	else:
-		LandmarkCollision.add_box_col(van, Vector3(0.0, 1.1, 0.0), Vector3(5.6, 2.2, 2.1), assets.mat_rusted_iron)
+		LandmarkCollision.add_box_col(van, Vector3(0.0, 1.1, 0.0), Vector3(5.2, 2.5, 2.4), assets.mat_rusted_iron)
 
+	# Cinematic cold-open camera markers + player exit position
 	var mk_eye := Marker3D.new(); mk_eye.name = "DriverEyeMarker"
 	mk_eye.transform = Transform3D(Basis.looking_at(Vector3(-4.2, 1.24, 0.12) - Vector3(-1.20, 1.47, 0.47), Vector3.UP), Vector3(-1.20, 1.47, 0.47))
 	van.add_child(mk_eye)
@@ -42,62 +56,76 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 	van.add_child(mk_kick)
 
 	var mk_exit := Marker3D.new(); mk_exit.name = "ExitShoulderMarker"
-	mk_exit.position = Vector3(-1.55, 0.0, -2.28)
+	mk_exit.position = Vector3(-1.2, 0.0, -4.35)
 	van.add_child(mk_exit)
 
-	var pack_mesh := LandmarkGeometry.make_box(Vector3(0.36, 0.44, 0.28), ForestMaterials.build_canvas_material(Color(0.20, 0.26, 0.16)))
-	pack_mesh.name = "CabSeatRucksack"
-	pack_mesh.position = Vector3(-1.30, 1.22, -0.34)
-	pack_mesh.rotation = Vector3(0.08, 0.3, -0.12)
-	van.add_child(pack_mesh)
-	var duff_mesh := LandmarkGeometry.make_cyl(0.16, 0.56, ForestMaterials.build_canvas_material(Color(0.28, 0.22, 0.16)))
-	duff_mesh.name = "CabSeatDuffel"
-	duff_mesh.position = Vector3(-1.32, 1.14, -0.68)
-	duff_mesh.rotation = Vector3(0.0, 0.15, PI * 0.5)
-	van.add_child(duff_mesh)
+	# Tactical roof emergency lightbar (pulsing amber & red strobe into volumetric rain fog)
+	var bar_amber := OmniLight3D.new()
+	bar_amber.position = Vector3(-0.35, 3.05, 0.45)
+	bar_amber.light_color = Color(1.0, 0.50, 0.10)
+	bar_amber.light_energy = 3.2
+	bar_amber.light_volumetric_fog_energy = 2.8
+	bar_amber.omni_range = 14.0
+	bar_amber.shadow_enabled = false
+	van.add_child(bar_amber)
+	flickers.append({"light": bar_amber, "base": 3.2, "speed": 6.2, "phase": 0.0})
 
-	var cab_dome := OmniLight3D.new()
-	cab_dome.position = Vector3(-1.35, 1.98, 0.0)
-	cab_dome.light_color = Color(0.56, 0.68, 0.84)
-	cab_dome.light_energy = 0.24
-	cab_dome.omni_range = 2.1
-	cab_dome.shadow_enabled = false
-	van.add_child(cab_dome)
+	var bar_red := OmniLight3D.new()
+	bar_red.position = Vector3(0.45, 3.05, -0.45)
+	bar_red.light_color = Color(1.0, 0.12, 0.08)
+	bar_red.light_energy = 2.6
+	bar_red.light_volumetric_fog_energy = 2.4
+	bar_red.omni_range = 12.0
+	bar_red.shadow_enabled = false
+	van.add_child(bar_red)
+	flickers.append({"light": bar_red, "base": 2.6, "speed": 6.2, "phase": 3.14})
 
-	var dash_strip := LandmarkGeometry.make_box(Vector3(0.020, 0.026, 0.30), ForestMaterials.build_emissive_material(Color(0.18, 0.56, 0.38), 0.36))
-	dash_strip.position = Vector3(-1.82, 1.21, 0.46)
-	van.add_child(dash_strip)
-	var hazard_led := LandmarkGeometry.make_box(Vector3(0.016, 0.014, 0.030), ForestMaterials.build_emissive_material(Color(0.95, 0.20, 0.10), 0.65))
-	hazard_led.position = Vector3(-1.82, 1.25, 0.18)
-	van.add_child(hazard_led)
-	var dash_lt := OmniLight3D.new()
-	dash_lt.position = Vector3(-1.75, 1.22, 0.46)
-	dash_lt.light_color = Color(0.42, 0.78, 0.62)
-	dash_lt.light_energy = 0.14
-	dash_lt.omni_range = 0.60
-	van.add_child(dash_lt)
+	# Warm smoking engine glow
+	var eng_lt := OmniLight3D.new()
+	eng_lt.position = Vector3(-2.45, 1.05, 0.15)
+	eng_lt.light_color = Color(1.0, 0.34, 0.08)
+	eng_lt.light_energy = 1.6
+	eng_lt.light_volumetric_fog_energy = 1.9
+	eng_lt.omni_range = 5.5
+	eng_lt.shadow_enabled = false
+	van.add_child(eng_lt)
+	flickers.append({"light": eng_lt, "base": 1.6, "speed": 8.4, "phase": 0.9})
 
-	for hz in [-0.72, 0.72]:
+	for hz in [-0.78, 0.78]:
 		var head_spot := SpotLight3D.new()
-		head_spot.position = Vector3(-2.98, 0.72, hz)
-		head_spot.rotation_degrees = Vector3(-5.0, 90.0, 0.0)
-		head_spot.light_color = Color(1.0, 0.92, 0.76)
-		head_spot.light_energy = 7.2
-		head_spot.light_volumetric_fog_energy = 4.6
-		head_spot.spot_range = 32.0
-		head_spot.spot_angle = 34.0
-		head_spot.shadow_enabled = false
+		head_spot.position = Vector3(-2.72, 0.92, hz)
+		head_spot.rotation_degrees = Vector3(-4.0, 90.0, 0.0)
+		head_spot.light_color = Color(1.0, 0.92, 0.78)
+		head_spot.light_energy = 11.5
+		head_spot.light_volumetric_fog_energy = 6.2
+		head_spot.spot_range = 38.0
+		head_spot.spot_angle = 36.0
+		head_spot.shadow_enabled = true
 		van.add_child(head_spot)
 
 	var haz_lt := OmniLight3D.new()
-	haz_lt.position = Vector3(3.15, 0.85, 0.0)
+	haz_lt.position = Vector3(2.90, 0.85, 0.0)
 	haz_lt.light_color = Color(1.0, 0.40, 0.08)
-	haz_lt.light_energy = 1.8
-	haz_lt.light_volumetric_fog_energy = 1.6
-	haz_lt.omni_range = 3.2
+	haz_lt.light_energy = 2.0
+	haz_lt.light_volumetric_fog_energy = 1.8
+	haz_lt.omni_range = 4.2
 	haz_lt.shadow_enabled = false
 	van.add_child(haz_lt)
-	flickers.append({"light": haz_lt, "base": 1.8, "speed": 4.2, "phase": 0.4})
+	flickers.append({"light": haz_lt, "base": 2.0, "speed": 4.2, "phase": 0.4})
+
+	# Fallen Recon Squadmates (3 casualties around the wrecked armored truck)
+	var squad_bodies: Array[Dictionary] = [
+		{"id": "squad_driver", "outfit": "squad", "pose": "curled_ground", "tag": "Sgt. Miller (Driver)", "pickup_id": "body_squad_miller", "loot": "ammo_9mm", "obs": "Driver seat harness sheared clean across the plate carrier. Zero pulse. Dog tags bent against the steering column; sidearm holster empty."},
+		{"id": "squad_point", "outfit": "squad", "pose": "curled_ground", "tag": "Cpl. Reyes (Point)", "pickup_id": "body_squad_reyes", "loot": "ammo_762", "obs": "Thrown clear of the rear hatch on impact. Rifle sling snapped; chest rig soaked with rain and radiator steam."},
+		{"id": "squad_comms", "outfit": "squad", "pose": "seated_slump", "tag": "Spc. Chen (Comms)", "pickup_id": "body_squad_chen", "loot": "medkit", "obs": "Slumped upright against the spilled crate with hand still frozen around the dead handset. Squad freq 148.42 MHz is dead air."},
+	]
+	PosedBodyBuilder.spawn_posed_body_vignette(root, Vector3(0.15, 0.02, -3.15), 2.1, squad_bodies[0], 0)
+	PosedBodyBuilder.spawn_posed_body_vignette(root, Vector3(4.35, 0.02, 2.05), -0.65, squad_bodies[1], 1)
+	PosedBodyBuilder.spawn_posed_body_vignette(root, Vector3(3.15, 0.02, 4.95), 0.85, squad_bodies[2], 2)
+
+	# Dropped squad rifle & ammo box beside Cpl. Reyes
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "bolt_action_rifle_7_62/bolt_action_rifle_7_62.gltf", root, "DroppedSquadRifle", Vector3(3.85, 0.05, 1.55), Vector3(1.52, 0.85, 0.12), Vector3.ONE * 1.15)
+	LandmarkCollision.tag_interactable(root, Vector3(3.85, 0.18, 1.55), Vector3(0.9, 0.35, 0.35), "pickup", "Recover 7.62mm Service Rifle", {"pickup_id": "crash_squad_rifle", "loot_kind": "rifle", "linked_visual": "DroppedSquadRifle"})
 
 	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "dead_tree_trunk/dead_tree_trunk.gltf", root, "CrashedFallenPine", Vector3(3.4, 0.08, -5.8), Vector3(0.04, 1.15, 0.08), Vector3.ONE * 1.42)
 	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "HighwayCutRock_L1", Vector3(-8.8, -0.30, -4.2), Vector3(0.08, 0.85, -0.05), Vector3.ONE * 2.4)
@@ -146,12 +174,14 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "concrete_road_barrier_02/concrete_road_barrier_02.gltf", root, "CrashBarrier_A", Vector3(-3.8, 0.0, 4.6), Vector3(0.0, -0.25, 0.0), Vector3.ONE)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "concrete_road_barrier_02/concrete_road_barrier_02.gltf", root, "CrashBarrier_B", Vector3(-2.6, 0.0, -6.5), Vector3(0.0, 0.38, 0.0), Vector3.ONE)
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "utility_box_02/utility_box_02.gltf", root, "CrashRoadUtility", Vector3(6.8, 0.0, -4.4), Vector3(0.0, -0.45, 0.0), Vector3.ONE)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "utility_box_02/utility_box_02.gltf", root, "CrashRoadUtility", Vector3(8.2, 0.0, -6.2), Vector3(0.0, -0.45, 0.0), Vector3.ONE)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_crate_02/wooden_crate_02.gltf", root, "CrashSpillCrateA", Vector3(2.8, 0.02, 5.2), Vector3(0.0, 0.62, 0.0), Vector3.ONE * 1.1)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_BASE + "Barrel_01/Barrel_01.gltf", root, "CrashSpillDrum", Vector3(6.2, 0.0, 4.6), Vector3(0.0, -0.45, 0.0), Vector3.ONE * 1.15)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "clipboard/clipboard.gltf", root, "CrashRouteLog", Vector3(4.0, 0.04, -2.5), Vector3(0.0, 0.85, 0.0), Vector3.ONE * 1.35)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", root, "SpilledCargoCrate", Vector3(0.4, 0.06, 4.3), Vector3(0.0, 0.42, 0.0), Vector3.ONE * 0.92, 0)
 	LandmarkCollision.tag_interactable(root, Vector3(0.4, 0.25, 4.3), Vector3(1.1, 0.55, 0.6), "pickup", "Salvage Spare Batteries & Flares", {"pickup_id": "crash_crate", "loot_kind": "battery", "linked_visual": "SpilledCargoCrate"})
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_BASE + "ammo_box/ammo_box.gltf", root, "CrashAmmoBox9mm", Vector3(1.05, 0.02, 4.65), Vector3(0.0, -0.35, 0.0), Vector3.ONE * 1.15)
+	LandmarkCollision.tag_interactable(root, Vector3(1.05, 0.16, 4.65), Vector3(0.55, 0.35, 0.45), "pickup", "Take 9mm Ammo Box (+12)", {"pickup_id": "crash_ammo_9mm", "loot_kind": "ammo_9mm", "linked_visual": "CrashAmmoBox9mm"})
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "medical_box/medical_box.gltf", root, "CrashTraumaKit", Vector3(-0.9, 0.06, 2.3), Vector3(0.0, -0.55, 0.0), Vector3.ONE * 1.1)
 	LandmarkCollision.tag_interactable(root, Vector3(-0.9, 0.14, 2.3), Vector3(0.55, 0.35, 0.45), "pickup", "Take Emergency Medkit", {"pickup_id": "crash_medkit", "loot_kind": "medkit", "linked_visual": "CrashTraumaKit"})
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf", root, "CrashToolbox", Vector3(-1.8, 0.06, 3.2), Vector3(0.0, 0.85, 0.0), Vector3.ONE * 1.1)

@@ -92,6 +92,18 @@ static func can_accept_pickup(inv: SurvivalInventory, loot_kind: String, qty_ove
 			return {"ok": true, "reason": ""}
 		"sleeping_bag":
 			return {"ok": true, "reason": ""}
+		"pistol":
+			return {"ok": true, "reason": ""}
+		"rifle":
+			return {"ok": true, "reason": ""}
+		"ammo_9mm":
+			add_qty = 12.0 if add_qty <= 0.0 else add_qty
+			if float(inv.ammo_9mm) >= ItemRegistry.get_max_qty("ammo_9mm"):
+				return {"ok": false, "reason": "9mm ammo pouch full."}
+		"ammo_762":
+			add_qty = 5.0 if add_qty <= 0.0 else add_qty
+			if float(inv.ammo_762) >= ItemRegistry.get_max_qty("ammo_762"):
+				return {"ok": false, "reason": "7.62mm ammo pouch full."}
 
 	var total_kg: float = InventoryCapacity.get_total_weight_kg(inv)
 	var max_kg: float = InventoryCapacity.get_max_carry_weight_kg(inv)
@@ -200,6 +212,27 @@ static func grant_pickup(inv: SurvivalInventory, loot_kind: String, qty_override
 			var qf: int = 2 if q_int == 0 else q_int
 			inv.road_flares += qf
 			msg = "Recovered %d Magnesium Road Flare%s." % [qf, "s" if qf > 1 else ""]
+		"pistol":
+			var had_p: bool = inv.has_pistol
+			inv.has_pistol = true
+			inv.ammo_9mm = mini(120, inv.ammo_9mm + (12 if had_p else 12))
+			msg = "Recovered 9mm Service Pistol (+12 rds)." if not had_p else "Stripped +12 9mm rounds from spare pistol."
+		"rifle":
+			var had_r: bool = inv.has_rifle
+			inv.has_rifle = true
+			inv.ammo_762 = mini(60, inv.ammo_762 + 5)
+			if not had_r and inv.quick_slots.size() > 2 and inv.quick_slots[2] == "ration":
+				inv.quick_slots[2] = "rifle"
+				inv.hotbar_changed.emit()
+			msg = "Recovered 7.62mm Bolt-Action Rifle (+5 rds)." if not had_r else "Stripped +5 7.62mm rounds from spare rifle."
+		"ammo_9mm":
+			var q9: int = 12 if q_int == 0 else q_int
+			inv.ammo_9mm = mini(120, inv.ammo_9mm + q9)
+			msg = "+%d 9mm Parabellum rounds (%d reserve)." % [q9, inv.ammo_9mm]
+		"ammo_762":
+			var q7: int = 5 if q_int == 0 else q_int
+			inv.ammo_762 = mini(60, inv.ammo_762 + q7)
+			msg = "+%d 7.62mm Rifle cartridges (%d reserve)." % [q7, inv.ammo_762]
 
 	if msg != "":
 		SurvivalController.emit_result(inv, true, msg, ItemRegistry.get_sfx(loot_kind, "pickup"))

@@ -396,6 +396,55 @@ func clear_all_beings() -> void:
 	active_beings.clear()
 
 
+## Hitscan ballistic damage routing for Woodland Beings & Blight Tendrils.
+func try_hit_ray(ray_origin_local: Vector3, ray_dir: Vector3, max_dist: float, dmg: float) -> Dictionary:
+	var best_t: float = max_dist
+	var hit_kind: String = ""
+	var hit_idx: int = -1
+	var hit_pos: Vector3 = Vector3.ZERO
+	for i in range(active_beings.size()):
+		var b: Dictionary = active_beings[i]
+		var n := b.get("node") as Node3D
+		if n == null or not is_instance_valid(n): continue
+		var center := n.global_position + Vector3(0.0, 1.15, 0.0)
+		var oc := center - ray_origin_local
+		var t := oc.dot(ray_dir)
+		if t < 0.0 or t > best_t: continue
+		if (oc.length_squared() - t * t) <= 0.62 * 0.62:
+			best_t = t; hit_kind = "being"; hit_idx = i; hit_pos = ray_origin_local + ray_dir * t
+	for j in range(active_tendrils.size()):
+		var tn: Dictionary = active_tendrils[j]
+		var nd := tn.get("node") as Node3D
+		if nd == null or not is_instance_valid(nd): continue
+		var center := nd.global_position + Vector3(0.0, 0.45, 0.0)
+		var oc := center - ray_origin_local
+		var t := oc.dot(ray_dir)
+		if t < 0.0 or t > best_t: continue
+		if (oc.length_squared() - t * t) <= 0.78 * 0.78:
+			best_t = t; hit_kind = "tendril"; hit_idx = j; hit_pos = ray_origin_local + ray_dir * t
+	if hit_kind == "being":
+		var b: Dictionary = active_beings[hit_idx]
+		var hp := float(b.get("stagger_hp", 120.0)) - dmg
+		b["stagger_hp"] = hp
+		var nd := b["node"] as Node3D
+		if hp <= 0.0:
+			if nd != null and is_instance_valid(nd): nd.queue_free()
+			active_beings.remove_at(hit_idx)
+			threat_caption.emit("WOODLAND CONTACT", "Staggered by gunfire — vanished back into the rain fog")
+			return {"hit": true, "killed": true, "dist": best_t, "pos": hit_pos, "target": "Woodland Being"}
+		# Push slightly back away from bullet impact
+		var wp: Vector3 = b["world_pos"]
+		wp += Vector3(ray_dir.x, 0.0, ray_dir.z).normalized() * 0.85
+		b["world_pos"] = wp
+		return {"hit": true, "killed": false, "dist": best_t, "pos": hit_pos, "target": "Woodland Being"}
+	elif hit_kind == "tendril":
+		var tn: Dictionary = active_tendrils[hit_idx]
+		tn["state"] = "recover"
+		tn["timer"] = 0.0
+		return {"hit": true, "killed": false, "dist": best_t, "pos": hit_pos, "target": "Blight Tendril"}
+	return {"hit": false}
+
+
 func get_active_counts() -> Dictionary:
 	return {"tendrils": active_tendrils.size(), "beings": active_beings.size()}
 

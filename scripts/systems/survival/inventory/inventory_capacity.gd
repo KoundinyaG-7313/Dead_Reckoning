@@ -31,6 +31,10 @@ static func get_total_weight_kg(inv: SurvivalInventory) -> float:
 	)
 	if inv.has_compass:
 		kg += ItemRegistry.get_unit_weight("compass")
+	if inv.has_pistol:
+		kg += ItemRegistry.get_unit_weight("pistol")
+	if inv.has_rifle:
+		kg += ItemRegistry.get_unit_weight("rifle")
 	if inv.has_rucksack:
 		kg += (
 			ItemRegistry.get_unit_weight("rucksack")

@@ -45,7 +45,7 @@ static func spawn_posed_body_vignette(parent: Node3D, pos: Vector3, yaw_rad: flo
 			ci.free()
 
 		var outfit: String = String(bv.get("outfit", "camper"))
-		var coat_col := Color(0.20, 0.25, 0.19) if outfit == "ranger" else (Color(0.42, 0.34, 0.16) if outfit == "lineman" else (Color(0.26, 0.30, 0.35) if outfit == "soils" else Color(0.32, 0.20, 0.18)))
+		var coat_col := Color(0.14, 0.17, 0.13) if outfit == "squad" else (Color(0.20, 0.25, 0.19) if outfit == "ranger" else (Color(0.42, 0.34, 0.16) if outfit == "lineman" else (Color(0.26, 0.30, 0.35) if outfit == "soils" else Color(0.32, 0.20, 0.18))))
 		for mi_node in skel.find_children("*", "MeshInstance3D", true, false):
 			var mi := mi_node as MeshInstance3D
 			if mi.mesh == null:
@@ -58,16 +58,19 @@ static func spawn_posed_body_vignette(parent: Node3D, pos: Vector3, yaw_rad: flo
 				var mn := String(mi.name)
 				if mn == "Cloth_jacket":
 					mat.albedo_color = coat_col
-					mat.roughness = 0.72
-				elif mn == "Cloth_jeans":
-					mat.albedo_color = Color(0.18, 0.21, 0.26)
+					mat.roughness = 0.80 if outfit == "squad" else 0.72
+				elif mn == "Cloth_shirt":
+					mat.albedo_color = Color(0.16, 0.17, 0.15) if outfit == "squad" else mat.albedo_color
 					mat.roughness = 0.85
+				elif mn == "Cloth_jeans":
+					mat.albedo_color = Color(0.12, 0.14, 0.12) if outfit == "squad" else Color(0.18, 0.21, 0.26)
+					mat.roughness = 0.86
 				elif mn == "Cloth_boots":
-					mat.albedo_color = Color(0.14, 0.11, 0.09)
-					mat.roughness = 0.65
+					mat.albedo_color = Color(0.08, 0.08, 0.07) if outfit == "squad" else Color(0.14, 0.11, 0.09)
+					mat.roughness = 0.68
 				elif String(mat.resource_name).begins_with("Skin"):
-					mat.albedo_color = Color(0.62, 0.59, 0.56)
-					mat.roughness = 0.78
+					mat.albedo_color = Color(0.50, 0.46, 0.43) if outfit == "squad" else Color(0.62, 0.59, 0.56)
+					mat.roughness = 0.82
 				mi.set_surface_override_material(s, mat)
 
 		SkeletonPoseController.pose_corpse_skeleton(inst, skel, String(bv.get("pose", "collapsed_wall")))

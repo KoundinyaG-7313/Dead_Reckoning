@@ -28,6 +28,24 @@ static func build(root: Node3D, site_id: int, assets: CascadeAssetBank, beacons:
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "vintage_oil_lamp/vintage_oil_lamp.gltf", root, "CampLamp", Vector3(1.1, 0.02, 0.4), Vector3.ZERO, Vector3.ONE * 0.72)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_BASE + "barrel_03/barrel_03.gltf", root, "CampDrum", Vector3(-2.6, 0.0, -1.2), Vector3.ZERO, Vector3.ONE * 1.1)
 
+	# Firearms & Ammunition camp caches (alternating pistol/rifle + guaranteed ammo box)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_BASE + "ammo_box/ammo_box.gltf", root, "CampAmmoBox_%d" % site_id, Vector3(-0.2, 0.72, -2.9), Vector3(0.0, 0.4, 0.0), Vector3.ONE * 1.15)
+	if site_id % 2 == 0:
+		LandmarkCollision.tag_interactable(root, Vector3(-0.2, 0.84, -2.9), Vector3(0.55, 0.35, 0.45), "pickup", "Take 9mm Ammo Box (+12)", {"pickup_id": "camp_ammo9_%d" % site_id, "loot_kind": "ammo_9mm", "linked_visual": "CampAmmoBox_%d" % site_id})
+		AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "bolt_action_rifle_7_62/bolt_action_rifle_7_62.gltf", root, "CampWeapon_%d" % site_id, Vector3(1.5, 0.08, -1.7), Vector3(1.52, -0.55, 0.08), Vector3.ONE * 1.12)
+		LandmarkCollision.tag_interactable(root, Vector3(1.5, 0.22, -1.7), Vector3(0.95, 0.35, 0.35), "pickup", "Recover 7.62mm Bolt-Action Rifle", {"pickup_id": "camp_rifle_%d" % site_id, "loot_kind": "rifle", "linked_visual": "CampWeapon_%d" % site_id})
+	else:
+		LandmarkCollision.tag_interactable(root, Vector3(-0.2, 0.84, -2.9), Vector3(0.55, 0.35, 0.45), "pickup", "Take 7.62mm Ammo Box (+5)", {"pickup_id": "camp_ammo762_%d" % site_id, "loot_kind": "ammo_762", "linked_visual": "CampAmmoBox_%d" % site_id})
+		AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "service_pistol/service_pistol.gltf", root, "CampWeapon_%d" % site_id, Vector3(-0.9, 0.72, -2.6), Vector3(1.52, 0.65, 0.0), Vector3.ONE * 1.25)
+		LandmarkCollision.tag_interactable(root, Vector3(-0.9, 0.82, -2.6), Vector3(0.45, 0.30, 0.45), "pickup", "Recover 9mm Pistol & Mag", {"pickup_id": "camp_pistol_%d" % site_id, "loot_kind": "pistol", "linked_visual": "CampWeapon_%d" % site_id})
+		var cw := root.get_node_or_null("CampWeapon_%d" % site_id)
+		if cw != null:
+			for sub_n in cw.find_children("*", "Node", true, false):
+				var sn := String(sub_n.name).to_lower()
+				if sn.ends_with("_b") or sn.contains("magazine") or sn.contains("bullet"):
+					if sub_n.get_parent() != null: sub_n.get_parent().remove_child(sub_n)
+					sub_n.free()
+
 	if site_id % 2 == 1:
 		var pole := LandmarkGeometry.make_cyl(0.04, 3.8, assets.mat_rusted_iron)
 		pole.position = Vector3(1.1, 1.9, 1.8)

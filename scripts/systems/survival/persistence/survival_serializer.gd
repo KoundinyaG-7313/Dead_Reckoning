@@ -55,6 +55,12 @@ static func export_dict(inv: SurvivalInventory) -> Dictionary:
 		"has_compass": inv.has_compass,
 		"has_utility_knife": inv.has_utility_knife,
 		"has_mechanic_tools": inv.has_mechanic_tools,
+		"has_pistol": inv.has_pistol,
+		"has_rifle": inv.has_rifle,
+		"ammo_9mm": inv.ammo_9mm,
+		"mag_9mm": inv.mag_9mm,
+		"ammo_762": inv.ammo_762,
+		"mag_762": inv.mag_762,
 		"has_radio": inv.has_radio,
 		"has_usgs_map": inv.has_usgs_map,
 		"has_logbook": inv.has_logbook,
@@ -154,6 +160,12 @@ static func apply_dict(inv: SurvivalInventory, ps: Dictionary) -> void:
 	inv.has_compass = _read_bool(ps, "has_compass", inv.has_compass)
 	inv.has_utility_knife = _read_bool(ps, "has_utility_knife", inv.has_utility_knife)
 	inv.has_mechanic_tools = _read_bool(ps, "has_mechanic_tools", inv.has_mechanic_tools)
+	inv.has_pistol = _read_bool(ps, "has_pistol", inv.has_pistol)
+	inv.has_rifle = _read_bool(ps, "has_rifle", inv.has_rifle)
+	inv.ammo_9mm = _read_int(ps, "ammo_9mm", inv.ammo_9mm, 0, 240)
+	inv.mag_9mm = _read_int(ps, "mag_9mm", inv.mag_9mm, 0, 12)
+	inv.ammo_762 = _read_int(ps, "ammo_762", inv.ammo_762, 0, 120)
+	inv.mag_762 = _read_int(ps, "mag_762", inv.mag_762, 0, 5)
 	inv.has_radio = _read_bool(ps, "has_radio", inv.has_radio)
 	inv.has_usgs_map = _read_bool(ps, "has_usgs_map", inv.has_usgs_map)
 	inv.has_logbook = _read_bool(ps, "has_logbook", inv.has_logbook)

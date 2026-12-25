@@ -16,11 +16,11 @@ const MAX_ACTIVE_CARCASSES: int = 3
 
 const SPECIES_CONFIG: Dictionary = {
 	# Real-world PNW dimensions derived from raw GLB AABBs (Wolf_HD/Bear_HD/Stag_HD = 2K PBR rigged CC0)
-	"stag": {"file": "Stag_HD.glb", "scale": 0.88, "radius": 0.48, "speed_walk": 1.35, "speed_run": 6.4, "sfx": "stag_call", "label": "Bull Elk Carcass", "col_size": Vector3(0.95, 0.58, 1.85), "death_y_off": 0.42, "carcass_roll": 1.48},
-	"deer": {"file": "Deer.glb", "scale": 0.32, "radius": 0.35, "speed_walk": 1.15, "speed_run": 6.8, "sfx": "stag_call", "label": "Blacktail Deer Carcass", "col_size": Vector3(0.65, 0.42, 1.25), "death_y_off": 0.03, "carcass_roll": 0.0},
-	"fox":  {"file": "Fox.glb",  "scale": 0.17, "radius": 0.22, "speed_walk": 1.10, "speed_run": 5.6, "sfx": "", "label": "Red Fox Carcass", "col_size": Vector3(0.45, 0.28, 0.85), "death_y_off": 0.01, "carcass_roll": 0.0},
-	"wolf": {"file": "Wolf_HD.glb", "scale": 0.69, "radius": 0.36, "speed_walk": 1.40, "speed_run": 6.6, "sfx": "wolf_howl", "label": "Timber Wolf Carcass", "col_size": Vector3(0.70, 0.42, 1.32), "death_y_off": 0.02, "carcass_roll": 0.0},
-	"bear": {"file": "Bear_HD.glb", "scale": 0.95, "radius": 0.68, "speed_walk": 1.45, "speed_run": 6.2, "sfx": "", "label": "Grizzly Bear Carcass", "col_size": Vector3(1.15, 0.72, 2.15), "death_y_off": 0.02, "carcass_roll": 0.0},
+	"stag": {"file": "Stag_HD.glb", "scale": 0.88, "radius": 0.65, "hp": 110.0, "speed_walk": 1.35, "speed_run": 6.4, "sfx": "stag_call", "label": "Bull Elk Carcass", "col_size": Vector3(0.95, 0.58, 1.85), "death_y_off": 0.42, "carcass_roll": 1.48},
+	"deer": {"file": "Deer.glb", "scale": 0.32, "radius": 0.52, "hp": 60.0, "speed_walk": 1.15, "speed_run": 6.8, "sfx": "stag_call", "label": "Blacktail Deer Carcass", "col_size": Vector3(0.65, 0.42, 1.25), "death_y_off": 0.03, "carcass_roll": 0.0},
+	"fox":  {"file": "Fox.glb",  "scale": 0.17, "radius": 0.38, "hp": 35.0, "speed_walk": 1.10, "speed_run": 5.6, "sfx": "", "label": "Red Fox Carcass", "col_size": Vector3(0.45, 0.28, 0.85), "death_y_off": 0.01, "carcass_roll": 0.0},
+	"wolf": {"file": "Wolf_HD.glb", "scale": 0.69, "radius": 0.55, "hp": 85.0, "speed_walk": 1.40, "speed_run": 6.6, "sfx": "wolf_howl", "label": "Timber Wolf Carcass", "col_size": Vector3(0.70, 0.42, 1.32), "death_y_off": 0.02, "carcass_roll": 0.0},
+	"bear": {"file": "Bear_HD.glb", "scale": 0.95, "radius": 0.95, "hp": 190.0, "speed_walk": 1.45, "speed_run": 6.2, "sfx": "", "label": "Grizzly Bear Carcass", "col_size": Vector3(1.15, 0.72, 2.15), "death_y_off": 0.02, "carcass_roll": 0.0},
 }
 
 const HEALTHY_BIOMES: Array[int] = [
@@ -236,12 +236,16 @@ func _spawn_living_animal(ck: String, wx: float, wz: float, sp: Dictionary, biom
 	_entities[ck] = {
 		"species": species,
 		"is_carcass": false,
+		"hp": float(cfg.get("hp", 80.0)),
+		"max_hp": float(cfg.get("hp", 80.0)),
 		"node": holder,
+		"model": inst,
 		"anim": ap,
 		"world_pos": world_pos,
-		"state": "idle", # idle | walk | flee
+		"state": "idle", # idle | walk | warn | charge | flee
 		"state_timer": rng.randf_range(3.0, 9.0),
 		"call_timer": rng.randf_range(5.0, 14.0),
+		"attack_cd": 0.0,
 		"walk_dir": Vector3.FORWARD.rotated(Vector3.UP, holder.rotation.y),
 	}
 
@@ -383,6 +387,25 @@ func _step_live_animals(delta: float) -> void:
 			_play_loop_anim(ap, "Gallop")
 			st = "flee"
 
+		ent["attack_cd"] = maxf(0.0, float(ent.get("attack_cd", 0.0)) - delta)
+		if st == "charge":
+			var to_p_dir := Vector3(-to_animal.x, 0.0, -to_animal.y).normalized()
+			if to_p_dir.length_squared() > 0.01:
+				var spd_c := float(cfg["speed_run"]) * 1.05
+				wp.x += to_p_dir.x * spd_c * delta
+				wp.z += to_p_dir.z * spd_c * delta
+				wp.y = _sampler.get_height(wp.x, wp.z)
+				ent["world_pos"] = wp
+				holder.position = _origin.world_to_local(wp)
+				holder.rotation.y = lerp_angle(holder.rotation.y, atan2(to_p_dir.x, to_p_dir.z), minf(1.0, 9.0 * delta))
+			_play_loop_anim(ap, "Gallop")
+			if dist < 2.55 and float(ent.get("attack_cd", 0.0)) <= 0.0:
+				ent["attack_cd"] = 2.2
+				if _world != null and _world.inventory != null:
+					_world.inventory.apply_hazard_damage(22.0 if species == "bear" else 14.0, 18.0, 0.0, "%s Attack" % species.capitalize())
+			if dist > 48.0:
+				ent["state"] = "idle"
+			continue
 		ent["state_timer"] = float(ent["state_timer"]) - delta
 		if st == "flee":
 			var spd := float(cfg["speed_run"])
@@ -460,6 +483,91 @@ func _play_loop_anim(ap: AnimationPlayer, suffix: String) -> void:
 		if anim != null:
 			anim.loop_mode = Animation.LOOP_LINEAR
 		ap.play(exact, 0.25)
+
+
+## Hitscan ballistic damage routing for WildlifeSystem. Returns hit metadata dict.
+func try_hit_ray(ray_origin_local: Vector3, ray_dir: Vector3, max_dist: float, dmg: float) -> Dictionary:
+	var best_ck: String = ""
+	var best_t: float = max_dist
+	var best_hit_p: Vector3 = Vector3.ZERO
+	for ck in _entities.keys():
+		var ent: Dictionary = _entities[ck]
+		if bool(ent["is_carcass"]):
+			continue
+		var holder := ent.get("node") as Node3D
+		if holder == null or not is_instance_valid(holder):
+			continue
+		var species := String(ent["species"])
+		var cfg: Dictionary = SPECIES_CONFIG.get(species, {})
+		var rad: float = float(cfg.get("radius", 0.55)) * 1.15
+		var center := holder.global_position + Vector3(0.0, rad * 0.85, 0.0)
+		var oc := center - ray_origin_local
+		var t := oc.dot(ray_dir)
+		if t < 0.0 or t > best_t:
+			continue
+		var perp_sq := oc.length_squared() - t * t
+		if perp_sq <= rad * rad:
+			best_t = t
+			best_ck = String(ck)
+			best_hit_p = ray_origin_local + ray_dir * t
+	if best_ck == "":
+		return {"hit": false}
+	var ent: Dictionary = _entities[best_ck]
+	var hp := float(ent.get("hp", 80.0)) - dmg
+	ent["hp"] = hp
+	var species := String(ent["species"])
+	if hp <= 0.0:
+		_kill_animal_to_carcass(best_ck, ent)
+		return {"hit": true, "killed": true, "dist": best_t, "pos": best_hit_p, "target": species.capitalize()}
+	# Wounded reaction: bears & wolves charge when provoked; prey bolts
+	if species == "bear" or species == "wolf":
+		ent["state"] = "charge"
+		ent["state_timer"] = 12.0
+	else:
+		ent["state"] = "flee"
+		ent["state_timer"] = 9.0
+		ent["walk_dir"] = Vector3(ray_dir.x, 0.0, ray_dir.z).normalized()
+		_play_loop_anim(ent.get("anim") as AnimationPlayer, "Gallop")
+	return {"hit": true, "killed": false, "dist": best_t, "pos": best_hit_p, "target": species.capitalize()}
+
+
+func _kill_animal_to_carcass(ck: String, ent: Dictionary) -> void:
+	ent["is_carcass"] = true
+	var species := String(ent["species"])
+	var cfg: Dictionary = SPECIES_CONFIG.get(species, {})
+	var holder := ent.get("node") as Node3D
+	var inst := ent.get("model") as Node3D
+	var ap := ent.get("anim") as AnimationPlayer
+	var posed_clip := false
+	if ap != null:
+		var death_anim := _find_anim_name(ap, "Death")
+		if death_anim == "": death_anim = _find_anim_name(ap, "death")
+		if death_anim == "": death_anim = _find_anim_name(ap, "lie-down")
+		if death_anim != "":
+			var da := ap.get_animation(death_anim)
+			ap.play(death_anim)
+			ap.seek(maxf(0.0, (da.length if da != null else 1.0) - 0.02), true)
+			ap.stop(true)
+			ap.queue_free()
+			posed_clip = true
+		ent["anim"] = null
+	if inst != null:
+		if not posed_clip:
+			inst.rotation.z = float(cfg.get("carcass_roll", 1.48))
+		inst.position.y = float(cfg.get("death_y_off", 0.02))
+		_apply_fur_material_tuning(inst, true)
+	if holder != null:
+		var csz: Vector3 = cfg.get("col_size", Vector3(0.7, 0.45, 1.3))
+		var sb := StaticBody3D.new()
+		sb.position = Vector3(0.0, csz.y * 0.5, 0.0)
+		sb.set_meta("interact_type", "carcass_inspect")
+		sb.set_meta("interact_label", "Inspect %s" % String(cfg.get("label", "Carcass")))
+		sb.set_meta("pickup_id", "killed_%s_%s" % [species, ck])
+		sb.set_meta("obs_text", "Downed by gunfire. Thick coat steaming in the cold Cascade rain.")
+		sb.set_meta("carcass_title", String(cfg.get("label", "CARCASS")).to_upper())
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new(); bs.size = csz
+		cs.shape = bs; sb.add_child(cs); holder.add_child(sb)
 
 
 ## Helper used by automated verification scripts to spawn/verify wildlife & carcass directly

@@ -25,6 +25,8 @@ const HELD_MODEL_SPECS: Dictionary = {
 	"battery": {"path": "res://assets/models/props/ammo_box/ammo_box.gltf", "size": 0.14, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.15, 0.3, 0.0), "off_3p": Vector3(0.0, 0.02, 0.02)},
 	"usgs_map": {"path": "res://assets/models/props_hd/clipboard/clipboard.gltf", "size": 0.24, "rot_3p": Vector3(0.35, 0.0, 0.0), "rot_fp": Vector3(0.50, 0.0, 0.0), "off_3p": Vector3(0.0, 0.03, 0.04)},
 	"logbook": {"path": "res://assets/models/props_hd/clipboard/clipboard.gltf", "size": 0.22, "rot_3p": Vector3(0.35, 0.0, 0.0), "rot_fp": Vector3(0.50, 0.0, 0.0), "off_3p": Vector3(0.0, 0.03, 0.04)},
+	"pistol": {"path": "res://assets/models/props_hd/service_pistol/service_pistol.gltf", "size": 0.24, "rot_3p": Vector3(0.0, -PI * 0.5, 0.0), "rot_fp": Vector3(0.02, PI * 0.5, 0.0), "off_3p": Vector3(0.0, 0.02, 0.08)},
+	"rifle": {"path": "res://assets/models/props_hd/bolt_action_rifle_7_62/bolt_action_rifle_7_62.gltf", "size": 0.96, "rot_3p": Vector3(0.0, -PI * 0.5, 0.0), "rot_fp": Vector3(0.02, PI * 0.5, 0.0), "off_3p": Vector3(0.0, 0.03, 0.14)},
 }
 
 static var _held_scene_cache: Dictionary = {}
@@ -319,6 +321,13 @@ static func build_held_item_mesh(item_id: String, for_first_person: bool = false
 		return null
 
 	_strip_physics_nodes(inst)
+	if item_id == "pistol":
+		for sub_n in inst.find_children("*", "Node", true, false):
+			var sn := String(sub_n.name).to_lower()
+			if sn.ends_with("_b") or sn.contains("magazine") or sn.contains("bullet"):
+				if sub_n.get_parent() != null:
+					sub_n.get_parent().remove_child(sub_n)
+				sub_n.free()
 
 	# Wrap in a pivot so hierarchical glTF child transforms are centered accurately in the palm
 	var pivot := Node3D.new()

@@ -480,7 +480,7 @@ func _build_new_game_page(parent: Control) -> Control:
 	s_row.add_child(rnd_b)
 
 	_skip_cold_open_chk = CheckButton.new()
-	_skip_cold_open_chk.text = "SKIP VAN CRASH SEQUENCE (START OUTSIDE AT KM 0)"
+	_skip_cold_open_chk.text = "SKIP CONVOY CRASH CINEMATIC (START OUTSIDE AT KM 0)"
 	_skip_cold_open_chk.button_pressed = false
 	vb.add_child(_skip_cold_open_chk)
 
