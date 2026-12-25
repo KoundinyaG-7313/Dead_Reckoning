@@ -49,8 +49,8 @@ func _init(p_seed: int = 4041994, p_world_size: float = WorldBlueprint.WORLD_SIZ
 		"date": "SAT, OCT 24, 1998",
 		"time": "17:42",
 		"weather": "HEAVY RAIN",
-		"title": "DETOUR SHORTCUT CRASH — KM 0",
-		"body": "Watch crystal cracked at 17:42. HAMMER-1 took the downed line across Km 0 and rolled off the shoulder — Miller, Reyes, and Chen didn't make it.\n\nOnly survivor of Recon Element HAMMER-1 sent to inspect the Sector 04 facility. VHF cracked open on 148.42 MHz with one dull click — carrier pulse only, zero dispatch reply.\n\nNeed to salvage the cargo bay gear, check bearings, get shelter heat running, and bring three valley relays online toward Station HF-01."
+		"title": "KM 0 ROLLOVER — HAMMER-1",
+		"body": "Watch crystal cracked at 17:42. Two minutes earlier, Sgt. Cal Miller signed off Yakima roll-call on 148.42 MHz — then our cab speaker answered back with one dull click instead of two. Then the downed line whipped across the bumper.\n\nCpl. Elena Reyes, Spc. Tomas Chen, and Sgt. Miller are gone. I'm the last one walking.\n\nDistrict 4 feels wrong. Need to strip what's left in the troop bay, keep warm, and trace why a dead valley kept answering Yakima's checks. Three ridge repeaters feed Station HF-01 in the north bowl — or I find a way back out over the mountain gate."
 	})
 
 

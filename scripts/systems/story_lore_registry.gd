@@ -3,8 +3,8 @@ extends RefCounted
 
 ## Environmental Storytelling Registry.
 ## Anchors 20 authored documents (Km 0 + Act I / II / III radial rings) and 6 sparse
-## body vignettes onto the real 1968-1998 timeline locked in Docs/STORY_BIBLE.md.
-## Unit-4's own logbook observations strictly record direct physical evidence only.
+## body vignettes along the unified 1962-1998 timeline for Recon Squad HAMMER-1.
+## Cpl. D. Vance's observations record direct physical evidence only.
 
 const ACT_I_MAX_M: float = 7000.0
 const ACT_II_MAX_M: float = 15000.0
@@ -13,18 +13,18 @@ const DOCUMENTS: Dictionary = {
 	# KM 0: MILITARY CONVOY CRASH SCENE
 	"doc_unit4_workorder": {
 		"act": 1,
-		"title": "OPORD #98-412 · TASK FORCE HAMMER-1 RECON",
+		"title": "OPORD #98-412 · HAMMER-1 VERIFICATION",
 		"author": "Sector Command Yakima",
-		"date": "SAT, OCT 24, 1998 · 19:30",
-		"medium": "BLOOD-STAINED TACTICAL CLIPBOARD",
+		"date": "SAT, OCT 24, 1998 · 16:05",
+		"medium": "RAIN-SOAKED TACTICAL CLIPBOARD",
 		"category": "log",
 		"pin_label": "OPORD #98-412",
 		"reveals_hf": false,
-		"unit4_obs": "Recovered beside Spc. Chen's rig outside our overturned armored transport. Routing authorization is missing a command signature. Four-man squad sent blind into a blackout zone.",
-		"body": "[b]CASCADE SECTOR 04 · CONTAINMENT RECON ORDER[/b]\nUNIT: Squad Hammer-1 (4x Personnel, Armored Transport)\nROUTE: Highway 9 Exclusion Corridor — Mileposts 0 to 12\nMISSION: Establish contact with District 4 Relay Station, confirm generator power status, report any biological anomaly.\n\n[i][Printed footer, faded ink:][/i]\nROE: Defensive fire authorized against hostile wildlife or unidentified threats. Preserve ammunition.\n\n[color=#5c4b3b][COMMAND SIGNATURE: BLANK  ·  EXTRACTION WINDOW: UNCONFIRMED][/color]"
+		"unit4_obs": "Pulled from Chen's spilled map case beside our overturned truck. Command recycled an unsigned 1996 clearance slip and stamped today's date over the bottom line. They didn't know District 4 had already evacuated — or they knew, and sent us anyway.",
+		"body": "[b]CASCADE SECTOR 04 · RECON & ROLL-CALL VERIFICATION[/b]\nUNIT: HAMMER-1 (Sgt. C. Miller, Cpl. E. Reyes, Cpl. D. Vance, Spc. T. Chen)\nROUTE: Highway 9 Exclusion Corridor — Mileposts 0 to 12\nMISSION: Verify automated check-in replies logged nightly on 148.42 MHz from District 4 Relay Grid. Inspect Station HF-01 status if repeaters show live carrier.\n\n[i][Stamped footer, blurred rain ink:][/i]\nROE: Defensive fire authorized. Preserve 7.62mm stock. Two-click handset discipline mandatory.\n\n[color=#5c4b3b][AUTH: BLANK  ·  PRIOR ELEMENT DISPATCHED: HAMMER-0 (NO RETURN LOG)][/color]"
 	},
 
-	# ACT I (< 7 KM): PULLOUT, OUTWARD BARRICADES & MINDLESS BLIGHT
+	# ACT I (< 7 KM): THE LIE, OUTWARD BARRICADES & PURPOSEFUL SHUTDOWN
 	"doc_hollis_evac": {
 		"act": 1,
 		"title": "USFS DIRECTIVE 98-104 · DISTRICT 4 PULLOUT",
@@ -34,8 +34,8 @@ const DOCUMENTS: Dictionary = {
 		"category": "log",
 		"pin_label": "EVAC ORDER [OCT 18]",
 		"reveals_hf": false,
-		"unit4_obs": "Outpost desk cleared in a hurry. Closure bulletin is dated six days before my Highway 9 work order was even typed.",
-		"body": "[b]U.S. FOREST SERVICE · CASCADE DISTRICT 4[/b]\nTO: All Gate Watch, Trail & Timber Crew\n\nEffective 18:00 PDT gates 01–10 move to sulfur-blight lockdown; final inner sweep convoy exits Monday evening before padlocks and chains are welded shut. Proceed to Helipad Clearing or North Highway exit. Leave stove flues shut and rack 7.62mm rifles unloaded.\n\n[i][Handwritten red grease-pencil margin, neat block print:][/i]\nRadio SOP Reminder: Regional dispatch ALWAYS keys handset twice (*click-click*) before voice traffic. Do not copy single-click ghosts on 148.42 MHz."
+		"unit4_obs": "The whole valley was ordered welded shut six days before Yakima typed our roll-call order. Whoever kept signing off nightly checks for District 4 wasn't Chief Hollis.",
+		"body": "[b]U.S. FOREST SERVICE · CASCADE DISTRICT 4[/b]\nTO: All Gate Watch, Lookout & Timber Personnel\n\nEffective 18:00 PDT gates 01–10 seal for sulfur-fault lockdown. Drain all relay diesel drums and pull spark plugs before clearing Highway 9 — repeaters must NOT stay powered overnight. Rack 7.62mm rifles dry.\n\n[i][Neat red grease-pencil margin:][/i]\nRoll-call rule: District 4 & Yakima ALWAYS double-key (*click-click*) before voice. Never acknowledge a single dull click on 148.42 MHz. Leave no names on open bands."
 	},
 	"doc_quarantine_gate": {
 		"act": 1,
@@ -46,8 +46,8 @@ const DOCUMENTS: Dictionary = {
 		"category": "warning",
 		"pin_label": "GATE DRAGGED OUTWARD",
 		"reveals_hf": false,
-		"unit4_obs": "Scrapes in wet asphalt under the concrete Jersey barrier run toward the outer highway, not into the valley. Detour horses at Km 0 were smashed the same way.",
-		"body": "22:30 (Mon) — Welded final perimeter gate chain per Hollis order after Convoy #2 cleared northbound.\n00:15 — Heard gravel crunching *inside* the valley fog — sounded like a heavy forestry truck dragging chains toward our barricade.\n00:40 — Stepped out with shotgun; fog light only caught four-ton concrete blocks slid four feet sideways across wet tarmac toward Highway 9.\n\nLeaving key tag on gantry hook and heading uphill on foot. Radio keeps clicking once every forty seconds."
+		"unit4_obs": "Gouges in the wet asphalt under the Jersey barrier run OUT toward Highway 9 — not in from the highway. Something inside tested the seal after the convoy left.",
+		"body": "22:30 (Mon) — Welded final perimeter chain per Hollis order once Convoy #2 cleared northbound.\n00:15 — Heard gravel shift *inside* the fog wall, slow and rhythmic, like a winch chain paying out.\n00:40 — Stepped out with shotgun. Floodlight caught four-ton concrete blocks slid four feet sideways across wet tarmac toward the outer road.\n\nHeading uphill on foot before morning. My belt radio clicked once at 00:42 and read back my own shift number in Hollis's voice."
 	},
 	"doc_worksite_sawmill": {
 		"act": 1,
@@ -58,8 +58,8 @@ const DOCUMENTS: Dictionary = {
 		"category": "log",
 		"pin_label": "TIMBER WORKSITE CACHE",
 		"reveals_hf": false,
-		"unit4_obs": "Spare generator plugs and diesel cans were hauled behind the yarder sled before the crew pulled out. Dry canvas wrap still tight.",
-		"body": "Shutdown checklist ahead of dry storm front:\n- Skidder & yarder tanks siphoned into 5L jerrycans for Hollis's relay shutdown run.\n- Spark plugs bagged in dry oiled canvas.\n- Sulfur rot already ate through south culvert sill in 48 hours.\n\nIf you're reading this looking for generator juice, check timber crates north of the landing."
+		"unit4_obs": "They didn't run out of fuel — Briggs deliberately drained every relay skidder to keep the towers dark. Still left dry plugs and 5L cans wrapped tight behind the landing.",
+		"body": "Shutdown tally ahead of storm lockdown:\n- Drained all ridge repeaters down to dry tanks on Hollis's direct word: 'Do not leave a watt on the horns.'\n- Bagged spare ignition plugs in oiled canvas.\n- Sulfur rot ate through south culvert timbers in under two days.\n\nIf you're crazy enough to need juice out here, look behind the north timber sled. Just think twice before lighting a horn."
 	},
 	"doc_lind_cores": {
 		"act": 1,
@@ -70,8 +70,8 @@ const DOCUMENTS: Dictionary = {
 		"category": "log",
 		"pin_label": "FAULT BLIGHT ASSAY",
 		"reveals_hf": false,
-		"unit4_obs": "Core crates stand open against the culvert headwall. Vacuum foil rations inside the lid weren't touched, though sixteen glass sample vials are standing upright in descending height order on the gravel.",
-		"body": "[b]CASCADE BASIN SOIL & MYCORRHIZAL LOG[/b]\nBorehole depth 18m above Sulfur Ravine fissure.\n\nConclusion #1: White/ochre fungal bloom travels strictly along hydrothermal fault brine. Dies rapidly above 35C dry stove ash or clean woodsmoke.\nConclusion #2: [i]Chalk Stands[/i] (Pale Bonewood) predate this month's tremors — core compression shows first ring scar in 1984, spiking sharply in 1988–89.\n\n[i][Pencil postscript, cramped:][/i]\nSomething tall pried the galvanized crate latches last night. Ate zero MREs. Left sixteen sample vials standing upright in height order on the gravel."
+		"unit4_obs": "Core crates sit open against the culvert. Foil rations inside weren't touched, though sixteen glass sample vials stand upright in exact descending height order across the gravel.",
+		"body": "[b]CASCADE BASIN SOIL & MYCORRHIZAL LOG[/b]\nBorehole depth 18m above Sulfur Ravine fissure.\n\nConclusion #1: Ochre tendril blight follows hydrothermal fault brine and retreats fast from dry woodsmoke, stove ash, and road flares.\nConclusion #2: Pale Bonewood stands predate this autumn's quakes — core scars start in 1984 and peak sharply in 1988–89.\n\n[i][Cramped pencil postscript:][/i]\nSomething pried the steel crate latches without bending them. Ignored every ration pack. Lined sixteen vials upright by height on the road gravel."
 	},
 	"doc_hunter_note": {
 		"act": 1,
@@ -82,8 +82,8 @@ const DOCUMENTS: Dictionary = {
 		"category": "log",
 		"pin_label": "SILENT RIDGE STAND",
 		"reveals_hf": false,
-		"unit4_obs": "Brass .30-06 cartridges sit unfired inside the dry tin next to a compass bezel with a cracked glass face.",
-		"body": "Followed a six-point bull down off the ridge until the green pines turned bone-white.\n\nNo bugling, no jays, no wind rattle — just dead timber white as chalk. Two elk tracks stopped mid-stride in clean mud, turned 180, and bolted back uphill past me at dusk.\n\nCompass pointed straight south when I knew sunset was on my left shoulder. Packing stove out at first light."
+		"unit4_obs": "Unfired .30-06 brass sits neatly in a dry tin beside a cracked pocket compass bezel. Its glass shattered right across north.",
+		"body": "Tracked a six-point bull off the west ridge until the firs turned chalk-white.\n\nWind died flat. No jays, no squirrels, no creek echo — just dead bone-white trunks. Two fresh elk tracks stopped cold in soft mud, spun 180, and tore straight uphill past my blind without making a sound.\n\nEven my backup compass swung south while the red sun sat right on my left cheek."
 	},
 	"doc_green_sanctuary": {
 		"act": 1,
@@ -94,11 +94,11 @@ const DOCUMENTS: Dictionary = {
 		"category": "log",
 		"pin_label": "GREEN ISLAND REFUGE",
 		"reveals_hf": false,
-		"unit4_obs": "Woodstove flue draws clean here, and pine needles outside are still bright sap-green. Jays audible in the upper canopy.",
-		"body": "Marked every healthy Green Island refuge on District quads.\n\nCold mountain spring keeps the rot fungus back; chimney smoke clears sulfur spores from wool in twenty minutes. Rest here if storms roll in, boil snowpack, and patch wet layers before crossing any chalk stands."
+		"unit4_obs": "Woodstove draws cleanly here and the needles outside are still deep sap-green. Real birds moving overhead — first normal woods I've heard since Km 0.",
+		"body": "Flagged every untouched Green Island cabin on District quads.\n\nCold mountain spring water pushes sulfur blight back; dry chimney smoke clears spore dust out of wool in twenty minutes. Rest inside when the wind turns dead calm, boil meltwater, and patch worn boots before pushing into any chalk stands."
 	},
 
-	# ACT II (7-15 KM): IMPOSSIBLE RADIO, 1989/1998 MIRROR & FALSE STROBES
+	# ACT II (7-15 KM): PERSONAL MIMICRY, HAMMER-0 & SPLICED SQUAD AUDIO
 	"doc_hollis_flagging": {
 		"act": 2,
 		"title": "RANGER SHIFT LEDGER · PAGE 14 [TORN BOTTOM]",
@@ -108,8 +108,8 @@ const DOCUMENTS: Dictionary = {
 		"category": "warning",
 		"pin_label": "MOVED TRAIL TAPE",
 		"reveals_hf": false,
-		"unit4_obs": "Bottom third of page ripped clean along the perforation. Boots on the porch are lined up in neat pairs, toes facing out toward the hemlock stand.",
-		"body": "20:10 — Trail crew swears nobody went east of Milepost 4 today, yet all twelve orange flagging ribbons on Switchback C were untied and re-hung leading straight toward the dry sinkhole rim.\n\n20:45 — Thought it was panicking campers until Garza checked the tape and pointed out the ribbons are tied eight feet up the trunks. Above elk reach.\n\n[i][Shaky graphite pencil replaces fountain ink:][/i]\n21:05 — Heard someone whistling my morning muster tune across the creek. Three times, exact pitch. Nobody out there holds a torch.\n\n[color=#a8382e][LOWER HALF OF PAGE TORN AWAY][/color]"
+		"unit4_obs": "Bottom third ripped clean along the perforation. Two forestry boots sit neatly side by side on the porch step, toes lined up flush toward the hemlock edge.",
+		"body": "20:10 — Nobody left east of Milepost 4 today, yet every orange flagging strip along Switchback C was untied and re-hung leading straight toward the dry sinkhole rim.\n\n20:45 — Garza shined his mag-lite up and froze. The ribbons are knotted eight feet off the ground. Above elk reach.\n\n[i][Shaky graphite replaces fountain ink:][/i]\n21:05 — Heard someone whistling my own morning muster tune across the creek. Three slow notes. Nobody out there carries a torch.\n\n[color=#a8382e][LOWER HALF OF PAGE TORN AWAY][/color]"
 	},
 	"doc_kowalski_carrier": {
 		"act": 2,
@@ -120,8 +120,8 @@ const DOCUMENTS: Dictionary = {
 		"category": "warning",
 		"pin_label": "UNPOWERED CARRIER",
 		"reveals_hf": false,
-		"unit4_obs": "Coax patch cable inside the relay housing wasn't burned or chewed — someone unscrewed the BNC collar by hand and coiled the lead neatly under the stool.",
-		"body": "[b]CASCADE TELECOM · RELAY INSPECTION[/b]\nSITE STATUS: Generator cold. Diesel drained to 0L. Both spark plugs pulled and pocketed.\n\nFAULT NOTE: District 4 FCC grid steps in 50 kHz channels (148.20..151.85). Yet with breaker open and battery rack disconnected, scope reads clean carrier spiking off-grid at [b]148.42 MHz[/b] (+20 kHz above Ch. 5). Signal originates *inside* the valley bowl.\n\n[i][Margin note in grease pencil:][/i]\nUnplugged booth handset before locking up. Voices coming through the dead speaker don't breathe between sentences."
+		"unit4_obs": "The BNC coax collar inside this cabinet wasn't sheared or melted — someone unscrewed it by hand and coiled the shield wire in a tight spiral beneath the operator stool.",
+		"body": "[b]CASCADE TELECOM · RELAY INSPECTION[/b]\nSITE STATUS: Generator cold. Tank drained dry. Spark plugs pulled and sealed.\n\nFAULT NOTE: District 4 FCC grid uses 50 kHz steps (148.20..151.85). Yet with breaker open and battery rack dropped, my scope reads a sharp off-grid carrier at [b]148.42 MHz[/b]. Originating *inside* the valley bowl.\n\n[i][Margin note, grease pencil:][/i]\nIt learned Hollis's double-click gap wrong. Always waits a beat too long — and whoever answered me just read back a line Sgt. Miller won't even say until Saturday."
 	},
 	"doc_lind_carcass": {
 		"act": 2,
@@ -132,32 +132,32 @@ const DOCUMENTS: Dictionary = {
 		"category": "warning",
 		"pin_label": "UNTOUCHED KILLS",
 		"reveals_hf": false,
-		"unit4_obs": "Thermometer in the canvas pouch reads +2.5C. Soil nearby shows normal damp forest moss — no yellow sulfur crust.",
-		"body": "Two mature blacktail deer and one timber wolf found 90m west of Healthy Green Island #4.\n\nNo fungal hyphae in lungs. No gunshots, no broken necks, no bite wounds. Most troubling: not a single raven, coyote, or carrion beetle has touched any of the three carcasses after ~30 hours at +3C.\n\nDon't know what killed them, and I don't know what keeps scavengers off fresh meat, except it isn't the fault blight."
+		"unit4_obs": "Pocket thermometer reads +2.5C. Soil underneath is normal damp moss — zero sulfur crust, zero claw marks, zero scavengers.",
+		"body": "Two blacktail deer and one timber wolf lying 90m west of Green Island #4.\n\nNo fungal hyphae in lungs. No gunshots, no bite wounds, no broken ribs. Worst part: after ~30 hours at +3C, not a single raven, coyote, or beetle has come near fresh meat.\n\nWhatever walks these ridgelines doesn't eat. It clears the noise out of the woods so it can listen."
 	},
 	"doc_helo_decoy": {
 		"act": 2,
-		"title": "FLIGHT MANIFEST & STROBE BEARINGS · HELO 6B",
-		"author": "Pilot R. Miller / Air Support",
+		"title": "FLIGHT MANIFEST & STROBE LOG · HELO 6B",
+		"author": "Pilot R. Novak / Air Support",
 		"date": "MON, OCT 19, 1998 · 19:52",
 		"medium": "WEATHERPROOF KNEEBOARD SHEET",
 		"category": "warning",
 		"pin_label": "FALSE STROBE CAMP",
 		"reveals_hf": false,
-		"unit4_obs": "Battery pack wired to the red tent strobe shows zero forestry stamp — spliced from scavenged truck alternator wire.",
-		"body": "[b]AIR SUPPORT LOG — HELO 6B (BELL 206)[/b]\n19:15 — Inbound from Yakima under low 400ft ceiling to extract District 4 from Outpost Helipad.\n19:38 — Visual on red emergency strobe 2.4km off-bearing inside clearcut basin. Keyed 148.42 twice; received single dull click.\n19:46 — Descending through mist toward strobe.\n\n[i][Handwritten beneath smeared rotor-oil thumbprint:][/i]\nStrobe isn't Hollis's LZ. Wires lead straight down into old logging sump. Rotor ice or—"
+		"unit4_obs": "The battery driving this red decoy strobe carries no USFS stamp — it's wired off a sheared truck alternator harness identical to HAMMER-1's.",
+		"body": "[b]AIR SUPPORT LOG — HELO 6B (BELL 206)[/b]\n19:15 — Inbound from Yakima under 400ft ceiling to pull District 4 off Outpost Helipad.\n19:38 — Visual on red strobe 2.4km off-bearing inside clearcut basin. Keyed 148.42 twice; received one dull click.\n19:46 — Dropping through fog toward strobe.\n\n[i][Handwritten beneath smeared rotor oil:][/i]\nNot Hollis's LZ. Wires lead straight down into old drainage sump. Waiting for voice confirmation — they just gave me my own tail number before I called it—"
 	},
 	"doc_evac_tent": {
 		"act": 2,
-		"title": "CAMPER / EVACUEE TALLY SHEET [HALF BURNED]",
+		"title": "HAMMER-0 / EVACUEE TALLY [HALF BURNED]",
 		"author": "Trail Crew Lead J. Mercer",
 		"date": "MON, OCT 19, 1998 · 22:15",
 		"medium": "CHARRED NOTEBOOK BEHIND FIRE PIT",
 		"category": "body",
-		"pin_label": "EVAC CAMP · CUT LINES",
+		"pin_label": "CUT GUY-LINES",
 		"reveals_hf": false,
-		"unit4_obs": "Leeward guy-lines on both expedition tents weren't snapped by storm gusts — clean angled knife cuts six inches above the stakes.",
-		"body": "Eight hikers/surveyors accounted for at Camp Basin by 18:00. Fog rolled up the creek too thick to follow road markers.\n\n21:40 — Someone out in the rain called 'District Four — follow the flare south' in a flat monotone voice. Never stepped into lantern light.\n22:00 — Half the crew unzipped the rear flap and walked after the voice without boots on. Trying to hold fire with two flares left."
+		"unit4_obs": "Leeward guy-lines on both tents weren't snapped by storm gusts — clean angled knife cuts six inches above every stake. Half the camp left their boots neatly unzipped inside.",
+		"body": "Eight hikers and two advance recon troopers (HAMMER-0) sheltered at Camp Basin by 18:00.\n\n21:40 — Voice out past the flare ring called 'Reyes — Chen — roll-call check' flat and calm. I checked the roster twice. Nobody named Reyes or Chen was on my sheet.\n22:00 — Both troopers walked out into the mist without coats after one single click on their handheld. Holding fire with two flares left."
 	},
 	"doc_becker_1989": {
 		"act": 2,
@@ -168,8 +168,8 @@ const DOCUMENTS: Dictionary = {
 		"category": "log",
 		"pin_label": "1989 LOOKOUT FILE",
 		"reveals_hf": false,
-		"unit4_obs": "Pages from November 15 onward are blank. Stove ash inside the cast-iron firebox was packed cold and dry — no rainwater got down the chimney.",
-		"body": "01:30 — Barometer plunged below 29.10. Wind dead calm. Could hear quarry echoes below though timber mill closed in August.\n03:00 — Counted four figures standing motionless past the lower clearing gate, tall as pine saplings. No flashlights.\n04:10 — They started tapping the steel lookout guy-wires in threes. Setting my boots by the south hatch to step out and tell whoever's playing tricks to pack off before frost.\n\n[i][Final notation added by District Search Chief, Fri, Nov 17, 1989:][/i]\nFound stove warm, wool cap on rail, Becker's boots beside hatch facing south. Six inches of fresh powder around tower piers — zero outgoing tracks."
+		"unit4_obs": "Every page past November 15 is blank. Ash inside the cast-iron stove stayed dry and cold — chimney flue never let rain in.",
+		"body": "01:30 — Barometer dropped below 29.10. Wind stopped dead. Faint turbine hum rising out of the north quarry even though logging closed in August.\n03:00 — Counted four figures standing motionless past the lower clearing gate, narrow and tall as young cedars. No lights.\n04:10 — They tapped the steel guy-wires in slow threes. Leaving my boots inside the hatch to step down and run whoever's out there off before frost.\n\n[i][District Search Chief addendum, Nov 17, 1989:][/i]\nStove still warm. Wool cap folded on rail. Boots lined beside south hatch facing outward. Six inches of untouched snow around all four piers — zero outgoing prints."
 	},
 	"doc_nolan_1998": {
 		"act": 2,
@@ -180,8 +180,8 @@ const DOCUMENTS: Dictionary = {
 		"category": "warning",
 		"pin_label": "1998 LOOKOUT ECHO",
 		"reveals_hf": false,
-		"unit4_obs": "Tucked inside the laminated copy of Becker's 1989 entry. Below the ladder, a wool cap sits neatly folded beside two unlaced boots.",
-		"body": "00:30 — No moon tonight. Rain stopped flat, wind went dead off the ridge.\n01:05 — Checked the lower clearing with binoculars after steel guy-wires vibrated three times in a row. Three slow taps, quiet, three slow taps.\n01:40 — Left stove banked and radio dark after 148.42 clicked once on its own. Stepping down to check the anchor pin before the frost locks it."
+		"unit4_obs": "Folded directly inside Becker's 1989 ledger. Below the ladder, a wool cap sits neatly centered between two unlaced leather boots.",
+		"body": "00:30 — New moon. Rain cut clean off; wind dropped flat off the ridge.\n01:05 — Guy-wires rang three slow taps, paused, rang three slow taps again.\n01:40 — Banked the stove after 148.42 clicked once by itself and played back my wife's Tuesday phone greeting without breath between words. Stepping down to check the anchor pin."
 	},
 	"doc_tunnel_survey": {
 		"act": 2,
@@ -190,13 +190,13 @@ const DOCUMENTS: Dictionary = {
 		"date": "FRI, AUG 09, 1968",
 		"medium": "PLASTIC SLEEVE IN CULVERT BOX",
 		"category": "log",
-		"pin_label": "GEOMAGNETIC BOREHOLE",
+		"pin_label": "TELLURIC BOREHOLE",
 		"reveals_hf": false,
-		"unit4_obs": "My lensatic compass needle swings 32 degrees east as soon as I crouch beside the culvert steel grate.",
-		"body": "[b]CASCADE FAULT INSTRUMENTATION — BOREHOLE GROUP B (GEO-68-14)[/b]\nMagnetic compass deflection peaks +/-38 deg within 200m of sulfur conduits — NOT magnetite ore. Appears tied to deep basalt strain conductivity.\n\n[i][Typed addendum stamped INTERNAL:][/i]\nNight crew pulled from Rail Bore #3 after reporting rhythmic acoustic tones rising up vertical vent pipes 30 minutes prior to fog bank formation."
+		"unit4_obs": "My compass needle swings 32 degrees east the instant I crouch near the culvert steel grate.",
+		"body": "[b]CASCADE FAULT INSTRUMENTATION — BOREHOLE GROUP B (GEO-68-14)[/b]\nMagnetic deflection peaks +/-38 deg within 200m of sulfur conduits — NOT iron ore. Matches deep-basalt telluric conductivity.\n\n[i][Typed INTERNAL addendum:][/i]\nNight crew pulled from Rail Bore #3 after logging rhythmic low-frequency resonance ascending vent pipes 30 minutes before dense fog formation. Project rolled into Station HF-01 (1962 basin)."
 	},
 
-	# ACT III (> 15 KM & HF-01): FULL RECONTEXTUALIZATION
+	# ACT III (> 15 KM & HF-01): THE THIRD CLICK & CLOSED-LOOP PARABOLA
 	"doc_kowalski_tape_b": {
 		"act": 3,
 		"title": "CASSETTE SIDE-B J-CARD · SPLICED CADENCE",
@@ -206,8 +206,8 @@ const DOCUMENTS: Dictionary = {
 		"category": "triangulation",
 		"pin_label": "SPLICED TAPE 148.42",
 		"reveals_hf": false,
-		"unit4_obs": "Taped beside a dead dictation spool. Magnetic tape was spooled out flat on the table and cut clean every three inches with no scissors nearby.",
-		"body": "[b]TAPE LOG — OCT 19/20 MONITOR (148.42 MHz)[/b]\nRewound Yakima trunk backup from Mon 19:15 before north crest iced out.\n\nSgt. Cal Halvorsen says 'North Switchback' with the same wet static pop at 19:12 Monday. At 18:05 tonight, 148.42 played that exact word glued onto Sunday's pullout line — zero inhale, zero handset release, zero double-click.\n\n[i][Red grease underline:][/i]\nWhatever is keying 148.42 only owns pieces of Monday's tape. It didn't know we shut down."
+		"unit4_obs": "Magnetic spool unwound flat across the table and cut cleanly every three inches — no blade anywhere in the shack. The last four seconds on side B match Sgt. Miller's 17:40 cab check-in word for word.",
+		"body": "[b]TAPE LOG — OCT 19/20 MONITOR (148.42 MHz)[/b]\nRewound Yakima trunk backup from Mon 19:15 before north crest iced shut.\n\nIt doesn't speak. It splices syllables from old calls and tests what makes a squad drive deeper into the bowl — a dead guard's muster, a decoy strobe, an unconfirmed evac window.\n\n[i][Red grease underline:][/i]\nNotice how every call only had one click before? Tonight it almost nailed the second click. If it learns the double-click, Yakima won't ever tell us apart from the valley again."
 	},
 	"doc_kowalski_parabolic": {
 		"act": 3,
@@ -216,10 +216,10 @@ const DOCUMENTS: Dictionary = {
 		"date": "TUE, OCT 20, 1998 · 14:40",
 		"medium": "GRAPH PAPER TEAR-SHEET",
 		"category": "triangulation",
-		"pin_label": "PARABOLIC BEARING",
+		"pin_label": "CLOSED-LOOP HORNS",
 		"reveals_hf": true,
-		"unit4_obs": "Graph bearings trace three valley ridge repeaters intersecting inside the northern sulfur bowl instead of pointing out toward Highway 9.",
-		"body": "Check azimuths before shutting down north feeder:\n- Ridge Lattice -> 014 deg\n- Cliff Dish -> 322 deg\n- Bunkered Repeater -> 248 deg\n\nAll three horns focus DEAD CENTER down into the old 1962 concrete basin (USGS Station HF-01), NOT over the Cascade crest toward Yakima Air Guard.\n\nPulling plugs on the way north. Hope Hollis already pulled the HF bunker fuse."
+		"unit4_obs": "All three valley relay azimuths intersect dead center inside the northern concrete bowl — not out over the Cascade crest toward Yakima Air Guard.",
+		"body": "Check horn azimuths before pulling north feeder:\n- Ridge Lattice -> 014 deg\n- Cliff Dish -> 322 deg\n- Bunkered Repeater -> 248 deg\n\nThose three towers aren't pointed at Yakima. They're aimed straight back down into the 1962 basin (Station HF-01) — a closed-loop parabolic amplifier fed by basalt strain.\n\nIf someone lights all three horns, they aren't calling rescue. They're turning the bowl on."
 	},
 	"doc_hf_decomm": {
 		"act": 3,
@@ -228,10 +228,10 @@ const DOCUMENTS: Dictionary = {
 		"date": "FRI, MAY 10, 1996",
 		"medium": "STAMPED MIMEOGRAPH IN RUSTED CABINET",
 		"category": "triangulation",
-		"pin_label": "HF-01 CONDEMNED (1996)",
+		"pin_label": "HF-01 PURGE BREAKER",
 		"reveals_hf": true,
-		"unit4_obs": "Heavy red ink stamp across the top margin: DECOMMISSIONED — OFF AIR GRID 05/96. Whoever gave me extraction orders on 148.42 sent me toward a condemned station.",
-		"body": "[b]NOTICE OF FACILITY RETIREMENT — USGS STATION HF-01[/b]\nEffective May 1996, the Emergency HF Survey Cache in the North Anomaly Bowl is [b]PERMANENTLY DECOMMISSIONED[/b]. Coaxial antenna feeds cut; HF air-rescue crystal pulled; steel inspection hatch bolted and tacked shut.\n\nDO NOT ROUTE EMERGENCY EVACUATION CREWS TO THIS SITE.\n\n[i][Marginal note added Tue, Oct 20, 1998 — 20:10, Hollis's hand:][/i]\nHeavy 1962 hex bolts were unscrewed cleanly by hand and laid in descending size order on the concrete. Outer padlock is still snapped shut. Compressor dead."
+		"unit4_obs": "Stamped across the margin: DECOMMISSIONED 05/96. Beneath Hollis's handwritten note sits a circled diagram of the canopy power box — pulling the main overload breaker with all three relays live burns out the parabolic feed permanently.",
+		"body": "[b]NOTICE OF FACILITY RETIREMENT — STATION HF-01[/b]\nEffective May 1996, the deep-basin HF cache is [b]PERMANENTLY CONDEMNED[/b]. Air-rescue crystal removed; hatch bolted shut.\n\nDO NOT ROUTE EVACUATION ELEMENTS TO THIS SITE.\n\n[i][Hollis's hand, Tue Oct 20, 1998:][/i]\nSomeone unscrewed the 1962 hatch bolts by hand and laid them largest to smallest on wet concrete. Padlock still snapped shut. If you brought all three horns up to call for help — DON'T key the transceiver. Pull the main canopy [b]PURGE BREAKER[/b] on the northeast post and burn the carrier flat."
 	},
 	"doc_hollis_final": {
 		"act": 3,
@@ -240,22 +240,22 @@ const DOCUMENTS: Dictionary = {
 		"date": "WED, OCT 21, 1998 · 02:14",
 		"medium": "SOAKED FIELD CARD (SMEARED GRAPHITE)",
 		"category": "triangulation",
-		"pin_label": "STOP 148.42 WARNING",
+		"pin_label": "DO NOT KEY HF-01",
 		"reveals_hf": true,
-		"unit4_obs": "Tucked inside an empty brass flare sleeve. Handwriting trails off mid-letter; no scorch marks nearby, though three unfired 7.62 cartridges sit upright beside it.",
-		"body": "Helo 6B never cleared the ridge. That strobe on the east slope wasn't Coast Guard.\n\n148.42 answered us at 02:00 — Sgt. Halvorsen's exact Monday evening wording, down to the static pop on 'switchback.' No double-click. Halvorsen dropped off net 30 hours ago.\n\nWhoever finds this desk: don't light Station HF-01 in the north bowl. Nobody at Yakima is left on this band — they need three relays throwing carrier into—\n\n[color=#a8382e][ENTRY INTERRUPTED — PENCIL LEAD SNAPPED ACROSS PAPER][/color]"
+		"unit4_obs": "Tucked inside an empty brass flare sleeve beside three unfired 7.62 rounds standing upright on their rims. Hollis knew Yakima wouldn't believe him — so he cut every line he could before vanishing.",
+		"body": "Helo 6B never cleared the ridge. HAMMER-0 never drove back out past Gate 01.\n\n148.42 answered my last call with my own Tuesday morning cough — down to the wet pause before 'copy.' It's learning.\n\nTo whatever soldier Yakima sends next: leave the transceiver dead. Use the [b]PURGE BREAKER[/b] on the east canopy post if all three relays are hot, or walk back out the mountain pass before it gets the third click right—\n\n[color=#a8382e][ENTRY INTERRUPTED — PENCIL LEAD SNAPPED ACROSS PAPER][/color]"
 	},
 	"doc_hf_plate_1962": {
 		"act": 3,
-		"title": "USGS STATION HF-01 · 1962 BASIN SPEC PLATE",
+		"title": "STATION HF-01 · 1962 BASIN SPEC PLATE",
 		"author": "USGS Geodetic / Telluric Div.",
 		"date": "AUG 1962 (RETIRED MAY 10, 1996)",
 		"medium": "WEATHERED ALUMINUM SPEC SHEET",
 		"category": "triangulation",
 		"pin_label": "HF-01 TELLURIC BOWL",
 		"reveals_hf": true,
-		"unit4_obs": "Bolted beside the dead transceiver console. Outside the steel inspection hatch, six heavy hex bolts lie in descending size order on damp concrete; the outer padlock remains latched shut.",
-		"body": "[b]U.S. GEOLOGICAL SURVEY · STATION HF-01 (CONSTRUCTED 1962)[/b]\nPURPOSE: Recessed parabolic concrete basin measuring deep-basalt telluric drift beneath Cascade Ridge.\nGEOMETRY: Sightline-aligned beneath three high-ridge relay horns (014 / 322 / 248 deg).\n\n[i][Stamped red over black print:][/i]\nRESCUE CRYSTAL REMOVED 05/10/96 · NO HELICOPTER PAD · NO LIVE AIR-GROUND FEED.\n\n[i][Scratched beneath bolts in graphite:][/i]\nThree horns make it ring like a bell."
+		"unit4_obs": "Riveted beside the transceiver desk. Outside the hatch, six hex bolts lie largest to smallest on wet concrete. East post holds the steel overload breaker box Hollis circled.",
+		"body": "[b]U.S. GEOLOGICAL SURVEY · STATION HF-01 (1962)[/b]\nPURPOSE: Recessed parabolic concrete resonator coupling deep-basalt acoustic drift with three ridge horns (014 / 322 / 248 deg).\n\n[i][Stamped red over black print:][/i]\nRESCUE CRYSTAL REMOVED 05/10/96 · NO HELICOPTER PAD · NO LIVE YAKIMA UPLINK.\n\n[i][Scratched beneath the hatch bolts in graphite:][/i]\nTRANSCEIVER = CALL IT OUT.  BREAKER = BURN IT SHUT."
 	},
 }
 
