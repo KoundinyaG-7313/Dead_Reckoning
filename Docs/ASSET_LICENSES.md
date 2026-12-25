@@ -50,3 +50,11 @@ Third-party 3D models, characters, wildlife, PBR textures, SFX, and music under 
 9. **Mint Free 3D Models — Tactical Backpack (CC0 1.0)**
    - `assets/models/props_hd/tactical_pack/tactical_pack.glb`: *Military Tactical Backpack* (`mint.gg/free-3d-models/military-tactical-backpack`), rigid shoulder straps trimmed and albedo weathered to damp ranger olive for seamless integration with the custom player harness.
    - License: CC0 1.0 Universal (`github.com/mintdotgg/free-3d-models`).
+
+10. **Project-Original Audio, Decals & Impact Textures (`v2.0.0`, GPL-3.0 + Section 7)**
+    - `assets/audio/radio/voices/` & `assets/audio/radio/tapes/`: Voiced VHF transmissions, ending exchanges, and degraded cassette anomaly tapes.
+    - `assets/audio/body/heartbeat.wav`: Cardiac double-thump loop scaled by dread, injury, and hypothermia.
+    - `assets/audio/ambience/{cabin_drip,metal_ping_distant,sub_pressure_drone,timber_groan}.wav`: Reactive spatial soundscape loops.
+    - `assets/audio/sfx/{crash,impacts,weapons}/`: Crash sequence, firearm shot/reload, shell casing, ricochet, flesh, glass shatter, steel puncture, wood/concrete/dirt impact, knife slash/scrape, and propane detonation SFX.
+    - `assets/textures/decals/`: `blackwood_quarantine_placard.png`, `cab_dash_cluster.png`, `hf01_sublevel_placard.png`, `milepost_arrow.png`, `road_closed_sign.png`, `van_military_stencil.png`.
+    - `assets/textures/impacts/`: Normal-mapped `256×256` bullet hole, crack, gouge, scorch, blood, and spore splatter PBR decal textures.

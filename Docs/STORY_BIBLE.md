@@ -1,6 +1,6 @@
 # Dead Reckoning — Master Story & Lore Bible (Project Blackwood)
 
-> **Status:** Active Canon — Governs in-world files, radio broadcasts, encounters, props, decals, and endings.
+> **Status:** Active Canon (`v2.0.0`) — Governs in-world files, voiced radio broadcasts, broken tapes, encounters, props, decals, set pieces, and endings.
 > **Tone:** Grounded 1998 Pacific Northwest bio-containment horror. No melodrama or monster monologues — dread comes from cold corporate paperwork, sealed gates, failed triage, and clinical field logs meeting an impossible outbreak.
 
 ---
@@ -39,11 +39,11 @@ Alder-Vane isolated **Strain BW-9**, a subterranean neural-mycelial parasite pit
 - **Oct 23, 1998 (`18:00`):** Kessler signs the Oct 25 `06:00` wildfire sterilization fax (`FILE 18`).
 - **Oct 24, 1998 (`17:42`):** `HAMMER-1` crashes at Km 0 after a pale ten-foot silhouette steps into their headlights. Vance survives alone.
 
-## 4. Three-Act Spatial File Placement
-- **Km 0 (`CrashSite`):** `FILE 01` (`doc_unit4_workorder`) — Kessler's sealed Class-B order.
-- **Act I (`< 7 km`):** `FILE 02`–`07` — Cover-up, Gate 01 breach, purge fuel stash, BW-9 pathology, woodsmoke refuges.
-- **Act II (`7–15 km`):** `FILE 08`–`15` — Bell's lookout ledger, Subject 01 radio intercept, triage card, downed Evac Flight 6, 1989 buried incident, Brandt's confession, Sub-Level 04 blueprint.
-- **Act III (`15+ km` & `HF-01`):** `FILE 16`–`20` — Subject 01 Cold Storage B tape, 480V purge circuit diagram, Kessler's termination fax, Sato's final warning, breached Sub-Level 04 surface hatch placard.
+## 4. Three-Act Spatial File Placement & Key Set Pieces
+- **Km 0 (`CrashSite`):** Hollow walk-in `HAMMER-1` armored transport with open rear barn doors, entry ramp, fallen recon squadmates (`Sgt. Miller`, `Cpl. Reyes`, `Spc. Chen`), dropped 7.62mm service rifle, and **FILE 01** (`doc_unit4_workorder`) — Kessler's sealed Class-B order.
+- **Act I (`< 7 km`):** `FILE 02`–`07` — Cover-up, **Gate 01** breach set piece (`< 62 m`), purge fuel stash, BW-9 pathology, woodsmoke refuges, and route-aligned corridor markers (`milepost_sign`, `trail_cairn`, `fallen_patrol`, `log_pile_marker`, `road_flare_remnant`).
+- **Act II (`7–15 km`):** `FILE 08`–`15` — Bell's lookout ledger, voiced `148.42 MHz` intercepts (Dr. Sato, Capt. Brandt, Subject 01), triage card, downed Evac Flight 6, 1989 buried incident, Brandt's confession, Sub-Level 04 blueprint, and relay tower floodlight surge set pieces (`1/3 → 3/3`).
+- **Act III (`15+ km` & `HF-01`):** `FILE 16`–`20` — Subject 01 Cold Storage B tape, 480V purge circuit diagram, Kessler's termination fax, Sato's final warning, breached Sub-Level 04 surface hatch placard, escalating sub-pad knocks, and voiced ending sequences.
 
 *(Internal `doc_*` keys remain unchanged in `story_lore_registry.gd` for save compatibility.)*
 

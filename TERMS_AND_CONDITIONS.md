@@ -1,6 +1,6 @@
 # Terms & Conditions and Third-Party Attributions
 
-**Dead Reckoning — The Detour: Cascade Exclusion Zone** (`v1.1.0` and future releases)
+**Dead Reckoning — The Detour: Cascade Exclusion Zone** (`v2.0.0` and future releases)
 Copyright (C) 2026 **Koundinya-Git** — [github.com/KoundinyaG-7313/Dead_Reckoning](https://github.com/KoundinyaG-7313/Dead_Reckoning)
 
 ---
@@ -24,17 +24,17 @@ Pursuant to **Section 7** of the GNU General Public License v3.0 (*Additional Te
 3. **Modification Marking & Non-Misrepresentation — Section 7(c):**
    Any modified version or recreation must carry a prominent notice stating that you changed the work and the date/nature of your changes, and must not misrepresent its origin as an official release by **Koundinya-Git**.
 4. **No Endorsement / Name & Trademark Protection — Section 7(e):**
-   Nothing in this license grants permission to use the name **Koundinya-Git**, project branding, or the title *Dead Reckoning — The Detour* to imply endorsement or official sponsorship of forks, reuploads, or derivative games.
+   Nothing in this license grants permission to use the name **Koundinya-Git**, **HAMMER-1** / **Project Blackwood** branding, or the title *Dead Reckoning — The Detour* to imply endorsement or official sponsorship of forks, reuploads, or derivative games.
 5. **Copyleft Continuity — GPLv3 Sections 4–6:**
    Any distributed modified version or derivative work of the GPL-3.0 portions must also be distributed with complete corresponding source code under GPL-3.0 (plus these Section 7 notices).
 6. **No Warranty — GPLv3 Sections 15–16:**
    This software is provided **"AS IS"**, without warranty of any kind, express or implied.
 7. **Unsigned Cross-Platform Builds & Verification:**
-   Official `v1.1.0` release binaries (Linux `.deb`, `.rpm`, `.AppImage`, `.tar.xz`; Windows Setup `.exe` & `.zip`; macOS universal `.dmg`) are distributed **unsigned** without paid EV or Apple Developer ID code-signing certificates. Operating systems may display standard unknown-publisher prompts (Windows SmartScreen / macOS Gatekeeper). Always verify downloaded archives against the official `SHA256SUMS.txt` attached to the release.
+   Official `v2.0.0` release binaries (Linux `.deb`, `.rpm`, `.AppImage`, `.tar.xz`; Windows Setup `.exe` & `.zip`; macOS universal `.dmg`) are distributed **unsigned** without paid EV or Apple Developer ID code-signing certificates. Operating systems may display standard unknown-publisher prompts (Windows SmartScreen / macOS Gatekeeper). Always verify downloaded archives against the official `SHA256SUMS.txt` attached to the release.
 8. **Offline & Privacy Terms:**
    *Dead Reckoning* operates completely offline and collects zero telemetry, analytics, crash dumps, or personal data. Save slots and settings are stored strictly locally on the user's machine.
-9. **Project-Owned Visual Branding:**
-   The custom compass-lantern app icon (`assets/ui/app_icon*.png`, `app_icon.ico`), custom analog cursor (`assets/ui/cursor_default.png`), startup/loading backdrop (`assets/ui/trailbridge_loading_bg.*`), and showcase media under `Docs/media/` are original project assets distributed with the repository under GPL-3.0 + these Section 7 terms, distinct from the third-party assets listed below.
+9. **Project-Owned Visual Branding & Original Audio:**
+   The custom compass-lantern app icon (`assets/ui/app_icon*.png`, `app_icon.ico`), custom analog cursor (`assets/ui/cursor_default.png`), startup/loading backdrop (`assets/ui/trailbridge_loading_bg.*`), weathered world decals (`assets/textures/decals/`), normal-mapped impact/fracture textures (`assets/textures/impacts/`), original radio tapes/transmissions (`assets/audio/radio/`), cardiac heartbeat loop (`assets/audio/body/heartbeat.wav`), reactive ambience loops (`assets/audio/ambience/{cabin_drip,metal_ping_distant,sub_pressure_drone,timber_groan}.wav`), ballistic/impact SFX (`assets/audio/sfx/{crash,impacts,weapons}/`), and showcase media under `Docs/media/` are original project assets distributed with the repository under GPL-3.0 + these Section 7 terms, distinct from the third-party assets listed below.
 
 > **Scope note:** These Section 7 terms are written to remain valid, permissive-supplement terms compatible with GNU GPLv3. Third-party assets retain their own original licenses listed below.
 
@@ -51,6 +51,8 @@ All third-party 3D models, characters, wildlife, PBR surface textures, sound eff
 | **Poly Haven** | Photogrammetry Pacific Northwest conifers, foliage, logs, mossy rocks, industrial/interior props, and 1K PBR surface maps | CC0 1.0 | [polyhaven.com](https://polyhaven.com) |
 | **Kenney** | Nature, survival, rail yard, tent, barricade, and camp meshes | CC0 1.0 | [kenney.nl](https://kenney.nl) |
 | **MakeHuman Community** (via `kblood/CharacterCreator`) | Rigged human base body, layered clothing, boots, and hair | CC0 1.0 | [makehumancommunity.org](http://www.makehumancommunity.org) |
+| **Grab3D** | Rigged 2K-PBR wildlife (`Bear_HD`, `Wolf_HD`, `Stag_HD`) and horror entity (`woodland_being_hd.glb`) | CC0 1.0 | [grab3d.com](https://grab3d.com) |
+| **Mint Free 3D Models** | Military tactical backpack (`tactical_pack.glb`) | CC0 1.0 | [mint.gg](https://mint.gg) |
 | **Innerscene Corp** | `cargo_van.glb`, `station_wagon.glb`, `checkpoint_barrier.glb`, `lighting_tower.glb` | CC0 1.0 | [innerscene.com](https://innerscene.com) |
 
 ### Sound Effects & Ambience (CC0 1.0 Universal)
