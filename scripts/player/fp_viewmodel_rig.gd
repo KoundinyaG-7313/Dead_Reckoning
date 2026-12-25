@@ -33,6 +33,8 @@ var _arm_mi: MeshInstance3D = null
 var _sleeve_mi: MeshInstance3D = null
 var _skin_mat: StandardMaterial3D = null
 var _sleeve_mat: StandardMaterial3D = null
+var _torch_lens_mat: StandardMaterial3D = null
+var _flashlight_on_visual: bool = true
 var _base_skin_albedo: Color = Color(0.92, 0.78, 0.68, 1.0)
 var _base_skin_tex: Texture2D = null
 var _base_skin_norm: Texture2D = null
@@ -170,9 +172,9 @@ func _align_arm_to_grip_space() -> void:
 
 
 func set_grip_for_item(item_id: String) -> void:
-	if item_id in ["compass", "radio", "usgs_map", "logbook"]:
+	if item_id in ["compass", "radio", "ration", "usgs_map", "logbook"]:
 		_current_grip = "cradle"
-	elif item_id in ["ration", "water", "canteen", "medkit", "battery"]:
+	elif item_id in ["water", "canteen", "medkit", "battery"]:
 		_current_grip = "hold_box"
 	elif item_id == "":
 		_current_grip = "open"
@@ -188,15 +190,67 @@ func set_grip_for_item(item_id: String) -> void:
 	if i_hand < 0 or i_mid < 0:
 		return
 	var palm_local: Vector3 = _skel.get_bone_global_rest(i_hand).origin.lerp(_skel.get_bone_global_rest(i_mid).origin, 0.55)
-	var offset: Vector3 = Vector3(0.030, -0.044, 0.056)
+	var offset: Vector3 = Vector3(0.026, -0.036, 0.048)
+	# Switch arm angle between upright handle grip and flat palm-up cradle (so compass/radio/map rest flush!)
+	if _current_grip == "cradle":
+		_align_arm_cradle_space()
+	else:
+		_align_arm_to_grip_space()
 	match item_id:
-		"flashlight": offset = Vector3(0.036, 0.012, 0.088)
-		"knife": offset = Vector3(0.020, -0.038, 0.044)
-		"compass", "radio": offset = Vector3(0.016, -0.042, 0.042)
-		"water", "canteen": offset = Vector3(0.050, -0.038, 0.050)
-		"ration", "medkit": offset = Vector3(0.040, -0.044, 0.050)
-		"diesel": offset = Vector3(0.022, -0.012, 0.038)
+		"flashlight": offset = Vector3(0.030, -0.012, 0.038)
+		"knife": offset = Vector3(0.018, -0.036, 0.042)
+		"compass": offset = Vector3(0.016, -0.056, 0.026)
+		"radio": offset = Vector3(0.018, -0.088, 0.042)
+		"usgs_map", "logbook": offset = Vector3(0.016, -0.056, 0.044)
+		"water", "canteen": offset = Vector3(0.070, 0.026, 0.032)
+		"ration": offset = Vector3(0.020, -0.068, 0.034)
+		"medkit": offset = Vector3(0.032, -0.042, 0.042)
+		"diesel": offset = Vector3(0.020, 0.020, 0.044)
+		"battery": offset = Vector3(0.020, -0.032, 0.034)
+		"tools", "mechanic_tools": offset = Vector3(0.018, -0.030, 0.040)
 	_skel.position = offset - (_skel.transform.basis * palm_local)
+
+
+func _align_arm_cradle_space() -> void:
+	if _skel == null:
+		return
+	var i_elbow: int = _skel.find_bone("lowerarm_r")
+	var i_hand: int = _skel.find_bone("hand_r")
+	var i_mid: int = _skel.find_bone("middle_01_r")
+	var i_thumb: int = _skel.find_bone("thumb_01_r")
+	var i_pinky: int = _skel.find_bone("pinky_01_r")
+	if i_elbow < 0 or i_hand < 0 or i_mid < 0 or i_thumb < 0 or i_pinky < 0:
+		return
+	var p_elbow: Vector3 = _skel.get_bone_global_rest(i_elbow).origin
+	var p_mid: Vector3 = _skel.get_bone_global_rest(i_mid).origin
+	var p_thumb: Vector3 = _skel.get_bone_global_rest(i_thumb).origin
+	var p_pinky: Vector3 = _skel.get_bone_global_rest(i_pinky).origin
+	var src_fwd: Vector3 = (p_mid - p_elbow).normalized()
+	var src_up_raw: Vector3 = (p_thumb - p_pinky).normalized()
+	var src_right: Vector3 = src_fwd.cross(src_up_raw).normalized()
+	var src_up: Vector3 = src_right.cross(src_fwd).normalized()
+	var src_basis := Basis(src_right, src_up, -src_fwd)
+	# Roll palm flat UPWARD (+Y palm normal facing the sky, fingers curling gently upward!)
+	var tgt_fwd: Vector3 = Vector3(-0.26, 0.14, -0.95).normalized()
+	var tgt_up_raw: Vector3 = Vector3(0.94, 0.24, -0.22).normalized()
+	var tgt_right: Vector3 = tgt_fwd.cross(tgt_up_raw).normalized()
+	var tgt_up: Vector3 = tgt_right.cross(tgt_fwd).normalized()
+	var tgt_basis := Basis(tgt_right, tgt_up, -tgt_fwd)
+	_skel.transform = Transform3D(tgt_basis * src_basis.inverse(), Vector3.ZERO)
+
+
+func set_flashlight_visual_state(is_on: bool) -> void:
+	_flashlight_on_visual = is_on
+	if _torch_lens_mat != null:
+		_torch_lens_mat.emission_energy_multiplier = 4.2 if is_on else 0.0
+		_torch_lens_mat.albedo_color = Color(1.0, 0.94, 0.82) if is_on else Color(0.16, 0.17, 0.18)
+
+
+func bind_fp_prop_torch_lens(prop_node: Node) -> void:
+	if _torch_lens_mat == null:
+		_torch_lens_mat = ForestMaterials.build_emissive_material(Color(1.0, 0.94, 0.82), 4.2).duplicate() as StandardMaterial3D
+	CharacterRig.apply_torch_lens_material(prop_node, _torch_lens_mat)
+	set_flashlight_visual_state(_flashlight_on_visual)
 
 
 func trigger_use_pulse() -> void:

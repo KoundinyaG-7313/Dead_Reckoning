@@ -7,11 +7,11 @@ signal landed_heavy(impact_speed: float)
 signal crouch_changed(crouching: bool)
 signal camera_mode_changed(mode_name: String, is_first_person: bool)
 
-@export var crouch_speed: float = 1.15
-@export var walk_speed: float = 2.05
-@export var sprint_speed: float = 4.65
+@export var crouch_speed: float = 1.10
+@export var walk_speed: float = 1.85
+@export var sprint_speed: float = 3.55
 @export var jump_velocity: float = 4.65
-@export var turn_speed: float = 11.5
+@export var turn_speed: float = 9.5
 @export var mouse_sensitivity: float = 0.0024
 @export var capture_mouse_on_ready: bool = true
 
@@ -176,6 +176,8 @@ func set_flashlight_diegetic(has_battery: bool, energy: float, col: Color) -> vo
 		flashlight.light_color = col
 	if rig != null:
 		rig.set_flashlight_visual_state(lit)
+	if _fp_viewmodel != null:
+		_fp_viewmodel.set_flashlight_visual_state(lit)
 
 
 func set_held_item_visual(item_id: String, force_reset: bool = true) -> void:
@@ -195,6 +197,8 @@ func set_held_item_visual(item_id: String, force_reset: bool = true) -> void:
 		if item_id != "":
 			var fp_prop: Node3D = CharacterRig.build_held_item_mesh(item_id, true)
 			if fp_prop != null:
+				if item_id == "flashlight" and _fp_viewmodel != null:
+					_fp_viewmodel.bind_fp_prop_torch_lens(fp_prop)
 				_fp_prop_holder.add_child(fp_prop)
 		if _fp_viewmodel != null:
 			_fp_viewmodel.set_grip_for_item(item_id)
@@ -345,18 +349,23 @@ func _physics_process(delta: float) -> void:
 			slope_mult = clampf(1.0 + along * (current_slope_deg / 45.0) * (uphill_pen if along < 0.0 else 0.16), 0.74, 1.12)
 
 	var target_speed: float = base_speed * external_speed_mult * slope_mult
-	var accel: float = (13.0 if not is_crouching_now else 10.0) if on_floor_now else 4.2
+	var accel: float = (10.5 if not is_crouching_now else 8.0) if on_floor_now else 3.8
+	var turn_rate_now: float = 0.0
 
 	if move_dir.length_squared() > 0.001:
-		velocity.x = move_toward(velocity.x, move_dir.x * target_speed, accel * delta * 3.0)
-		velocity.z = move_toward(velocity.z, move_dir.z * target_speed, accel * delta * 3.0)
+		velocity.x = move_toward(velocity.x, move_dir.x * target_speed, accel * delta)
+		velocity.z = move_toward(velocity.z, move_dir.z * target_speed, accel * delta)
 		if is_first_person:
-			rotation.y = lerp_angle(rotation.y, _yaw, minf(1.0, 18.0 * delta))
+			var diff_fp: float = wrapf(_yaw - rotation.y, -PI, PI)
+			turn_rate_now = diff_fp * 10.0
+			rotation.y = lerp_angle(rotation.y, _yaw, minf(1.0, 16.0 * delta))
 		else:
 			var target_yaw: float = atan2(-move_dir.x, -move_dir.z)
+			var diff_tp: float = wrapf(target_yaw - rotation.y, -PI, PI)
+			turn_rate_now = diff_tp * turn_speed
 			rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, turn_speed * delta))
 	else:
-		var decel: float = 15.0 if on_floor_now else 2.2
+		var decel: float = 12.5 if on_floor_now else 2.2
 		velocity.x = move_toward(velocity.x, 0.0, decel * delta)
 		velocity.z = move_toward(velocity.z, 0.0, decel * delta)
 		if is_first_person:
@@ -379,10 +388,11 @@ func _physics_process(delta: float) -> void:
 	_was_on_floor = is_on_floor()
 
 	current_horiz_speed = Vector2(velocity.x, velocity.z).length()
-	is_moving_now = current_horiz_speed > 0.22
+	is_moving_now = current_horiz_speed > 0.20
 	is_sprinting_now = is_sprinting and is_moving_now
+	var local_mv: Vector2 = input_vec if is_first_person else Vector2(0.0, -1.0 if is_moving_now else 0.0)
 	if rig != null:
-		rig.update_locomotion(delta, current_horiz_speed, is_on_floor(), is_sprinting, velocity.y, is_crouching_now)
+		rig.update_locomotion(delta, current_horiz_speed, is_on_floor(), is_sprinting, velocity.y, is_crouching_now, local_mv, turn_rate_now)
 
 	_update_camera_and_flashlight(delta, current_horiz_speed, is_sprinting)
 
@@ -440,17 +450,18 @@ func _update_camera_and_flashlight(delta: float, horiz_speed: float, is_sprintin
 			if is_first_person:
 				var aim_rot := Basis.from_euler(Vector3(_pitch + sway_x * 0.35, _yaw, 0.0))
 				var eye_y: float = lerpf(STAND_FP_EYE_Y, CROUCH_FP_EYE_Y, _crouch_blend) - 0.16
-				var hand_off: Vector3 = Basis(Vector3.UP, _yaw) * Vector3(0.22 + sway_x, eye_y + sway_y - _cam_land_dip * 0.5, -0.52)
+				var hand_off: Vector3 = Basis(Vector3.UP, _yaw) * Vector3(0.24 + sway_x, eye_y + sway_y - _cam_land_dip * 0.5, -0.62)
 				mount.global_position = global_position + hand_off
 				mount.global_transform.basis = mount.global_transform.basis.slerp(aim_rot, minf(1.0, 22.0 * delta))
 			else:
 				var rel_yaw: float = clampf(wrapf(_yaw - rotation.y, -PI, PI), -deg_to_rad(58.0), deg_to_rad(58.0))
 				var beam_yaw: float = rotation.y + rel_yaw
 				var aim_rot := Basis.from_euler(Vector3(_pitch + sway_x * 0.5, beam_yaw, 0.0))
-				var chest_y: float = lerpf(1.36, 0.94, _crouch_blend)
-				var chest_pos: Vector3 = global_position + (Basis(Vector3.UP, rotation.y) * Vector3(-0.18 + sway_x, chest_y + sway_y - _cam_land_dip * 0.5, -0.44))
-				mount.global_position = chest_pos + (-aim_rot.z * 0.28)
-				mount.global_transform.basis = mount.global_transform.basis.slerp(aim_rot, minf(1.0, 12.0 * delta))
+				var lens_pos: Vector3 = global_position + Vector3(0.0, lerpf(1.36, 0.94, _crouch_blend), 0.0)
+				if rig != null:
+					lens_pos = rig.get_hand_torch_lens_world_pos() if _held_item_id == "flashlight" else rig.get_shoulder_lens_world_pos()
+				mount.global_position = lens_pos + (-aim_rot.z * 0.08)
+				mount.global_transform.basis = mount.global_transform.basis.slerp(aim_rot, minf(1.0, 14.0 * delta))
 
 
 func _apply_camera_mode() -> void:

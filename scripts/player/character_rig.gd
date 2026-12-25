@@ -11,10 +11,10 @@ const LOOPING_CLIPS: Array[String] = [
 # Real sourced CC0 3D models already in assets/models/props_hd & props
 # rot_3p / rot_fp orient each prop naturally in the palm (3P) and viewmodel (FP)
 const HELD_MODEL_SPECS: Dictionary = {
-	"flashlight": {"path": "res://assets/models/props_hd/pastic_torch_6v/pastic_torch_6v.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.0, PI, 0.0), "off_3p": Vector3(0.0, 0.02, 0.05)},
+	"flashlight": {"path": "res://assets/models/props_hd/signal_flashlight/signal_flashlight.gltf", "size": 0.16, "rot_3p": Vector3(0.0, PI, PI), "rot_fp": Vector3(0.0, PI, PI), "off_3p": Vector3(0.0, 0.02, 0.03)},
 	"ration": {"path": "res://assets/models/props_hd/russian_food_cans_01/russian_food_cans_01.gltf", "size": 0.14, "rot_3p": Vector3(0.0, 0.4, 0.0), "rot_fp": Vector3(0.15, 0.5, 0.0), "off_3p": Vector3(0.0, 0.02, 0.02)},
-	"water": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.08, 0.2, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
-	"canteen": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.08, 0.2, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
+	"water": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.0, PI, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
+	"canteen": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.0, PI, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
 	"medkit": {"path": "res://assets/models/props_hd/medical_box/medical_box.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 1.57, 0.0), "rot_fp": Vector3(0.15, 0.35, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
 	"compass": {"path": "res://assets/models/props_hd/seadogs_compass/seadogs_compass.gltf", "size": 0.11, "rot_3p": Vector3(0.25, 0.0, 0.0), "rot_fp": Vector3(0.55, 0.0, 0.0), "off_3p": Vector3(0.0, 0.03, 0.03)},
 	"radio": {"path": "res://assets/models/props_hd/vintage_radio_transceiver/vintage_radio_transceiver.gltf", "size": 0.20, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.12, -0.25, 0.0), "off_3p": Vector3(0.0, 0.03, 0.03)},
@@ -51,9 +51,16 @@ var _is_first_person: bool = false
 var _held_item_id: String = ""
 var _flashlight_on_visual: bool = true
 var _chest_torch_lens_mat: StandardMaterial3D = null
+var _shoulder_lens_anchor: Node3D = null
+var _shoulder_torch_node: Node3D = null
+var _harness_root: Node3D = null
+var _hand_torch_lens_mat: StandardMaterial3D = null
 var _move_speed_visual: float = 0.0
 var _is_sprinting_visual: bool = false
+var _turn_bank_visual: float = 0.0
+var _sprint_lean_visual: float = 0.0
 var _loco_phase: float = 0.0
+var _idle_clip_idx: int = 0
 var _cloth_mats: Dictionary = {}
 var _headgear_mesh: Node3D = null
 var _headgear_mat: StandardMaterial3D = null
@@ -104,12 +111,19 @@ func _process(delta: float) -> void:
 		_hand_item_mount.rotation = Vector3(h_sway, 0.0, h_sway * 0.4)
 	elif _hand_item_mount != null:
 		_hand_item_mount.rotation = _hand_item_mount.rotation.lerp(Vector3.ZERO, minf(1.0, delta * 8.0))
-	if chest_lamp_mount != null and is_instance_valid(chest_lamp_mount):
-		# Only ONE flashlight exists on the player: show chest-strapped torch ONLY when not held in hand
-		chest_lamp_mount.visible = (not _is_first_person) and (_held_item_id != "flashlight")
+	if _shoulder_torch_node != null and is_instance_valid(_shoulder_torch_node):
+		# Only ONE flashlight exists on the player: clipped to the shoulder harness ONLY when not held in hand
+		_shoulder_torch_node.visible = (not _is_first_person) and (_held_item_id != "flashlight")
+	if _harness_root != null and is_instance_valid(_harness_root):
+		var show_ruck: bool = (_rucksack_mesh != null and _rucksack_mesh.visible)
+		var show_torch: bool = (_shoulder_torch_node != null and _shoulder_torch_node.visible)
+		_harness_root.visible = (not _is_first_person) and (show_ruck or show_torch)
 	if _chest_torch_lens_mat != null:
 		_chest_torch_lens_mat.emission_energy_multiplier = 4.2 if _flashlight_on_visual else 0.0
-		_chest_torch_lens_mat.albedo_color = Color(1.0, 0.94, 0.82) if _flashlight_on_visual else Color(0.18, 0.19, 0.20)
+		_chest_torch_lens_mat.albedo_color = Color(1.0, 0.94, 0.82) if _flashlight_on_visual else Color(0.16, 0.17, 0.18)
+	if _hand_torch_lens_mat != null:
+		_hand_torch_lens_mat.emission_energy_multiplier = 4.2 if _flashlight_on_visual else 0.0
+		_hand_torch_lens_mat.albedo_color = Color(1.0, 0.94, 0.82) if _flashlight_on_visual else Color(0.16, 0.17, 0.18)
 
 
 func _assemble_character() -> void:
@@ -211,6 +225,7 @@ func set_first_person_mode(enabled: bool) -> void:
 
 func clear_held_item() -> void:
 	_held_item_id = ""
+	_hand_torch_lens_mat = null
 	if _hand_item_mount == null:
 		return
 	for ch in _hand_item_mount.get_children():
@@ -229,8 +244,46 @@ func set_held_item(item_id: String, force_reset: bool = true) -> void:
 		return
 	var prop: Node3D = build_held_item_mesh(item_id, false)
 	if prop != null:
+		if item_id == "flashlight":
+			_hand_torch_lens_mat = ForestMaterials.build_emissive_material(Color(1.0, 0.94, 0.82), 4.2).duplicate() as StandardMaterial3D
+			apply_torch_lens_material(prop, _hand_torch_lens_mat)
 		_hand_item_mount.add_child(prop)
 		_hand_item_mount.visible = not _is_first_person
+
+
+static func apply_torch_lens_material(torch_root: Node, lens_mat: StandardMaterial3D) -> void:
+	if torch_root == null or lens_mat == null:
+		return
+	for mi in _collect_meshes_static(torch_root):
+		if mi.mesh == null:
+			continue
+		for s in range(mi.mesh.get_surface_count()):
+			var sm := mi.get_active_material(s)
+			if sm != null:
+				var rname: String = sm.resource_name.to_lower()
+				if rname == "signal_flashlight_light" or (rname == "signal_flashlight_glass" and mi.name.to_lower() == "signal_flashlight"):
+					mi.set_surface_override_material(s, lens_mat)
+
+
+static func _collect_meshes_static(n: Node) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	if n is MeshInstance3D:
+		out.append(n as MeshInstance3D)
+	for c in n.get_children():
+		out.append_array(_collect_meshes_static(c))
+	return out
+
+
+func get_shoulder_lens_world_pos() -> Vector3:
+	if _shoulder_lens_anchor != null and is_instance_valid(_shoulder_lens_anchor):
+		return _shoulder_lens_anchor.global_position
+	return global_position + Vector3(0.0, 1.38, 0.0)
+
+
+func get_hand_torch_lens_world_pos() -> Vector3:
+	if _hand_item_mount != null and is_instance_valid(_hand_item_mount):
+		return _hand_item_mount.global_position
+	return global_position + Vector3(0.0, 1.15, 0.0)
 
 
 static func build_held_item_mesh(item_id: String, for_first_person: bool = false) -> Node3D:
@@ -361,7 +414,9 @@ func update_locomotion(
 	is_grounded: bool,
 	is_sprinting: bool,
 	vel_y: float,
-	is_crouching: bool = false
+	is_crouching: bool = false,
+	local_move: Vector2 = Vector2.ZERO,
+	turn_rate: float = 0.0
 ) -> void:
 	_move_speed_visual = horiz_speed
 	_is_sprinting_visual = is_sprinting
@@ -372,22 +427,27 @@ func update_locomotion(
 		_idle_variation_timer += delta
 		if _idle_variation_timer > 6.5:
 			_idle_variation_timer = 0.0
-			_use_look_idle = not _use_look_idle
+			_idle_clip_idx = (_idle_clip_idx + 1) % 4
+			_use_look_idle = (_idle_clip_idx == 2)
 	else:
 		_idle_variation_timer = 0.0
 		_use_look_idle = false
 
 	_crouch_visual = lerpf(_crouch_visual, 1.0 if (is_crouching and is_grounded) else 0.0, minf(1.0, 12.0 * delta))
+	var tgt_bank: float = clampf(-turn_rate * 0.055, -0.09, 0.09) if (not _is_first_person and horiz_speed > 0.6) else 0.0
+	var tgt_lean: float = (0.08 if is_sprinting else 0.025) if (not _is_first_person and horiz_speed > 0.6 and not is_crouching) else 0.0
+	_turn_bank_visual = lerpf(_turn_bank_visual, tgt_bank, minf(1.0, 8.0 * delta))
+	_sprint_lean_visual = lerpf(_sprint_lean_visual, tgt_lean, minf(1.0, 7.0 * delta))
 	if _body_root != null:
 		var has_native_crouch: bool = anim_player.has_animation("crouch_walk") or anim_player.has_animation("crouch_idle")
 		if not has_native_crouch:
 			_body_root.scale = Vector3(1.0, lerpf(1.0, 0.74, _crouch_visual), 1.0)
-			_body_root.rotation.x = lerpf(0.0, 0.14, _crouch_visual)
+			_body_root.rotation = Vector3(-lerpf(0.0, 0.14, _crouch_visual) - _sprint_lean_visual, PI, _turn_bank_visual)
 		else:
 			_body_root.scale = Vector3.ONE
-			_body_root.rotation.x = 0.0
+			_body_root.rotation = Vector3(-_sprint_lean_visual, PI, _turn_bank_visual)
 
-	play_locomotion(horiz_speed, is_grounded, is_sprinting, _use_look_idle, vel_y, is_crouching)
+	play_locomotion(horiz_speed, is_grounded, is_sprinting, _use_look_idle, vel_y, is_crouching, local_move)
 
 
 func play_locomotion(
@@ -396,7 +456,8 @@ func play_locomotion(
 	is_sprinting: bool,
 	look_around: bool,
 	vel_y: float,
-	is_crouching: bool = false
+	is_crouching: bool = false,
+	local_move: Vector2 = Vector2.ZERO
 ) -> void:
 	if anim_player == null:
 		return
@@ -415,31 +476,45 @@ func play_locomotion(
 	elif is_crouching:
 		if horiz_speed > 0.18:
 			target = "crouch_walk" if anim_player.has_animation("crouch_walk") else "walk"
-			speed_scale = clampf(horiz_speed / 1.45, 0.55, 0.95)
+			speed_scale = clampf(horiz_speed / 1.44, 0.52, 0.92)
 			blend = 0.22
 		else:
 			target = "crouch_idle" if anim_player.has_animation("crouch_idle") else "idle"
 			blend = 0.28
-	elif horiz_speed > 3.25 or (is_sprinting and horiz_speed > 1.8):
+	elif horiz_speed > 2.45 or (is_sprinting and horiz_speed > 1.5):
 		target = "run"
-		speed_scale = clampf(horiz_speed / 3.65, 0.85, 1.45)
+		# Matched to base_body_anim.glb measured stride speed (1.94 m/s) -> zero foot skating!
+		speed_scale = clampf(horiz_speed / 1.94, 0.85, 2.00)
 		blend = 0.18
-	elif horiz_speed > 0.22:
-		target = "walk"
-		speed_scale = clampf(horiz_speed / 1.55, 0.72, 1.45)
+	elif horiz_speed > 0.20:
+		# Directional clips when moving backwards or sideways in FP / strafe
+		if local_move.length_squared() > 0.04:
+			if absf(local_move.x) > absf(local_move.y) * 1.25:
+				target = "strafe_right" if local_move.x > 0.0 else "strafe_left"
+				speed_scale = clampf(horiz_speed / 0.88, 0.78, 1.80)
+			elif local_move.y > 0.25:
+				target = "walk_back"
+				speed_scale = clampf(horiz_speed / 1.02, 0.72, 1.65)
+			else:
+				target = "walk"
+				speed_scale = clampf(horiz_speed / 1.44, 0.68, 1.55)
+		else:
+			target = "walk"
+			speed_scale = clampf(horiz_speed / 1.44, 0.68, 1.55)
 		blend = 0.20
 	else:
-		target = "idle_look" if look_around and anim_player.has_animation("idle_look") else "idle"
-		blend = 0.35
+		var idles: Array[String] = ["idle", "idle_breathe", "idle_look", "idle_fidget"]
+		var chosen: String = "idle_look" if look_around else idles[_idle_clip_idx % idles.size()]
+		target = chosen if anim_player.has_animation(chosen) else "idle"
+		blend = 0.42
 
 	if not anim_player.has_animation(target):
 		target = "idle"
 
 	if _current_clip != target:
-		anim_player.play(target, blend, speed_scale)
+		anim_player.play(target, blend, 1.0)
 		_current_clip = target
-	else:
-		anim_player.speed_scale = speed_scale
+	anim_player.speed_scale = speed_scale
 
 
 func play_land_impact() -> void:
@@ -456,6 +531,94 @@ func _configure_animation_loops() -> void:
 				anim.loop_mode = Animation.LOOP_LINEAR
 
 
+func _sample_jacket_surface_z(jverts: PackedVector3Array, target_x: float, target_y: float, front_side: bool, fallback_z: float) -> float:
+	var vals: Array[float] = []
+	for v in jverts:
+		if absf(v.x - target_x) <= 0.032 and absf(v.y - target_y) <= 0.030:
+			if front_side and v.z >= 0.0:
+				vals.append(v.z)
+			elif (not front_side) and v.z <= 0.0:
+				vals.append(v.z)
+	if vals.is_empty():
+		return fallback_z
+	vals.sort()
+	# Use 75th percentile (outer fabric contour without collar/seam outliers)
+	var pick_idx: int = clampi(int(float(vals.size() - 1) * (0.75 if front_side else 0.25)), 0, vals.size() - 1)
+	return vals[pick_idx]
+
+
+func _sample_jacket_shoulder_y(jverts: PackedVector3Array, target_x: float, target_z: float, fallback_y: float) -> float:
+	var vals: Array[float] = []
+	for v in jverts:
+		if v.y >= 1.32 and absf(v.x - target_x) <= 0.024 and absf(v.z - target_z) <= 0.026:
+			vals.append(v.y)
+	if vals.is_empty():
+		return fallback_y
+	vals.sort()
+	var pick_idx: int = clampi(int(float(vals.size() - 1) * 0.72), 0, vals.size() - 1)
+	return vals[pick_idx]
+
+
+func _build_ribbon_mesh(pts: Array[Vector3], width: float, thick: float, mat: Material) -> MeshInstance3D:
+	var n: int = pts.size()
+	if n < 2:
+		return null
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hw: float = width * 0.5
+	var ht: float = thick * 0.5
+	var rings: Array = []
+	for i in range(n):
+		var p_prev: Vector3 = pts[maxi(0, i - 1)]
+		var p_next: Vector3 = pts[mini(n - 1, i + 1)]
+		var tang: Vector3 = (p_next - p_prev).normalized()
+		var side: Vector3 = Vector3.RIGHT
+		if absf(tang.dot(side)) > 0.88:
+			side = Vector3.FORWARD
+		var out_n: Vector3 = side.cross(tang).normalized()
+		side = tang.cross(out_n).normalized()
+		var p: Vector3 = pts[i]
+		rings.append([
+			p - side * hw + out_n * ht,
+			p + side * hw + out_n * ht,
+			p + side * hw - out_n * ht,
+			p - side * hw - out_n * ht,
+		])
+	for i in range(n - 1):
+		var r0: Array = rings[i]
+		var r1: Array = rings[i + 1]
+		for f in range(4):
+			var fn: int = (f + 1) % 4
+			st.add_vertex(r0[f]); st.add_vertex(r1[f]); st.add_vertex(r1[fn])
+			st.add_vertex(r0[f]); st.add_vertex(r1[fn]); st.add_vertex(r0[fn])
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	return mi
+
+
+func _add_strap_segment(parent: Node3D, a: Vector3, b: Vector3, width: float, thick: float, mat: Material) -> void:
+	var seg: Vector3 = b - a
+	var seg_len: float = seg.length()
+	if seg_len < 0.004:
+		return
+	var mid: Vector3 = (a + b) * 0.5
+	var y_dir: Vector3 = seg / seg_len
+	var x_dir: Vector3 = Vector3.RIGHT
+	if absf(y_dir.dot(x_dir)) > 0.92:
+		x_dir = Vector3.UP
+	var z_dir: Vector3 = x_dir.cross(y_dir).normalized()
+	x_dir = y_dir.cross(z_dir).normalized()
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(width, seg_len + 0.008, thick)
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.transform = Transform3D(Basis(x_dir, y_dir, z_dir), mid)
+	parent.add_child(mi)
+
+
 func _attach_chest_flashlight_socket() -> void:
 	if skeleton == null:
 		return
@@ -463,28 +626,111 @@ func _attach_chest_flashlight_socket() -> void:
 	if bone_idx < 0:
 		return
 
-	chest_lamp_mount = BoneAttachment3D.new()
-	chest_lamp_mount.name = "ChestLampSocket"
-	chest_lamp_mount.bone_name = "spine_03"
-	skeleton.add_child(chest_lamp_mount)
+	var spine_ba := BoneAttachment3D.new()
+	spine_ba.name = "TorsoHarnessSocket"
+	spine_ba.bone_name = "spine_03"
+	skeleton.add_child(spine_ba)
 
-	# Single-flashlight rule: mount the SAME 6V torch model clipped to the chest strap ONLY when
-	# another item occupies the player's hand (_held_item_id != "flashlight").
-	# Override the model's REAL glass lens surface directly so there is no floating disc offset.
+	_harness_root = Node3D.new()
+	_harness_root.name = "ShoulderHarness"
+	spine_ba.add_child(_harness_root)
+
+	# Sample Cloth_jacket vertices directly so BOTH nylon straps and the shoulder torch clamp hug
+	# the exact outer surface (+0.008m clearance) with ZERO clipping inside the chest or floating gaps!
+	var jverts := PackedVector3Array()
+	var jps: PackedScene = ResourceLoader.load(CHAR_BASE + "clothing_jacket.glb") as PackedScene
+	if jps != null:
+		var jinst: Node3D = jps.instantiate() as Node3D
+		for jmi in _collect_meshes(jinst):
+			if jmi.name == "Cloth_jacket" and jmi.mesh != null:
+				jverts = jmi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+				break
+		jinst.free()
+
+	var spine_inv: Transform3D = skeleton.get_bone_global_rest(bone_idx).affine_inverse()
+	var strap_mat := StandardMaterial3D.new()
+	strap_mat.albedo_color = Color(0.08, 0.085, 0.08, 1.0)
+	strap_mat.roughness = 0.88
+	var metal_mat := ForestMaterials.build_dark_metal_material(Color(0.24, 0.25, 0.26), 0.38, 0.82)
+
+	for side_sign in [-1.0, 1.0]:
+		var sx: float = side_sign * 0.118
+		var pts_model: Array[Vector3] = [
+			# Pack back top anchor -> smoothly over shoulder fabric -> down front chest -> tucked under arm to pack base!
+			Vector3(sx, 1.05, _sample_jacket_surface_z(jverts, sx, 1.05, false, -0.104) - 0.004),
+			Vector3(sx, 1.18, _sample_jacket_surface_z(jverts, sx, 1.18, false, -0.105) - 0.004),
+			Vector3(sx, 1.30, _sample_jacket_surface_z(jverts, sx, 1.30, false, -0.102) - 0.003),
+			Vector3(sx, 1.375, _sample_jacket_surface_z(jverts, sx, 1.375, false, -0.082) - 0.002),
+			Vector3(sx, _sample_jacket_shoulder_y(jverts, sx, -0.035, 1.425) + 0.003, -0.035),
+			Vector3(sx, _sample_jacket_shoulder_y(jverts, sx, 0.020, 1.422) + 0.003, 0.020),
+			Vector3(sx, 1.39, _sample_jacket_surface_z(jverts, sx, 1.39, true, 0.095) + 0.003),
+			Vector3(sx, 1.32, _sample_jacket_surface_z(jverts, sx, 1.32, true, 0.128) + 0.004),
+			Vector3(sx, 1.24, _sample_jacket_surface_z(jverts, sx, 1.24, true, 0.160) + 0.004),
+			Vector3(sx, 1.14, _sample_jacket_surface_z(jverts, sx, 1.14, true, 0.168) + 0.003),
+			# Curve snugly along lower side directly into rucksack lower frame (tucked inside pack edge)
+			Vector3(side_sign * 0.140, 1.06, 0.125),
+			Vector3(side_sign * 0.150, 1.03, 0.015),
+			Vector3(side_sign * 0.125, 1.03, -0.085),
+			Vector3(sx * 0.80, 1.04, -0.125),
+		]
+		var pts_local: Array[Vector3] = []
+		for pm in pts_model:
+			pts_local.append(spine_inv * pm)
+		var ribbon := _build_ribbon_mesh(pts_local, 0.036, 0.008, strap_mat)
+		if ribbon != null:
+			_harness_root.add_child(ribbon)
+
+	# Horizontal sternum strap + steel quick-release buckle connecting the two shoulder straps at y = 1.28
+	var stern_z: float = maxf(_sample_jacket_surface_z(jverts, -0.118, 1.28, true, 0.144), _sample_jacket_surface_z(jverts, 0.118, 1.28, true, 0.144)) + 0.008
+	var st_l: Vector3 = spine_inv * Vector3(-0.118, 1.28, stern_z)
+	var st_r: Vector3 = spine_inv * Vector3(0.118, 1.28, stern_z)
+	_add_strap_segment(_harness_root, st_l, st_r, 0.022, 0.007, strap_mat)
+	var buckle := MeshInstance3D.new()
+	var bbm := BoxMesh.new(); bbm.size = Vector3(0.034, 0.028, 0.012)
+	buckle.mesh = bbm; buckle.material_override = metal_mat
+	buckle.position = (st_l + st_r) * 0.5 + Vector3(0.0, 0.0, 0.004)
+	_harness_root.add_child(buckle)
+
+	# Shoulder-strap torch mount clamp positioned flush on the RIGHT shoulder strap surface (+Z front)
+	var mount_y: float = 1.325
+	var mount_x: float = -0.118
+	var mount_z: float = _sample_jacket_surface_z(jverts, mount_x, mount_y, true, 0.128) + 0.007
+	var mount_local: Vector3 = spine_inv * Vector3(mount_x, mount_y, mount_z)
+
+	var torch_root := Node3D.new()
+	torch_root.name = "ShoulderTorchSocket"
+	torch_root.position = mount_local
+	spine_ba.add_child(torch_root)
+	chest_lamp_mount = spine_ba
+
+	# Metal retaining cradle clasping the nylon strap
+	var cradle := MeshInstance3D.new()
+	var cbm := BoxMesh.new(); cbm.size = Vector3(0.052, 0.046, 0.014)
+	cradle.mesh = cbm; cradle.material_override = metal_mat
+	cradle.position = Vector3(0.0, 0.0, 0.004)
+	torch_root.add_child(cradle)
+
+	# Single-flashlight rule: mount the exact same clip-on USFS signal_flashlight.gltf upright
+	# with its built-in rear wire clip seated flush against the shoulder strap bracket!
 	_chest_torch_lens_mat = ForestMaterials.build_emissive_material(Color(1.0, 0.94, 0.82), 4.2).duplicate() as StandardMaterial3D
-	var stowed_torch: Node3D = build_held_item_mesh("flashlight", false)
-	if stowed_torch != null:
-		stowed_torch.position = Vector3(-0.08, 0.08, 0.16)
-		stowed_torch.scale = Vector3.ONE * 0.72
-		chest_lamp_mount.add_child(stowed_torch)
-		for mi in _collect_meshes(stowed_torch):
-			if mi.mesh == null:
-				continue
-			for s in range(mi.mesh.get_surface_count()):
-				var sm := mi.get_active_material(s)
-				if sm != null and sm.resource_name.to_lower().contains("glass"):
-					mi.set_surface_override_material(s, _chest_torch_lens_mat)
-	chest_lamp_mount.visible = false
+	var tps: PackedScene = ResourceLoader.load("res://assets/models/props_hd/signal_flashlight/signal_flashlight.gltf") as PackedScene
+	if tps != null:
+		var stowed_torch: Node3D = tps.instantiate() as Node3D
+		stowed_torch.name = "StowedSignalTorch"
+		# Bottom sits at y=0, clip at z=-0.020, lens at z=+0.020 pointing straight forward (+Z model)
+		stowed_torch.position = Vector3(0.0, -0.055, 0.028)
+		stowed_torch.scale = Vector3.ONE * 0.88
+		apply_torch_lens_material(stowed_torch, _chest_torch_lens_mat)
+		torch_root.add_child(stowed_torch)
+
+	_shoulder_lens_anchor = Node3D.new()
+	_shoulder_lens_anchor.name = "ShoulderLensOrigin"
+	_shoulder_lens_anchor.position = Vector3(0.0, -0.018, 0.055)
+	torch_root.add_child(_shoulder_lens_anchor)
+
+	# Store torch_root visibility node via bone-attachment lookup cleanly
+	_shoulder_torch_node = torch_root
+	torch_root.visible = false
 
 
 func _attach_bag_mounts() -> void:
@@ -504,9 +750,11 @@ func _attach_bag_mounts() -> void:
 		spine_attach.bone_name = "spine_03"
 		skeleton.add_child(spine_attach)
 
+		# Flush against measured Cloth_jacket mid-back (-0.119m in model space -> -0.172m center with 0.059m half-depth)
+		var spine_inv_r: Transform3D = skeleton.get_bone_global_rest(skeleton.find_bone("spine_03")).affine_inverse()
 		_rucksack_mesh = Node3D.new()
-		_rucksack_mesh.position = Vector3(0.0, 0.02, -0.105)
-		_rucksack_mesh.rotation = Vector3(0.06, 0.0, 0.0)
+		_rucksack_mesh.position = spine_inv_r * Vector3(0.0, 1.18, -0.170)
+		_rucksack_mesh.rotation = Vector3(0.04, 0.0, 0.0)
 		spine_attach.add_child(_rucksack_mesh)
 
 		var main_body := MeshInstance3D.new()
@@ -673,41 +921,41 @@ func _attach_gear_visual_sockets() -> void:
 		ba_h.name = "HeadgearMount"
 		ba_h.bone_idx = head_idx
 		skeleton.add_child(ba_h)
-		# Snug fitted 1998 wool watch-cap/beanie + folded cuff aligned strictly to Hair_short04 skull bounds
+		# Tailored 1998 wool watch-cap fitted strictly to measured skull bounds (half_x=0.071, crown_y=1.659)
 		var hat_root := Node3D.new()
 		hat_root.name = "WatchCapRoot"
-		hat_root.position = Vector3(0.0, 0.080, 0.002)
-		hat_root.rotation = Vector3(0.04, 0.0, 0.0)
+		hat_root.position = Vector3(0.0, 0.112, 0.004)
+		hat_root.rotation = Vector3(-0.08, 0.0, 0.0)
 		hat_root.set_meta("has_hat", true)
 		hat_root.visible = not _is_first_person
 		ba_h.add_child(hat_root)
 
 		var cmat := StandardMaterial3D.new()
 		cmat.albedo_color = Color(0.22, 0.24, 0.20, 1.0)
-		cmat.roughness = 0.90
+		cmat.roughness = 0.92
 		_headgear_mat = cmat
 
 		var crown := MeshInstance3D.new()
 		var sm := SphereMesh.new()
-		sm.radius = 0.098
-		sm.height = 0.136
-		sm.radial_segments = 16
-		sm.rings = 10
+		sm.radius = 0.078
+		sm.height = 0.112
+		sm.radial_segments = 18
+		sm.rings = 12
 		crown.mesh = sm
-		crown.position = Vector3(0.0, 0.022, 0.0)
-		crown.scale = Vector3(0.93, 1.00, 1.08)
+		crown.position = Vector3(0.0, 0.018, 0.0)
+		crown.scale = Vector3(0.96, 1.02, 1.15)
 		crown.material_override = cmat
 		hat_root.add_child(crown)
 
 		var cuff := MeshInstance3D.new()
 		var cm_b := CylinderMesh.new()
-		cm_b.top_radius = 0.098
-		cm_b.bottom_radius = 0.100
-		cm_b.height = 0.048
-		cm_b.radial_segments = 16
+		cm_b.top_radius = 0.079
+		cm_b.bottom_radius = 0.081
+		cm_b.height = 0.036
+		cm_b.radial_segments = 18
 		cuff.mesh = cm_b
-		cuff.position = Vector3(0.0, -0.008, 0.004)
-		cuff.scale = Vector3(0.95, 1.00, 1.11)
+		cuff.position = Vector3(0.0, -0.008, 0.002)
+		cuff.scale = Vector3(0.98, 1.00, 1.17)
 		cuff.material_override = cmat
 		hat_root.add_child(cuff)
 
