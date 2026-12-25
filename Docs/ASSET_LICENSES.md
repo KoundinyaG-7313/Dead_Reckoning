@@ -39,3 +39,14 @@ Third-party 3D models, characters, wildlife, PBR textures, SFX, and music under 
    - `addons/sky_3d/`: **Sky3D** — **MIT License**, Copyright (c) 2023-2026 Cory Petkovsek and Contributors, Copyright (c) 2021 J. Cuéllar (`https://github.com/TokisanGames/Sky3D`).
    - `addons/sky_3d/assets/thirdparty/textures/milkyway/Milkyway.jpg`: *"The Milky Way panorama"* by **ESO / S. Brunier** (`https://www.eso.org/public/images/eso0932a/`), licensed under **CC BY 4.0** (`https://creativecommons.org/licenses/by/4.0/`).
    - `addons/sky_3d/assets/thirdparty/textures/moon/MoonMap.png`: Copyright (c) 2019 **GPoSM**, **MIT License**.
+
+8. **Grab3D — Photoreal 2K-PBR Wildlife & Horror Entity (CC0 1.0)**
+   - `assets/models/wildlife/Bear_HD.glb`: Rigged Grizzly Bear (`grab3d.com/dl/grizzly-bear-rigged/`).
+   - `assets/models/wildlife/Wolf_HD.glb`: Rigged Wolf adapted with custom PNW timber/gray wolf albedo (`grab3d.com/dl/arctic-wolf-rigged/`).
+   - `assets/models/wildlife/Stag_HD.glb`: Rigged Red Deer Stag / Bull Elk (`grab3d.com/dl/red-deer-stag-rigged/`).
+   - `assets/models/entities/woodland_being_hd.glb`: Gaunt horror silhouette tuned to wet charred bark (`grab3d.com/dl/horror-monster/`).
+   - License: CC0 1.0 Universal (`grab3d.com/license/`).
+
+9. **Mint Free 3D Models — Tactical Backpack (CC0 1.0)**
+   - `assets/models/props_hd/tactical_pack/tactical_pack.glb`: *Military Tactical Backpack* (`mint.gg/free-3d-models/military-tactical-backpack`), rigid shoulder straps trimmed and albedo weathered to damp ranger olive for seamless integration with the custom player harness.
+   - License: CC0 1.0 Universal (`github.com/mintdotgg/free-3d-models`).

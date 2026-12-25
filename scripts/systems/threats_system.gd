@@ -12,7 +12,8 @@ signal threat_caption(speaker: String, text: String)
 
 const DRY_BRANCH_PATH: String = "res://assets/models/forest/dry_branches_medium_01/dry_branches_medium_01.gltf"
 const TENDRIL_SHADER_PATH: String = "res://shaders/blight_tendril.gdshader"
-const BEING_BODY_PATH: String = "res://assets/characters/base_body_anim.glb"
+const BEING_BODY_PATH: String = "res://assets/models/entities/woodland_being_hd.glb"
+const BEING_FALLBACK_PATH: String = "res://assets/characters/base_body_anim.glb"
 const BEING_GARMENTS: Array[String] = [
 	"res://assets/characters/clothing_shirt.glb",
 	"res://assets/characters/clothing_jeans.glb",
@@ -115,11 +116,14 @@ func setup(
 				_tendril_arm = sm.roughness_texture
 		tmp_br.free()
 	_being_ps = ResourceLoader.load(BEING_BODY_PATH) as PackedScene
+	if _being_ps == null:
+		_being_ps = ResourceLoader.load(BEING_FALLBACK_PATH) as PackedScene
 	_garment_scenes.clear()
-	for gp in BEING_GARMENTS:
-		var gps := ResourceLoader.load(gp) as PackedScene
-		if gps != null:
-			_garment_scenes.append(gps)
+	if _being_ps != null and BEING_BODY_PATH.ends_with("base_body_anim.glb"):
+		for gp in BEING_GARMENTS:
+			var gps := ResourceLoader.load(gp) as PackedScene
+			if gps != null:
+				_garment_scenes.append(gps)
 	var parent_world := get_parent()
 	if parent_world is CascadeWorldBuilder:
 		_blueprint = (parent_world as CascadeWorldBuilder).blueprint
@@ -141,13 +145,14 @@ func setup(
 	_mat_blight_dark.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	_mat_being_bark = StandardMaterial3D.new()
-	_mat_being_bark.albedo_color = Color(0.038, 0.040, 0.044)
-	_mat_being_bark.roughness = 0.96
+	_mat_being_bark.albedo_color = Color(0.18, 0.17, 0.15)
+	_mat_being_bark.roughness = 0.94
 	_mat_being_bark.metallic = 0.0
+	_mat_being_bark.metallic_specular = 0.12
 	_mat_being_bark.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat_being_bark.rim_enabled = true
-	_mat_being_bark.rim = 0.08
-	_mat_being_bark.rim_tint = 0.15
+	_mat_being_bark.rim = 0.07
+	_mat_being_bark.rim_tint = 0.18
 	var bark_norm_path := "res://assets/textures/knotted_pine_bark/knotted_pine_bark_nor_gl.png"
 	if ResourceLoader.exists(bark_norm_path):
 		_mat_being_bark.normal_enabled = true
@@ -288,26 +293,27 @@ func spawn_woodland_being(world_pos: Vector3, is_glimpse: bool = false, force_ri
 	add_child(holder)
 
 	var inst := _being_ps.instantiate() as Node3D
-	# Gaunt ~2.12m woodland silhouette - attach garment meshes onto base_body_anim.glb's masked Skeleton3D
-	# so the torso, legs, and boots are completely solid (base_body_anim.glb alone omits chest & leg verts!)
-	inst.scale = Vector3(0.92, 1.24, 0.92)
+	# Gaunt ~2.33m charred-bark horror silhouette (woodland_being_hd.glb is solid full mesh, no garments needed)
+	var is_hd_being := (_being_ps.resource_path == BEING_BODY_PATH)
+	inst.scale = Vector3(0.92, 1.06, 0.92) if is_hd_being else Vector3(0.92, 1.24, 0.92)
 	inst.position.y = 0.004
 	inst.rotation.y = PI
 	holder.add_child(inst)
 
-	var skels := inst.find_children("*", "Skeleton3D", true, false)
-	if not skels.is_empty():
-		var skel := skels[0] as Skeleton3D
-		for gps in _garment_scenes:
-			var g_inst := gps.instantiate()
-			for gmi in g_inst.find_children("*", "MeshInstance3D", true, false):
-				var src_m := gmi as MeshInstance3D
-				if src_m.mesh != null:
-					var dup := src_m.duplicate() as MeshInstance3D
-					dup.skin = src_m.skin
-					skel.add_child(dup)
-					dup.skeleton = NodePath("..")
-			g_inst.free()
+	if not is_hd_being:
+		var skels := inst.find_children("*", "Skeleton3D", true, false)
+		if not skels.is_empty():
+			var skel := skels[0] as Skeleton3D
+			for gps in _garment_scenes:
+				var g_inst := gps.instantiate()
+				for gmi in g_inst.find_children("*", "MeshInstance3D", true, false):
+					var src_m := gmi as MeshInstance3D
+					if src_m.mesh != null:
+						var dup := src_m.duplicate() as MeshInstance3D
+						dup.skin = src_m.skin
+						skel.add_child(dup)
+						dup.skeleton = NodePath("..")
+				g_inst.free()
 
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
@@ -319,7 +325,22 @@ func spawn_woodland_being(world_pos: Vector3, is_glimpse: bool = false, force_ri
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if m.mesh != null:
 			for s in range(m.mesh.get_surface_count()):
-				m.set_surface_override_material(s, _mat_being_bark)
+				if is_hd_being:
+					var src := m.get_active_material(s)
+					var bm := (src as StandardMaterial3D).duplicate() as StandardMaterial3D if src is StandardMaterial3D else _mat_being_bark.duplicate() as StandardMaterial3D
+					# Blend its sculpted dark sinew/ribbed 2K PBR maps into wet matte PNW charred bark
+					bm.albedo_color = Color(0.28, 0.27, 0.24)
+					bm.roughness = 0.94
+					bm.metallic = 0.0
+					bm.metallic_specular = 0.12
+					bm.clearcoat_enabled = false
+					bm.normal_scale = 1.25
+					bm.rim_enabled = true
+					bm.rim = 0.07
+					bm.rim_tint = 0.18
+					m.set_surface_override_material(s, bm)
+				else:
+					m.set_surface_override_material(s, _mat_being_bark)
 
 	var ap: AnimationPlayer = null
 	var aps := inst.find_children("*", "AnimationPlayer", true, false)
@@ -652,6 +673,21 @@ func _step_beings(delta: float, p_world: Vector3, tier: int) -> void:
 
 		if _strain != null and dist < 28.0:
 			_strain.add_strain(delta * (0.45 + float(tier) * 0.28))
+
+		# Subtle eerie stalking gait / breathing tilt for static HD entity mesh
+		if ap == null:
+			var g_t: float = Time.get_ticks_msec() * 0.001 + float(node.get_instance_id() % 17)
+			var is_moving: bool = (mode == "stalk" or mode == "pursue" or (mode == "ring" and dist > 10.5))
+			var mesh_inst := node.get_child(0) as Node3D if node.get_child_count() > 0 else null
+			if mesh_inst != null:
+				if is_moving:
+					mesh_inst.position.y = 0.004 + absf(sin(g_t * 3.1)) * 0.045
+					mesh_inst.rotation.z = sin(g_t * 1.55) * 0.038
+					mesh_inst.rotation.x = -0.055 + sin(g_t * 3.1) * 0.015
+				else:
+					mesh_inst.position.y = 0.004 + sin(g_t * 1.1) * 0.012
+					mesh_inst.rotation.z = sin(g_t * 0.65) * 0.020
+					mesh_inst.rotation.x = sin(g_t * 0.85) * 0.015
 
 		b["world_pos"] = wp
 		node.position = _origin.world_to_local(wp)

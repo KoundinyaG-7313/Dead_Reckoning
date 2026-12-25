@@ -668,10 +668,10 @@ func _attach_chest_flashlight_socket() -> void:
 			Vector3(sx, 1.24, _sample_jacket_surface_z(jverts, sx, 1.24, true, 0.160) + 0.004),
 			Vector3(sx, 1.14, _sample_jacket_surface_z(jverts, sx, 1.14, true, 0.168) + 0.003),
 			# Curve snugly along lower side directly into rucksack lower frame (tucked inside pack edge)
-			Vector3(side_sign * 0.140, 1.06, 0.125),
-			Vector3(side_sign * 0.150, 1.03, 0.015),
-			Vector3(side_sign * 0.125, 1.03, -0.085),
-			Vector3(sx * 0.80, 1.04, -0.125),
+			Vector3(side_sign * 0.132, 1.06, 0.112),
+			Vector3(side_sign * 0.132, 1.03, 0.010),
+			Vector3(side_sign * 0.118, 1.03, -0.075),
+			Vector3(sx * 0.80, 1.04, -0.118),
 		]
 		var pts_local: Array[Vector3] = []
 		for pm in pts_model:
@@ -750,44 +750,38 @@ func _attach_bag_mounts() -> void:
 		spine_attach.bone_name = "spine_03"
 		skeleton.add_child(spine_attach)
 
-		# Flush against measured Cloth_jacket mid-back (-0.119m in model space -> -0.172m center with 0.059m half-depth)
+		# Flush against measured Cloth_jacket mid-back (-0.119m model Z).
+		# Uses trimmed CC0 2K-PBR tactical_pack.glb (rigid straps stripped so custom shoulder harness flows cleanly out of back panel).
 		var spine_inv_r: Transform3D = skeleton.get_bone_global_rest(skeleton.find_bone("spine_03")).affine_inverse()
 		_rucksack_mesh = Node3D.new()
-		_rucksack_mesh.position = spine_inv_r * Vector3(0.0, 1.18, -0.170)
-		_rucksack_mesh.rotation = Vector3(0.04, 0.0, 0.0)
+		_rucksack_mesh.position = spine_inv_r * Vector3(0.0, 1.17, -0.128)
+		_rucksack_mesh.rotation = Vector3(0.012, 0.0, 0.0)
 		spine_attach.add_child(_rucksack_mesh)
 
-		var main_body := MeshInstance3D.new()
-		var cm := CapsuleMesh.new(); cm.radius = 0.105; cm.height = 0.34; cm.radial_segments = 12
-		main_body.mesh = cm; main_body.scale = Vector3(1.10, 1.0, 0.56); main_body.material_override = pack_mat
-		_rucksack_mesh.add_child(main_body)
-
-		for sx_p in [-0.115, 0.115]:
-			var pocket := MeshInstance3D.new()
-			var pm := CapsuleMesh.new(); pm.radius = 0.036; pm.height = 0.20; pm.radial_segments = 10
-			pocket.mesh = pm; pocket.position = Vector3(sx_p, -0.02, -0.005); pocket.scale = Vector3(0.75, 1.0, 0.85)
-			pocket.material_override = pack_mat
-			_rucksack_mesh.add_child(pocket)
-
-		var top_flap := MeshInstance3D.new()
-		var fm := SphereMesh.new(); fm.radius = 0.115; fm.height = 0.14; fm.radial_segments = 12
-		top_flap.mesh = fm; top_flap.position = Vector3(0.0, 0.135, -0.005); top_flap.scale = Vector3(1.02, 0.65, 0.58)
-		top_flap.material_override = bedroll_mat
-		_rucksack_mesh.add_child(top_flap)
-
-		var bedroll := MeshInstance3D.new()
-		var rm := CylinderMesh.new(); rm.top_radius = 0.048; rm.bottom_radius = 0.048; rm.height = 0.28; rm.radial_segments = 10
-		bedroll.mesh = rm; bedroll.rotation.z = PI * 0.5
-		bedroll.position = Vector3(0.0, 0.20, -0.01)
-		bedroll.material_override = bedroll_mat
-		_rucksack_mesh.add_child(bedroll)
-
-		for bx in [-0.065, 0.065]:
-			var strap := MeshInstance3D.new()
-			var sm := BoxMesh.new(); sm.size = Vector3(0.022, 0.24, 0.012)
-			strap.mesh = sm; strap.position = Vector3(bx, 0.06, -0.064)
-			strap.material_override = strap_mat
-			_rucksack_mesh.add_child(strap)
+		var pack_ps: PackedScene = ResourceLoader.load("res://assets/models/props_hd/tactical_pack/tactical_pack.glb") as PackedScene
+		if pack_ps != null:
+			var pack_inst: Node3D = pack_ps.instantiate() as Node3D
+			pack_inst.name = "TacticalPackHD"
+			pack_inst.scale = Vector3(0.24, 0.23, 0.24)
+			pack_inst.rotation.y = PI
+			for pmi in _collect_meshes(pack_inst):
+				pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				if pmi.mesh != null:
+					for s in range(pmi.mesh.get_surface_count()):
+						var src_pm := pmi.get_active_material(s)
+						if src_pm is StandardMaterial3D:
+							var pmat := (src_pm as StandardMaterial3D).duplicate() as StandardMaterial3D
+							pmat.metallic = 0.0
+							pmat.roughness = 0.88
+							pmat.metallic_specular = 0.14
+							pmat.clearcoat_enabled = false
+							pmi.set_surface_override_material(s, pmat)
+			_rucksack_mesh.add_child(pack_inst)
+		else:
+			var main_body := MeshInstance3D.new()
+			var cm := CapsuleMesh.new(); cm.radius = 0.105; cm.height = 0.34; cm.radial_segments = 12
+			main_body.mesh = cm; main_body.scale = Vector3(1.10, 1.0, 0.56); main_body.material_override = pack_mat
+			_rucksack_mesh.add_child(main_body)
 
 	if skeleton.find_bone("hand_r") >= 0:
 		var hand_attach := BoneAttachment3D.new()

@@ -2,9 +2,9 @@ class_name WildlifeSystem
 extends Node3D
 
 ## Biome-Specific Living Wildlife & Blight-Border Animal Carcass System.
-## Uses CC0 Quaternius Ultimate Animated Animal Pack models cleanly:
-## - Healthy timber & Green Islands: shy Stag, Deer, Fox, and distant Wolf silhouettes
-## that graze/walk and flee when approached, emitting spatial 3D calls.
+## Uses CC0 photoreal rigged 2K-PBR Grab3D wildlife (Wolf_HD, Bear_HD, Stag_HD) + Quaternius Deer/Fox:
+## - Healthy timber & Green Islands: shy Stag, Deer, Fox, Wolf, and territorial Grizzly Bear silhouettes
+## that graze/walk and roar or flee when approached, emitting spatial 3D calls.
 ## - Blighted / Quarantine zones: zero living animals; sparse untouched carcasses
 ## consistent with Dr. Lind's necropsy clue & late-game woodland-being mystery.
 
@@ -15,11 +15,12 @@ const MAX_ACTIVE_LIVE: int = 5
 const MAX_ACTIVE_CARCASSES: int = 3
 
 const SPECIES_CONFIG: Dictionary = {
-	# Real-world PNW dimensions derived from Quaternius raw GLB AABBs (4.3m-5.5m tall raw!)
-	"stag": {"file": "Stag.glb", "scale": 0.41, "radius": 0.45, "speed_walk": 1.25, "speed_run": 6.4, "sfx": "stag_call", "label": "Bull Elk Carcass", "col_size": Vector3(0.85, 0.55, 1.55), "death_y_off": 0.01},
-	"deer": {"file": "Deer.glb", "scale": 0.32, "radius": 0.35, "speed_walk": 1.15, "speed_run": 6.8, "sfx": "stag_call", "label": "Blacktail Deer Carcass", "col_size": Vector3(0.65, 0.42, 1.25), "death_y_off": 0.03},
-	"fox":  {"file": "Fox.glb",  "scale": 0.17, "radius": 0.22, "speed_walk": 1.10, "speed_run": 5.6, "sfx": "", "label": "Red Fox Carcass", "col_size": Vector3(0.45, 0.28, 0.85), "death_y_off": 0.01},
-	"wolf": {"file": "Wolf.glb", "scale": 0.31, "radius": 0.34, "speed_walk": 1.35, "speed_run": 6.5, "sfx": "wolf_howl", "label": "Timber Wolf Carcass", "col_size": Vector3(0.65, 0.40, 1.35), "death_y_off": 0.01},
+	# Real-world PNW dimensions derived from raw GLB AABBs (Wolf_HD/Bear_HD/Stag_HD = 2K PBR rigged CC0)
+	"stag": {"file": "Stag_HD.glb", "scale": 0.88, "radius": 0.48, "speed_walk": 1.35, "speed_run": 6.4, "sfx": "stag_call", "label": "Bull Elk Carcass", "col_size": Vector3(0.95, 0.58, 1.85), "death_y_off": 0.42, "carcass_roll": 1.48},
+	"deer": {"file": "Deer.glb", "scale": 0.32, "radius": 0.35, "speed_walk": 1.15, "speed_run": 6.8, "sfx": "stag_call", "label": "Blacktail Deer Carcass", "col_size": Vector3(0.65, 0.42, 1.25), "death_y_off": 0.03, "carcass_roll": 0.0},
+	"fox":  {"file": "Fox.glb",  "scale": 0.17, "radius": 0.22, "speed_walk": 1.10, "speed_run": 5.6, "sfx": "", "label": "Red Fox Carcass", "col_size": Vector3(0.45, 0.28, 0.85), "death_y_off": 0.01, "carcass_roll": 0.0},
+	"wolf": {"file": "Wolf_HD.glb", "scale": 0.69, "radius": 0.36, "speed_walk": 1.40, "speed_run": 6.6, "sfx": "wolf_howl", "label": "Timber Wolf Carcass", "col_size": Vector3(0.70, 0.42, 1.32), "death_y_off": 0.02, "carcass_roll": 0.0},
+	"bear": {"file": "Bear_HD.glb", "scale": 0.95, "radius": 0.68, "speed_walk": 1.45, "speed_run": 6.2, "sfx": "", "label": "Grizzly Bear Carcass", "col_size": Vector3(1.15, 0.72, 2.15), "death_y_off": 0.02, "carcass_roll": 0.0},
 }
 
 const HEALTHY_BIOMES: Array[int] = [
@@ -177,26 +178,36 @@ func _apply_fur_material_tuning(inst: Node3D, is_carcass: bool) -> void:
 				var src := mi.get_active_material(s)
 				if src is StandardMaterial3D:
 					var m := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
-					# Remove Quaternius shiny plastic sheen (default 0.42 roughness) -> realistic matte damp coat
-					var base_col := m.albedo_color
-					var lum := base_col.r * 0.299 + base_col.g * 0.587 + base_col.b * 0.114
-					m.albedo_color = base_col.lerp(Color(lum, lum, lum, base_col.a), 0.24)
-					if is_carcass:
-						m.albedo_color = m.albedo_color.darkened(0.22)
-						m.roughness = 0.78
-						m.metallic_specular = 0.22
+					if m.albedo_texture != null:
+						# Preserve 2K photoreal fur maps; adapt saturation/value for dark overcast PNW
+						m.albedo_color = Color(0.68, 0.65, 0.63) if is_carcass else Color(0.86, 0.84, 0.81)
+						m.roughness = 0.78 if is_carcass else 0.90
+						m.metallic_specular = 0.18 if is_carcass else 0.10
+						m.normal_scale = 1.05
 					else:
-						m.albedo_color = m.albedo_color.darkened(0.12)
-						m.roughness = 0.90
-						m.metallic_specular = 0.14
+						# Remove Quaternius shiny plastic sheen (default 0.42 roughness) -> realistic matte damp coat
+						var base_col := m.albedo_color
+						var lum := base_col.r * 0.299 + base_col.g * 0.587 + base_col.b * 0.114
+						m.albedo_color = base_col.lerp(Color(lum, lum, lum, base_col.a), 0.24)
+						if is_carcass:
+							m.albedo_color = m.albedo_color.darkened(0.22)
+							m.roughness = 0.78
+							m.metallic_specular = 0.22
+						else:
+							m.albedo_color = m.albedo_color.darkened(0.12)
+							m.roughness = 0.90
+							m.metallic_specular = 0.14
 					m.metallic = 0.0
+					m.clearcoat_enabled = false
 					mi.set_surface_override_material(s, m)
 
 
 func _spawn_living_animal(ck: String, wx: float, wz: float, sp: Dictionary, biome_id: int, rng: RandomNumberGenerator) -> void:
-	var pool: Array[String] = ["deer", "deer", "stag", "fox"]
+	var pool: Array[String] = ["deer", "stag", "stag", "fox"]
 	if biome_id in [BiomeRegistry.Id.OLD_GROWTH_CATHEDRAL, BiomeRegistry.Id.FROST_MEADOW, BiomeRegistry.Id.HEMLOCK_HOLLOW]:
 		pool.append("wolf")
+	if biome_id in [BiomeRegistry.Id.OLD_GROWTH_CATHEDRAL, BiomeRegistry.Id.HEMLOCK_HOLLOW, BiomeRegistry.Id.FERN_RAVINE, BiomeRegistry.Id.FROST_MEADOW]:
+		pool.append("bear")
 	var species := pool[rng.randi_range(0, pool.size() - 1)]
 	var ps := _load_species_scene(species)
 	if ps == null:
@@ -236,7 +247,7 @@ func _spawn_living_animal(ck: String, wx: float, wz: float, sp: Dictionary, biom
 
 
 func _spawn_carcass(ck: String, wx: float, wz: float, sp: Dictionary, rng: RandomNumberGenerator) -> void:
-	var pool: Array[String] = ["stag", "deer", "deer", "wolf"]
+	var pool: Array[String] = ["stag", "deer", "wolf", "bear"]
 	var species := pool[rng.randi_range(0, pool.size() - 1)]
 	var ps := _load_species_scene(species)
 	if ps == null:
@@ -256,11 +267,16 @@ func _spawn_carcass(ck: String, wx: float, wz: float, sp: Dictionary, rng: Rando
 	inst.position.y = float(cfg.get("death_y_off", 0.01))
 	holder.add_child(inst)
 
-	# Freeze on final frame of Death animation & mute coat roughness for cold damp carcass look
+	# Freeze on final frame of death/lie-down animation (or gently rest side-down if no clip exists)
+	var posed_clip: bool = false
 	var aps := inst.find_children("*", "AnimationPlayer", true, false)
 	if not aps.is_empty():
 		var ap := aps[0] as AnimationPlayer
 		var death_anim := _find_anim_name(ap, "Death")
+		if death_anim == "":
+			death_anim = _find_anim_name(ap, "death")
+		if death_anim == "":
+			death_anim = _find_anim_name(ap, "lie-down")
 		if death_anim != "":
 			var d_anim := ap.get_animation(death_anim)
 			var d_len := d_anim.length if d_anim != null else 1.0
@@ -268,6 +284,9 @@ func _spawn_carcass(ck: String, wx: float, wz: float, sp: Dictionary, rng: Rando
 			ap.seek(maxf(0.0, d_len - 0.02), true)
 			ap.stop(true)
 			ap.queue_free()
+			posed_clip = true
+	if not posed_clip:
+		inst.rotation.z = float(cfg.get("carcass_roll", 1.48))
 	_apply_fur_material_tuning(inst, true)
 
 	var cid := "carcass_%s_%s" % [species, ck]
@@ -302,6 +321,8 @@ func _carcass_observation(species: String, biome_id: int) -> String:
 			return "Mature bull elk collapsed along %s margin. Antlers unbroken; brisket and flanks completely untouched by coyotes or crows despite +2C damp air." % bname
 		"wolf":
 			return "Adult timber wolf curled stiff near %s perimeter. Coat soaked through, jaw clenched, zero scavenger peck marks around the eyes or hide." % bname
+		"bear":
+			return "Mature grizzly bear down near %s ridge line. Claws intact, thick coat damp with cold fog, zero bite wounds or scavenger disruption across the ribs." % bname
 		_:
 			return "Blacktail deer down near %s border. No gunshot entry, no predator throat tears, and zero carrion flies on open eyes." % bname
 
@@ -335,6 +356,23 @@ func _step_live_animals(delta: float) -> void:
 				_audio.play_world_sfx_3d(sfx_tag, holder.global_position, -4.0)
 
 		var st := String(ent["state"])
+		if species == "bear" and dist < 24.0 and st != "flee" and st != "warn":
+			ent["state"] = "warn"
+			ent["state_timer"] = 2.6
+			_play_loop_anim(ap, "roar")
+			st = "warn"
+		elif st == "warn":
+			var face_p := Vector3(-to_animal.x, 0.0, -to_animal.y).normalized()
+			if face_p.length_squared() > 0.01:
+				holder.rotation.y = lerp_angle(holder.rotation.y, atan2(face_p.x, face_p.z), minf(1.0, 5.0 * delta))
+			ent["state_timer"] = float(ent["state_timer"]) - delta
+			if float(ent["state_timer"]) <= 0.0 or dist < 12.0:
+				ent["state"] = "flee"
+				ent["state_timer"] = 8.0
+				var away_b := Vector3(to_animal.x, 0.0, to_animal.y).normalized()
+				ent["walk_dir"] = away_b if away_b.length_squared() > 0.01 else Vector3.FORWARD
+				_play_loop_anim(ap, "Gallop")
+			continue
 		if dist < 18.0 and st != "flee":
 			ent["state"] = "flee"
 			ent["state_timer"] = 7.0
@@ -384,9 +422,30 @@ func _step_live_animals(delta: float) -> void:
 func _find_anim_name(ap: AnimationPlayer, suffix: String) -> String:
 	if ap == null:
 		return ""
+	var low := suffix.to_lower()
 	for aname in ap.get_animation_list():
-		if String(aname).ends_with("|" + suffix) or String(aname) == suffix:
-			return String(aname)
+		var s := String(aname)
+		if s.ends_with("|" + suffix) or s == suffix or s.to_lower() == low:
+			return s
+	# Fallback aliases for Grab3D CC0 rigged animals (idle/walk/run/look-around/roar/death/lie-down)
+	var aliases: Array[String] = []
+	match low:
+		"eating":
+			aliases = ["look-around", "sniff", "idle"]
+		"gallop":
+			aliases = ["run", "walk"]
+		"walk":
+			aliases = ["walk"]
+		"idle":
+			aliases = ["idle"]
+		"roar":
+			aliases = ["roar", "howl", "idle"]
+		"death":
+			aliases = ["death", "lie-down"]
+	for al in aliases:
+		for aname in ap.get_animation_list():
+			if String(aname).to_lower() == al or String(aname).to_lower().ends_with("|" + al):
+				return String(aname)
 	return ""
 
 
