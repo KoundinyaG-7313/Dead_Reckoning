@@ -525,21 +525,40 @@ func _nearest_flare_info(local_pos: Vector3, max_range: float) -> Dictionary:
 	return {"found": found, "dist": best_d, "pos": best_p}
 
 
+func _has_los_to_player(wp: Vector3) -> bool:
+	if _player == null or _origin == null or get_world_3d() == null:
+		return true
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return true
+	var from_p := _origin.world_to_local(wp) + Vector3(0.0, 1.65, 0.0)
+	var to_p := _player.global_position + Vector3(0.0, 1.35, 0.0)
+	var q := PhysicsRayQueryParameters3D.create(from_p, to_p, 1)
+	if _player.get_rid().is_valid():
+		q.exclude = [_player.get_rid()]
+	return space.intersect_ray(q).is_empty()
+
+
 func alert_gunshot(shot_local: Vector3, radius_m: float) -> void:
 	if _origin == null:
 		return
 	var shot_world := _origin.local_to_world(shot_local)
 	for b in active_beings:
 		var mode := String(b.get("mode", "observe"))
-		if mode != "observe":
+		if mode == "ring" or mode == "glimpse":
 			continue
 		var wp: Vector3 = b["world_pos"]
 		if Vector2(wp.x - shot_world.x, wp.z - shot_world.z).length() <= radius_m:
-			b["mode"] = "stalk"
-			b["life"] = maxf(float(b.get("life", 20.0)), 28.0)
+			if mode == "observe" or mode == "peek":
+				b["mode"] = "investigate"
+			b["investigate_pos"] = shot_world
+			b["life"] = maxf(float(b.get("life", 20.0)), 34.0)
+			if not b.has("flank_sign"):
+				var nid: int = (b["node"] as Node).get_instance_id() if is_instance_valid(b.get("node")) else 0
+				b["flank_sign"] = 1.0 if (nid % 2 == 0) else -1.0
 			if _flare_caption_cd <= 0.0:
 				_flare_caption_cd = 6.0
-				threat_caption.emit("STAGE-3 CONTACT", "Something past the ridge froze toward the gunfire")
+				threat_caption.emit("STAGE-3 CONTACT", "Something past the ridge shifted toward the noise")
 
 
 func _step_tendrils(delta: float, p_world: Vector3) -> void:
@@ -739,39 +758,115 @@ func _step_beings(delta: float, p_world: Vector3, tier: int) -> void:
 			if _world_audio != null:
 				_world_audio.play_world_sfx_3d("metal_tap", node.position, -9.0)
 
+		var has_los: bool = (dist < 56.0) and _has_los_to_player(wp)
+		var strain_val: float = _strain.strain if _strain != null else 0.0
+		if not b.has("flank_sign"):
+			b["flank_sign"] = 1.0 if (node.get_instance_id() % 2 == 0) else -1.0
+		var flank_s: float = float(b["flank_sign"])
 		if mode == "observe":
 			var beam_alive: bool = _player.flashlight_enabled and (_inventory == null or _inventory.flashlight_battery > 0.5)
-			if looked_at and beam_alive and dist < 44.0:
+			if looked_at and has_los and beam_alive and dist < 44.0:
 				b["gaze_sec"] = float(b["gaze_sec"]) + delta
-				if float(b["gaze_sec"]) > 0.85:
-					node.queue_free()
-					continue
+				var banish_t: float = 1.45 if (tier >= 2 or strain_val > 55.0) else 0.85
+				if float(b["gaze_sec"]) > banish_t:
+					if tier >= 2 or strain_val > 55.0:
+						b["mode"] = "flank"
+						b["flank_sign"] = -flank_s
+						b["peek_timer"] = 1.8
+						b["life"] = maxf(float(b["life"]), 30.0)
+					else:
+						node.queue_free()
+						continue
+			elif not looked_at and (tier >= 1 or strain_val > 42.0) and dist < 38.0:
+				b["mode"] = "flank"
+				b["life"] = maxf(float(b["life"]), 28.0)
+			elif not has_los and dist < 34.0 and dist > 14.0:
+				b["mode"] = "peek"
+				b["peek_timer"] = randf_range(1.6, 3.0)
 			if dist < 12.0:
 				node.queue_free()
 				continue
+		elif mode == "investigate":
+			var tgt_w: Vector3 = b.get("investigate_pos", p_world)
+			var to_inv := Vector3(tgt_w.x - wp.x, 0.0, tgt_w.z - wp.z)
+			var d_inv := to_inv.length()
+			if has_los and dist < 24.0:
+				b["mode"] = "flank" if not looked_at else "peek"
+				b["peek_timer"] = randf_range(1.2, 2.2)
+			elif d_inv > 2.2:
+				var next_inv := wp + to_inv.normalized() * (2.05 * delta)
+				if not _too_close_to_structure(next_inv.x, next_inv.z, 6.2):
+					wp = next_inv
+					wp.y = _sampler.get_height(wp.x, wp.z)
+				if ap != null and ap.has_animation("walk") and ap.current_animation != "walk":
+					ap.play("walk")
+			else:
+				b["peek_timer"] = float(b.get("peek_timer", 2.0)) - delta
+				if float(b["peek_timer"]) <= 0.0:
+					b["mode"] = "flank" if dist < 44.0 else "observe"
+					b["peek_timer"] = 2.0
+		elif mode == "peek":
+			b["peek_timer"] = float(b.get("peek_timer", 2.0)) - delta
+			if ap != null and ap.has_animation("idle") and ap.current_animation != "idle":
+				ap.play("idle")
+			if float(b["peek_timer"]) <= 0.0:
+				b["mode"] = "flank" if not looked_at or not has_los else "stalk"
+				b["flank_sign"] = -flank_s
+			var peek_fl := _nearest_flare_info(_origin.world_to_local(wp), 11.5)
+			if bool(peek_fl["found"]):
+				b["mode"] = "stalk"
+		elif mode == "flank":
+			var f_chk: Dictionary = _nearest_flare_info(_origin.world_to_local(wp), 11.5)
+			if bool(f_chk["found"]):
+				var f_w := _origin.local_to_world(f_chk["pos"] as Vector3)
+				var tang := Vector3(wp.z - f_w.z, 0.0, -(wp.x - f_w.x)).normalized() * flank_s
+				var away := Vector3(wp.x - f_w.x, 0.0, wp.z - f_w.z).normalized()
+				var step_f := wp + (tang * 0.72 + away * 0.58).normalized() * (2.2 * delta)
+				if not _too_close_to_structure(step_f.x, step_f.z, 6.2):
+					wp = step_f; wp.y = _sampler.get_height(wp.x, wp.z)
+			else:
+				var tangent := Vector3(-dir_to_b.z, 0.0, dir_to_b.x) * flank_s
+				var radial := -dir_to_b * (0.42 if dist > 16.0 else 0.12)
+				var move_d := (tangent * 0.85 + radial).normalized()
+				var fl_spd := (2.45 if tier >= 3 else 1.95) * (1.15 if radio_mask > 0.25 else 1.0)
+				var next_fl := wp + move_d * (fl_spd * delta)
+				if not _too_close_to_structure(next_fl.x, next_fl.z, 6.2):
+					wp = next_fl; wp.y = _sampler.get_height(wp.x, wp.z)
+				if ap != null and ap.has_animation("walk") and ap.current_animation != "walk":
+					ap.play("walk")
+				# Transition to decisive stalk once slipped outside forward sight cone
+				if forward_dir.dot(dir_to_b) < 0.25 or dist < 13.0:
+					b["mode"] = "stalk"
+				elif looked_at and has_los and dist > 15.0:
+					b["mode"] = "peek"
+					b["peek_timer"] = randf_range(1.1, 2.2)
 		elif mode == "stalk" or mode == "pursue":
-			var flare_hit: Dictionary = _nearest_flare_info(_origin.world_to_local(wp), 10.5)
+			var flare_hit: Dictionary = _nearest_flare_info(_origin.world_to_local(wp), 11.5)
 			if bool(flare_hit["found"]):
 				var f_world := _origin.local_to_world(flare_hit["pos"] as Vector3)
 				var away_f := Vector3(wp.x - f_world.x, 0.0, wp.z - f_world.z)
 				if away_f.length_squared() < 0.01:
 					away_f = dir_to_b
 				away_f = away_f.normalized()
-				var back_wp := wp + away_f * (2.1 * delta)
+				var orbit_f := Vector3(-away_f.z, 0.0, away_f.x) * flank_s
+				var back_wp := wp + (away_f * 0.72 + orbit_f * 0.58).normalized() * (2.25 * delta)
 				if not _too_close_to_structure(back_wp.x, back_wp.z, 6.2):
 					wp = back_wp
 					wp.y = _sampler.get_height(wp.x, wp.z)
 				if _flare_caption_cd <= 0.0:
 					_flare_caption_cd = 7.5
-					threat_caption.emit("STAGE-3 CONTACT", "The pale figure halts and retreats from the flare glare")
+					threat_caption.emit("STAGE-3 CONTACT", "The pale figure circles outside the flare glare")
 				b["world_pos"] = wp
 				node.position = _origin.world_to_local(wp)
 				keep.append(b)
 				continue
-			var should_advance: bool = (mode == "pursue") or (not looked_at) or (radio_mask > 0.25)
+			var should_advance: bool = (mode == "pursue") or (not looked_at) or (not has_los) or (radio_mask > 0.25) or (strain_val > 72.0)
 			var spd: float = (2.65 if tier >= 3 else 1.85) * (1.2 if radio_mask > 0.28 else 1.0)
 			if should_advance and dist > 1.8:
-				var next_wp := wp - dir_to_b * (spd * delta)
+				var adv_dir := -dir_to_b
+				if not has_los:
+					adv_dir = (-dir_to_b * 0.65 + Vector3(-dir_to_b.z, 0.0, dir_to_b.x) * flank_s * 0.55).normalized()
+				var next_wp := wp + adv_dir * (spd * delta)
 				if not _too_close_to_structure(next_wp.x, next_wp.z, 6.2):
 					wp = next_wp
 					wp.y = _sampler.get_height(wp.x, wp.z)
@@ -809,13 +904,17 @@ func _step_beings(delta: float, p_world: Vector3, tier: int) -> void:
 		if _strain != null and dist < 28.0:
 			_strain.add_strain(delta * (0.45 + float(tier) * 0.28))
 
-		# Subtle eerie stalking gait / breathing tilt for static HD entity mesh
+		# Subtle eerie stalking gait / breathing / peek lean for static HD entity mesh
 		if ap == null:
 			var g_t: float = Time.get_ticks_msec() * 0.001 + float(node.get_instance_id() % 17)
-			var is_moving: bool = (mode == "stalk" or mode == "pursue" or (mode == "ring" and dist > 10.5))
+			var is_moving: bool = (mode == "stalk" or mode == "pursue" or mode == "flank" or mode == "investigate" or (mode == "ring" and dist > 10.5))
 			var mesh_inst := node.get_child(0) as Node3D if node.get_child_count() > 0 else null
 			if mesh_inst != null:
-				if is_moving:
+				if mode == "peek":
+					mesh_inst.position.y = 0.004 + sin(g_t * 1.4) * 0.015
+					mesh_inst.rotation.z = lerpf(mesh_inst.rotation.z, flank_s * 0.16 + sin(g_t * 0.9) * 0.02, minf(1.0, delta * 3.5))
+					mesh_inst.rotation.x = 0.04
+				elif is_moving:
 					mesh_inst.position.y = 0.004 + absf(sin(g_t * 3.1)) * 0.045
 					mesh_inst.rotation.z = sin(g_t * 1.55) * 0.038
 					mesh_inst.rotation.x = -0.055 + sin(g_t * 3.1) * 0.015
