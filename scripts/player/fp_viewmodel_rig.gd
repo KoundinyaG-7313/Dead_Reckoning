@@ -33,7 +33,7 @@ const LEFT_ARM_BONES: Array[String] = [
 ]
 
 const LEFT_SLEEVE_BONES: Array[String] = [
-	"lowerarm_l", "hand_l",
+	"upperarm_l", "lowerarm_l", "hand_l",
 ]
 
 # Static caches so repeated item switches cost < 0.1 ms
@@ -135,9 +135,9 @@ func _build_viewmodel() -> void:
 		_sleeve_mat.normal_enabled = true
 		_sleeve_mat.normal_texture = j_norm
 		_sleeve_mat.normal_scale = 1.05
-	_sleeve_mat.albedo_color = Color(0.20, 0.26, 0.20, 1.0)
-	_sleeve_mat.roughness = 0.78
-	_sleeve_mat.metallic_specular = 0.28
+	_sleeve_mat.albedo_color = Color(0.18, 0.23, 0.18, 1.0)
+	_sleeve_mat.roughness = 0.92
+	_sleeve_mat.metallic_specular = 0.10
 	_sleeve_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_sleeve_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
@@ -257,9 +257,9 @@ func set_grip_for_item(item_id: String) -> void:
 	else:
 		_align_arm_to_grip_space()
 	match item_id:
-		"flashlight": offset = Vector3(0.028, -0.016, 0.032)
-		"pistol": offset = Vector3(0.016, -0.026, 0.048)
-		"rifle": offset = Vector3(0.018, -0.036, 0.140)
+		"flashlight": offset = Vector3(0.022, 0.032, 0.046)
+		"pistol": offset = Vector3(0.018, -0.032, 0.056)
+		"rifle": offset = Vector3(0.018, -0.040, 0.148)
 		"knife": offset = Vector3(0.018, -0.036, 0.042)
 		"compass": offset = Vector3(0.016, -0.056, 0.026)
 		"radio": offset = Vector3(0.018, -0.088, 0.042)
@@ -333,25 +333,25 @@ func _ensure_left_support_hand(item_id: String) -> void:
 
 	var palm_local: Vector3 = p_hand.lerp(p_mid, 0.55)
 	if item_id == "rifle":
-		# Cradle the wooden forend from underneath: forearm arrives from lower-left, palm faces UP (+Y) & slightly inward
-		var tgt_fwd: Vector3 = Vector3(0.42, 0.22, -0.88).normalized()
-		var tgt_palm_raw: Vector3 = Vector3(0.44, 0.87, 0.22).normalized()
+		# Cradle the wooden forend from underneath: forearm sweeps cleanly off bottom-left edge!
+		var tgt_fwd: Vector3 = Vector3(0.42, 0.30, -0.85).normalized()
+		var tgt_palm_raw: Vector3 = Vector3(0.36, 0.90, 0.24).normalized()
 		var tgt_palm: Vector3 = (tgt_palm_raw - tgt_fwd * tgt_palm_raw.dot(tgt_fwd)).normalized()
 		var tgt_thumb: Vector3 = tgt_palm.cross(tgt_fwd).normalized()
 		var tgt_basis := Basis(tgt_palm, tgt_thumb, -tgt_fwd)
 		_left_skel.transform = Transform3D(tgt_basis * src_basis.inverse(), Vector3.ZERO)
-		var forend_anchor := Vector3(0.008, -0.036, -0.195)
+		var forend_anchor := Vector3(0.002, -0.052, -0.175)
 		_left_skel.position = forend_anchor - (_left_skel.transform.basis * palm_local)
 		_apply_left_support_pose(true)
 	else:
 		# Two-handed pistol support cup hugging the left side & front of the right grip hand
-		var tgt_fwd: Vector3 = Vector3(0.52, 0.14, -0.84).normalized()
-		var tgt_palm_raw: Vector3 = Vector3(0.76, 0.56, 0.32).normalized()
+		var tgt_fwd: Vector3 = Vector3(0.42, 0.22, -0.88).normalized()
+		var tgt_palm_raw: Vector3 = Vector3(0.72, 0.62, 0.30).normalized()
 		var tgt_palm: Vector3 = (tgt_palm_raw - tgt_fwd * tgt_palm_raw.dot(tgt_fwd)).normalized()
 		var tgt_thumb: Vector3 = tgt_palm.cross(tgt_fwd).normalized()
 		var tgt_basis := Basis(tgt_palm, tgt_thumb, -tgt_fwd)
 		_left_skel.transform = Transform3D(tgt_basis * src_basis.inverse(), Vector3.ZERO)
-		var cup_anchor := Vector3(-0.006, -0.046, 0.038)
+		var cup_anchor := Vector3(-0.008, -0.062, 0.048)
 		_left_skel.position = cup_anchor - (_left_skel.transform.basis * palm_local)
 		_apply_left_support_pose(false)
 
@@ -441,15 +441,15 @@ func apply_clothing_state(equipped_gear: Dictionary, avg_wetness: float) -> void
 	var wet_norm: float = clampf(avg_wetness / 100.0, 0.0, 1.0)
 	if _sleeve_mat != null:
 		var oid: String = String(equipped_gear.get("outer", ""))
-		var base_col := Color(0.20, 0.26, 0.20, 1.0)
-		var base_rough: float = 0.78
+		var base_col := Color(0.18, 0.23, 0.18, 1.0)
+		var base_rough: float = 0.92
 		if oid != "":
 			var gs: Dictionary = ItemRegistry.get_gear_spec(oid)
 			if not gs.is_empty():
 				base_col = gs.get("tint", base_col)
-				base_rough = maxf(0.68, float(gs.get("roughness", base_rough)))
+				base_rough = maxf(0.84, float(gs.get("roughness", base_rough)))
 		_sleeve_mat.albedo_color = base_col.darkened(wet_norm * 0.28)
-		_sleeve_mat.roughness = clampf(base_rough - wet_norm * 0.26, 0.38, 0.95)
+		_sleeve_mat.roughness = clampf(base_rough - wet_norm * 0.18, 0.65, 0.96)
 
 	if _skin_mat != null:
 		var gid: String = String(equipped_gear.get("gloves", ""))
@@ -556,7 +556,7 @@ static func _build_static_caches(body_inst: Node3D, skel: Skeleton3D) -> void:
 		var j_mi: MeshInstance3D = _find_mesh_named(jinst, "Cloth_jacket")
 		if j_mi != null and j_mi.mesh != null:
 			_sleeve_mesh_cache = _extract_weighted_submesh(j_mi.mesh, 0, sleeve_set, 0.50)
-			_left_sleeve_mesh_cache = _extract_weighted_submesh(j_mi.mesh, 0, l_sleeve_set, 0.42)
+			_left_sleeve_mesh_cache = _extract_weighted_submesh(j_mi.mesh, 0, l_sleeve_set, 0.90)
 		jinst.free()
 
 

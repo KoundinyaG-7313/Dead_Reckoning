@@ -6,7 +6,7 @@ extends RefCounted
 
 static func spawn_clothing_cache(parent: Node3D, pos: Vector3, pickup_id: String, gear_id: String, _assets: CascadeAssetBank, rot_y: float = 0.35) -> void:
 	var prop_path: String = AssetPlacement.PROPS_HD_BASE + "wooden_crate_01/wooden_crate_01.gltf"
-	var p_scale: Vector3 = Vector3(0.58, 0.42, 0.48)
+	var p_scale: Vector3 = Vector3(0.46, 0.46, 0.46)
 	if gear_id == "repair_kit":
 		prop_path = AssetPlacement.PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf"
 		p_scale = Vector3(0.75, 0.75, 0.75)

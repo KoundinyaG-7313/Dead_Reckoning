@@ -387,7 +387,7 @@ func _place_structures() -> void:
 			gi_used += 1
 		else:
 			sp = _sample_site_pos(HALF_WORLD * 0.84, 2200.0, 0.12, 0.85, i % 3 == 0)
-		_add_structure(StructureKind.SAFE_HOUSE, "SafeHouse_%03d" % (i + 1), sp, 19.0, 0.4, -1, -1, sub_name, SiteTier.MAJOR)
+		_add_structure(StructureKind.SAFE_HOUSE, "SafeHouse_%03d" % (i + 1), sp, 10.5, 0.4, -1, -1, sub_name, SiteTier.MAJOR)
 
 	# 9. 200 Campsites, Decoy Transmitters & Survey Outposts
 	var camp_subs: Array[String] = ["survey_tent", "decoy_beacon", "hunter_leanto", "evac_camp"]

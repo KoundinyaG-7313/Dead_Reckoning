@@ -11,7 +11,7 @@ const LOOPING_CLIPS: Array[String] = [
 # Real sourced CC0 3D models already in assets/models/props_hd & props
 # rot_3p / rot_fp orient each prop naturally in the palm (3P) and viewmodel (FP)
 const HELD_MODEL_SPECS: Dictionary = {
-	"flashlight": {"path": "res://assets/models/props_hd/signal_flashlight/signal_flashlight.gltf", "size": 0.16, "rot_3p": Vector3(0.0, PI, PI), "rot_fp": Vector3(0.0, PI, PI), "off_3p": Vector3(0.0, 0.02, 0.03)},
+	"flashlight": {"path": "res://assets/models/props_hd/vintage_flashlight/vintage_flashlight.gltf", "size": 0.24, "rot_3p": Vector3(0.0, PI, 0.0), "rot_fp": Vector3(0.02, PI + 0.06, 0.0), "off_3p": Vector3(0.0, 0.02, 0.04)},
 	"ration": {"path": "res://assets/models/props_hd/russian_food_cans_01/russian_food_cans_01.gltf", "size": 0.14, "rot_3p": Vector3(0.0, 0.4, 0.0), "rot_fp": Vector3(0.15, 0.5, 0.0), "off_3p": Vector3(0.0, 0.02, 0.02)},
 	"water": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.0, PI, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
 	"canteen": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.0, PI, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
@@ -40,6 +40,7 @@ var _duffel_mesh: Node3D
 var _duffel_anchor: Node3D
 var _duffel_sway_phase: float = 0.0
 var _hand_item_mount: Node3D
+var _back_rifle_mount: Node3D
 var _hair_meshes: Array[MeshInstance3D] = []
 var _head_bone_idx: int = -1
 var _neck_bone_idx: int = -1
@@ -213,7 +214,9 @@ func set_first_person_mode(enabled: bool) -> void:
 		if is_instance_valid(hm):
 			hm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if enabled else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if _hand_item_mount != null:
-		_hand_item_mount.visible = not enabled
+		_hand_item_mount.visible = not enabled and _held_item_id != "rifle"
+	if _back_rifle_mount != null:
+		_back_rifle_mount.visible = (not enabled) and (_held_item_id == "rifle")
 	if skeleton != null and _head_bone_idx >= 0:
 		skeleton.set_bone_pose_scale(_head_bone_idx, Vector3(0.001, 0.001, 0.001) if enabled else Vector3.ONE)
 	if skeleton != null and _neck_bone_idx >= 0:
@@ -233,6 +236,11 @@ func clear_held_item() -> void:
 	for ch in _hand_item_mount.get_children():
 		_hand_item_mount.remove_child(ch)
 		ch.queue_free()
+	if _back_rifle_mount != null:
+		for ch in _back_rifle_mount.get_children():
+			_back_rifle_mount.remove_child(ch)
+			ch.queue_free()
+		_back_rifle_mount.visible = false
 	_hand_item_mount.position = Vector3(-0.025, 0.095, 0.035)
 	_hand_item_mount.rotation = Vector3.ZERO
 
@@ -246,6 +254,13 @@ func set_held_item(item_id: String, force_reset: bool = true) -> void:
 		return
 	var prop: Node3D = build_held_item_mesh(item_id, false)
 	if prop != null:
+		if item_id == "rifle" and _back_rifle_mount != null:
+			# Carry 7.62mm rifle neatly slung diagonally across the back over the tactical pack in 3P!
+			prop.rotation = Vector3(0.0, 0.0, -0.68)
+			_back_rifle_mount.add_child(prop)
+			_back_rifle_mount.visible = not _is_first_person
+			_hand_item_mount.visible = false
+			return
 		if item_id == "flashlight":
 			_hand_torch_lens_mat = ForestMaterials.build_emissive_material(Color(1.0, 0.94, 0.82), 4.2).duplicate() as StandardMaterial3D
 			apply_torch_lens_material(prop, _hand_torch_lens_mat)
@@ -263,7 +278,7 @@ static func apply_torch_lens_material(torch_root: Node, lens_mat: StandardMateri
 			var sm := mi.get_active_material(s)
 			if sm != null:
 				var rname: String = sm.resource_name.to_lower()
-				if rname == "signal_flashlight_light" or (rname == "signal_flashlight_glass" and mi.name.to_lower() == "signal_flashlight"):
+				if rname == "signal_flashlight_light" or rname == "vintage_flashlight_glass" or (rname == "signal_flashlight_glass" and mi.name.to_lower() == "signal_flashlight"):
 					mi.set_surface_override_material(s, lens_mat)
 
 
@@ -321,6 +336,12 @@ static func build_held_item_mesh(item_id: String, for_first_person: bool = false
 		return null
 
 	_strip_physics_nodes(inst)
+	if item_id == "flashlight" and for_first_person:
+		for sub_n in inst.find_children("*", "Node", true, false):
+			if String(sub_n.name).to_lower().contains("clip"):
+				if sub_n.get_parent() != null:
+					sub_n.get_parent().remove_child(sub_n)
+				sub_n.free()
 	if item_id == "pistol":
 		for sub_n in inst.find_children("*", "Node", true, false):
 			var sn := String(sub_n.name).to_lower()
@@ -348,6 +369,22 @@ static func build_held_item_mesh(item_id: String, for_first_person: bool = false
 	holder.add_child(pivot)
 
 	_normalize_prop_hierarchy(inst, pivot, float(spec.get("size", 0.22)))
+	# Attach real geometric sockets directly to the weapon/torch mesh so muzzle flashes, tracers & beams NEVER detach!
+	if item_id == "rifle":
+		var mzk := Marker3D.new()
+		mzk.name = "MuzzleSocket"
+		mzk.position = Vector3(0.595, 0.042, 0.0)
+		inst.add_child(mzk)
+	elif item_id == "pistol":
+		var mzk := Marker3D.new()
+		mzk.name = "MuzzleSocket"
+		mzk.position = Vector3(0.175, 0.068, 0.0)
+		inst.add_child(mzk)
+	elif item_id == "flashlight":
+		var lsk := Marker3D.new()
+		lsk.name = "TorchLensSocket"
+		lsk.position = Vector3(0.0, 0.106, 0.155)
+		inst.add_child(lsk)
 	pivot.rotation = spec.get("rot_fp" if for_first_person else "rot_3p", Vector3.ZERO)
 	if not for_first_person:
 		pivot.position += spec.get("off_3p", Vector3.ZERO)
@@ -774,6 +811,12 @@ func _attach_bag_mounts() -> void:
 		# Flush against measured Cloth_jacket mid-back (-0.119m model Z).
 		# Uses trimmed CC0 2K-PBR tactical_pack.glb (rigid straps stripped so custom shoulder harness flows cleanly out of back panel).
 		var spine_inv_r: Transform3D = skeleton.get_bone_global_rest(skeleton.find_bone("spine_03")).affine_inverse()
+		_back_rifle_mount = Node3D.new()
+		_back_rifle_mount.name = "BackRifleSlingMount"
+		_back_rifle_mount.position = spine_inv_r * Vector3(0.09, 1.24, -0.255)
+		_back_rifle_mount.rotation = Vector3(0.08, 0.12, 0.0)
+		_back_rifle_mount.visible = false
+		spine_attach.add_child(_back_rifle_mount)
 		_rucksack_mesh = Node3D.new()
 		_rucksack_mesh.position = spine_inv_r * Vector3(0.0, 1.17, -0.128)
 		_rucksack_mesh.rotation = Vector3(0.012, 0.0, 0.0)

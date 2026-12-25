@@ -51,6 +51,8 @@ var _mouse_warp_skip: int = 0
 # First-person held 3D item viewmodel anchor, articulated hand/sleeve & raise sway
 var _fp_item_anchor: Node3D = null
 var _fp_prop_holder: Node3D = null
+var _fp_muzzle_socket: Marker3D = null
+var _fp_torch_socket: Marker3D = null
 var _fp_viewmodel: FPViewmodelRig = null
 var _held_item_id: String = ""
 var _fp_equip_dip: float = 0.0
@@ -191,6 +193,8 @@ func set_held_item_visual(item_id: String, force_reset: bool = true) -> void:
 	if rig != null:
 		rig.set_held_item(item_id, true)
 	if _fp_prop_holder != null:
+		_fp_muzzle_socket = null
+		_fp_torch_socket = null
 		for ch in _fp_prop_holder.get_children():
 			_fp_prop_holder.remove_child(ch)
 			ch.queue_free()
@@ -202,9 +206,20 @@ func set_held_item_visual(item_id: String, force_reset: bool = true) -> void:
 				if item_id == "flashlight" and _fp_viewmodel != null:
 					_fp_viewmodel.bind_fp_prop_torch_lens(fp_prop)
 				_fp_prop_holder.add_child(fp_prop)
+				_fp_muzzle_socket = fp_prop.find_child("MuzzleSocket", true, false) as Marker3D
+				_fp_torch_socket = fp_prop.find_child("TorchLensSocket", true, false) as Marker3D
 		if _fp_viewmodel != null:
 			_fp_viewmodel.set_grip_for_item(item_id)
 		_fp_item_anchor.visible = is_first_person and item_id != ""
+
+
+func get_active_muzzle_world_pos() -> Vector3:
+	if is_first_person and _fp_muzzle_socket != null and is_instance_valid(_fp_muzzle_socket):
+		return _fp_muzzle_socket.global_position
+	if camera != null:
+		var fwd := -camera.global_transform.basis.z.normalized()
+		return global_position + Vector3(0.0, 1.32, 0.0) + camera.global_transform.basis.x * 0.24 + fwd * 0.72
+	return global_position + Vector3(0.0, 1.32, 0.0)
 
 
 func pulse_held_item_use() -> void:
@@ -443,15 +458,23 @@ func _update_camera_and_flashlight(delta: float, horiz_speed: float, is_sprintin
 	if _fp_item_anchor != null and _fp_item_anchor.visible:
 		var t_idle: float = Time.get_ticks_msec() * 0.0018
 		var mv_scale: float = clampf(horiz_speed / walk_speed, 0.0, 2.2)
-		var bob_x: float = sin(_bob_phase * 0.5) * (0.044 if is_sprinting else 0.024) * minf(1.0, mv_scale) if horiz_speed > 0.25 else sin(t_idle) * 0.005
-		var bob_y: float = absf(cos(_bob_phase)) * (0.042 if is_sprinting else 0.022) * minf(1.0, mv_scale) if horiz_speed > 0.25 else cos(t_idle * 0.8) * 0.005
-		var stride_fwd: float = sin(_bob_phase) * (0.028 if is_sprinting else 0.012) * minf(1.0, mv_scale) if horiz_speed > 0.25 else 0.0
-		_fp_item_anchor.position = Vector3(
-			0.24 + bob_x,
-			-0.14 + bob_y - _fp_equip_dip - _cam_land_dip * 0.45 + _fp_use_kick * 0.05,
-			-0.49 - _fp_use_kick * 0.08 + stride_fwd
+		var is_ads: bool = (ads_fov_override > 0.0) and (_held_item_id in ["pistol", "rifle"])
+		var bob_mul: float = 0.22 if is_ads else 1.0
+		var bob_x: float = (sin(_bob_phase * 0.5) * (0.044 if is_sprinting else 0.024) * minf(1.0, mv_scale) if horiz_speed > 0.25 else sin(t_idle) * 0.005) * bob_mul
+		var bob_y: float = (absf(cos(_bob_phase)) * (0.042 if is_sprinting else 0.022) * minf(1.0, mv_scale) if horiz_speed > 0.25 else cos(t_idle * 0.8) * 0.005) * bob_mul
+		var stride_fwd: float = (sin(_bob_phase) * (0.028 if is_sprinting else 0.012) * minf(1.0, mv_scale) if horiz_speed > 0.25 else 0.0) * bob_mul
+		var base_anchor: Vector3 = Vector3(0.24, -0.14, -0.49)
+		if _held_item_id == "flashlight":
+			base_anchor = Vector3(0.26, -0.16, -0.52)
+		elif is_ads:
+			base_anchor = Vector3(0.0, -0.068, -0.34) if _held_item_id == "rifle" else Vector3(0.0, -0.056, -0.38)
+		var tgt_anchor := base_anchor + Vector3(
+			bob_x,
+			bob_y - _fp_equip_dip - _cam_land_dip * 0.45 * bob_mul + _fp_use_kick * 0.035,
+			-_fp_use_kick * 0.055 + stride_fwd
 		)
-		_fp_item_anchor.rotation = Vector3(-_fp_equip_dip * 1.4 + _fp_use_kick * 0.28 + stride_fwd * 1.6, 0.0, -bob_x * 2.8)
+		_fp_item_anchor.position = _fp_item_anchor.position.lerp(tgt_anchor, minf(1.0, 14.0 * delta))
+		_fp_item_anchor.rotation = _fp_item_anchor.rotation.lerp(Vector3(-_fp_equip_dip * 1.4 + _fp_use_kick * 0.20 + stride_fwd * 1.4, 0.0, -bob_x * 2.4), minf(1.0, 14.0 * delta))
 		if _fp_viewmodel != null:
 			_fp_viewmodel.update_state(delta, horiz_speed > 0.25, is_sprinting)
 
@@ -462,9 +485,12 @@ func _update_camera_and_flashlight(delta: float, horiz_speed: float, is_sprintin
 			var sway_y: float = absf(cos(_bob_phase)) * (0.032 if is_sprinting else (0.010 if is_crouching_now else 0.020)) if horiz_speed > 0.3 else 0.004
 			if is_first_person:
 				var aim_rot := Basis.from_euler(Vector3(_pitch + sway_x * 0.35, _yaw, 0.0))
-				var eye_y: float = lerpf(STAND_FP_EYE_Y, CROUCH_FP_EYE_Y, _crouch_blend) - 0.16
-				var hand_off: Vector3 = Basis(Vector3.UP, _yaw) * Vector3(0.24 + sway_x, eye_y + sway_y - _cam_land_dip * 0.5, -0.62)
-				mount.global_position = global_position + hand_off
+				if _held_item_id == "flashlight" and _fp_torch_socket != null and is_instance_valid(_fp_torch_socket):
+					mount.global_position = _fp_torch_socket.global_position + (-aim_rot.z * 0.04)
+				else:
+					var eye_y: float = lerpf(STAND_FP_EYE_Y, CROUCH_FP_EYE_Y, _crouch_blend) - 0.08
+					var hand_off: Vector3 = Basis(Vector3.UP, _yaw) * Vector3(-0.18 + sway_x, eye_y + sway_y - _cam_land_dip * 0.5, -0.78)
+					mount.global_position = global_position + hand_off
 				mount.global_transform.basis = mount.global_transform.basis.slerp(aim_rot, minf(1.0, 22.0 * delta))
 			else:
 				var rel_yaw: float = clampf(wrapf(_yaw - rotation.y, -PI, PI), -deg_to_rad(58.0), deg_to_rad(58.0))

@@ -72,7 +72,7 @@ static func place_gltf(path: String, parent: Node3D, node_name: String, pos: Vec
 	if path.contains("Barrel_01") or path.contains("barrel_03") or path.contains("Wooden") or path.contains("wooden_bookshelf") or path.contains("wooden_crate") or path.contains("wooden_picnic") or path.contains("wooden_lantern") or path.contains("painted_wooden"):
 		MaterialApplication.darken_subtree(n, 0.54)
 	if path.contains("vintage_oil_lamp"):
-		LanternDressing.glow_oil_lamp(n, ForestMaterials.build_emissive_material(Color(1.0, 0.58, 0.16), 7.5))
+		LanternDressing.glow_oil_lamp(n, ForestMaterials.build_emissive_material(Color(1.0, 0.54, 0.14), 2.2))
 	parent.add_child(n)
 	if add_col == 1 or (add_col == -1 and _should_auto_collide(path)):
 		LandmarkCollision.attach_node_bounds_col(parent, n, path)

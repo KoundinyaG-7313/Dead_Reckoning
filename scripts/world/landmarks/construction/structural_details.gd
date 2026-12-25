@@ -6,6 +6,10 @@ extends RefCounted
 
 static func build_simple_shack_shell(parent: Node3D, w: float, d: float, h: float, assets: CascadeAssetBank, open_doorway: bool) -> void:
 	LandmarkCollision.add_box_col(parent, Vector3(0.0, -0.08, 0.35), Vector3(w + 0.6, 0.36, d + 1.5), assets.mat_concrete)
+	# Real timber floorboards inside the cabin/shack instead of bare mud/concrete slab
+	var wood_floor := LandmarkGeometry.make_box(Vector3(w - 0.14, 0.03, d - 0.14), assets.mat_plank)
+	wood_floor.position = Vector3(0.0, 0.10, 0.0)
+	parent.add_child(wood_floor)
 	var wh: float = h + 0.22
 	LandmarkCollision.add_box_col(parent, Vector3(0.0, wh * 0.5, -d * 0.5), Vector3(w, wh, 0.16), assets.mat_plank)
 
@@ -98,6 +102,22 @@ static func build_simple_shack_shell(parent: Node3D, w: float, d: float, h: floa
 		cabin_mirror.name = "CabinWallMirror"
 		cabin_mirror.position = Vector3(0.0, 1.54, -d * 0.5 + 0.12)
 		parent.add_child(cabin_mirror)
+		var m_glass_tint := StandardMaterial3D.new()
+		m_glass_tint.albedo_color = Color(0.56, 0.60, 0.58, 0.22)
+		m_glass_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m_glass_tint.roughness = 0.24
+		var m_dust := LandmarkGeometry.make_box(Vector3(0.68, 0.90, 0.008), m_glass_tint)
+		m_dust.position = Vector3(0.0, 1.54, -d * 0.5 + 0.135)
+		parent.add_child(m_dust)
+		for fbar in [
+			[Vector3(0.76, 0.06, 0.05), Vector3(0.0, 2.01, -d * 0.5 + 0.13)],
+			[Vector3(0.76, 0.06, 0.05), Vector3(0.0, 1.07, -d * 0.5 + 0.13)],
+			[Vector3(0.06, 0.94, 0.05), Vector3(-0.35, 1.54, -d * 0.5 + 0.13)],
+			[Vector3(0.06, 0.94, 0.05), Vector3(0.35, 1.54, -d * 0.5 + 0.13)],
+		]:
+			var fb := LandmarkGeometry.make_box(fbar[0], assets.mat_creosote)
+			fb.position = fbar[1]
+			parent.add_child(fb)
 		var rprobe := ReflectionProbe.new()
 		rprobe.position = Vector3(0.0, wh * 0.5, 0.0)
 		rprobe.size = Vector3(w + 1.2, wh + 0.8, d + 1.2)

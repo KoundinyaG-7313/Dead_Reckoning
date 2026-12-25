@@ -314,7 +314,7 @@ func try_fire() -> void:
 	# In third-person, start the ballistic ray past the player plane so walls behind the camera never eat shots
 	var min_cam_dist: float = 0.0 if _player.is_first_person else maxf(0.0, (_player.global_position - cam_origin).dot(fwd) + 0.25)
 	var origin := cam_origin + dir * min_cam_dist
-	var muzzle_pos: Vector3 = (cam_origin + fwd * (1.20 if wid == "rifle" else 0.68) + cam.global_transform.basis.x * (0.20 if wid == "rifle" else 0.22) + cam.global_transform.basis.y * (-0.055 if wid == "rifle" else -0.075)) if _player.is_first_person else (_player.global_position + Vector3(0.0, 1.32, 0.0) + cam.global_transform.basis.x * 0.24 + fwd * 0.72)
+	var muzzle_pos: Vector3 = _player.get_active_muzzle_world_pos()
 
 	if _muzzle_light != null:
 		_muzzle_light.global_position = muzzle_pos
