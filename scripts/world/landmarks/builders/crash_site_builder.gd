@@ -181,12 +181,14 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 		pole.add_child(p_mi)
 	else:
 		var shaft := LandmarkGeometry.make_cyl(0.15, 7.6, assets.mat_creosote); shaft.position = Vector3(0.0, 3.8, 0.0); pole.add_child(shaft)
+	LandmarkCollision.attach_box_col(pole, Vector3(0.0, 3.6, 0.0), Vector3(0.42, 7.2, 0.42), Vector3.ZERO)
 
+	# Drape the snapped live wire naturally onto the wet shoulder asphalt beside the downed pole (never through the truck hood)
 	var wire_top: Vector3 = pole.position + (Basis.from_euler(pole.rotation) * Vector3(-0.6, 7.1, 0.0))
-	var wire_road: Vector3 = van.position + (Basis.from_euler(van.rotation) * Vector3(-2.45, 0.96, 0.16))
-	LandmarkGeometry.add_catenary(root, wire_top, wire_road, 1.15, 14, mat_cable)
+	var wire_road := Vector3(4.9, 0.08, -2.5)
+	LandmarkGeometry.add_catenary(root, wire_top, wire_road, 2.05, 16, mat_cable)
 	var spark_lt := OmniLight3D.new()
-	spark_lt.position = wire_road + Vector3(0.0, 0.20, 0.0)
+	spark_lt.position = wire_road + Vector3(0.0, 0.22, 0.0)
 	spark_lt.light_color = Color(0.58, 0.84, 1.0)
 	spark_lt.light_energy = 2.8
 	spark_lt.light_volumetric_fog_energy = 3.0
