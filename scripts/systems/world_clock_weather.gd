@@ -460,19 +460,20 @@ func _update_season_and_atmosphere(sim_hours: float, real_delta: float, moon_lig
 		rim_light.light_energy = lerpf(0.22 + 0.14 * moon_illum, 0.45 * storm_sun_dim, day_factor)
 
 	var storm_fog: float = float(wp["fog_mult"])
+	var pnw_fog_col: Color = Color(0.08, 0.14, 0.19).lerp(day_tint * Color(0.42, 0.50, 0.56), day_factor * 0.80)
 	if _sky3d != null and is_instance_valid(_sky3d) and (_sky3d is WorldEnvironment):
 		var sky_env: Environment = (_sky3d as WorldEnvironment).environment
 		if sky_env != null:
-			_apply_cinematic_forward_plus_lighting(sky_env, day_factor, 0.010 * storm_fog)
-			sky_env.fog_density = 0.0034 * storm_fog
-			sky_env.volumetric_fog_density = clampf(0.014 * storm_fog, 0.005, 0.032)
-			sky_env.fog_light_color = Color(0.10, 0.15, 0.22).lerp(day_tint * 0.48, day_factor * 0.82)
+			_apply_cinematic_forward_plus_lighting(sky_env, day_factor, 0.0085 * storm_fog)
+			sky_env.fog_density = 0.0026 * storm_fog
+			sky_env.volumetric_fog_density = clampf(0.0105 * storm_fog, 0.004, 0.026)
+			sky_env.fog_light_color = pnw_fog_col
 	if world_env != null and world_env.environment != null:
 		var env: Environment = world_env.environment
-		_apply_cinematic_forward_plus_lighting(env, day_factor, 0.010 * storm_fog)
-		env.fog_density = 0.0034 * storm_fog
-		env.volumetric_fog_density = clampf(0.014 * storm_fog, 0.005, 0.032)
-		env.fog_light_color = Color(0.10, 0.15, 0.22).lerp(day_tint * 0.48, day_factor * 0.82)
+		_apply_cinematic_forward_plus_lighting(env, day_factor, 0.0085 * storm_fog)
+		env.fog_density = 0.0026 * storm_fog
+		env.volumetric_fog_density = clampf(0.0105 * storm_fog, 0.004, 0.026)
+		env.fog_light_color = pnw_fog_col
 
 	if rain_particles != null:
 		rain_particles.emitting = weather in [WeatherState.DRIZZLE, WeatherState.HEAVY_RAIN, WeatherState.SLEET]
@@ -533,16 +534,16 @@ func _apply_cinematic_forward_plus_lighting(env: Environment, day_factor: float,
 
 	# Ultra Forward+ Volumetric Fog with GI injection for true 3D light shafts
 	env.volumetric_fog_enabled = use_vol_fog
-	env.volumetric_fog_density = clampf(fog_density_target * 2.0, 0.0045, 0.036)
-	env.volumetric_fog_albedo = Color(0.56, 0.62, 0.68).lerp(Color(0.76, 0.81, 0.87), day_factor)
+	env.volumetric_fog_density = clampf(fog_density_target * 1.6, 0.004, 0.028)
+	env.volumetric_fog_albedo = Color(0.44, 0.54, 0.60).lerp(Color(0.64, 0.74, 0.80), day_factor)
 	env.volumetric_fog_anisotropy = 0.68
 	env.volumetric_fog_length = 140.0
 	env.volumetric_fog_gi_inject = 0.55
 	env.volumetric_fog_sky_affect = 0.85
 	env.volumetric_fog_temporal_reprojection_enabled = true
 
-	# Subtle Pacific Northwest cinema contrast
+	# Crisp Pacific Northwest slate-teal contrast grading
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 1.0
-	env.adjustment_contrast = 1.07
-	env.adjustment_saturation = 0.95
+	env.adjustment_contrast = 1.12
+	env.adjustment_saturation = 0.90
