@@ -12,6 +12,10 @@ static func dress_clearing_perimeter(root: Node3D, inner_r: float, outer_r: floa
 	VegetationDressing.dress_clearing_perimeter(root, inner_r, outer_r, count, seed_val, keep_front_path)
 
 
+static func dress_structure_skirt(root: Node3D, half_extents_xz: Vector2, seed_val: int, puddle_count: int = 2) -> void:
+	VegetationDressing.dress_structure_skirt(root, half_extents_xz, seed_val, puddle_count)
+
+
 static func attach_swaying_lantern(parent: Node3D, hook_pos: Vector3, assets: CascadeAssetBank, swaying: Array, flickers: Array, col: Color, energy: float) -> void:
 	LanternDressing.attach_swaying_lantern(parent, hook_pos, assets, swaying, flickers, col, energy)
 

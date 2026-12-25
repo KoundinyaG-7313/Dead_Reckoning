@@ -37,6 +37,8 @@ static func solve_chunk_props(
 			"boulder_colliders": PackedVector4Array(),
 			"pole_colliders": PackedVector4Array(),
 			"stump_colliders": PackedVector4Array(),
+			"log_colliders": [],
+			"guardrail_colliders": [],
 			"total_instances": 0,
 		}
 
@@ -61,6 +63,8 @@ static func solve_chunk_props(
 	var boulder_colliders := PackedVector4Array()
 	var pole_colliders := PackedVector4Array()
 	var stump_colliders := PackedVector4Array()
+	var log_colliders: Array[Dictionary] = []
+	var guardrail_colliders: Array[Dictionary] = []
 	var total_instances: int = 0
 
 	# 1. Trees & Deadwood Snags (LOD 0 & LOD 1 -> natural clumped groves & glades, never an orchard grid!)
@@ -153,8 +157,10 @@ static func solve_chunk_props(
 			var v_idx: int = rng.randi_range(0, variants.size() - 1)
 			var y: float = _sample_height_bilinear(lx, lz, grid, stride, step, heights)
 			var sc: float = rng.randf_range(0.85, 2.20) if bkey == "boulder" else rng.randf_range(0.75, 1.75)
-			var basis := _slope_aligned_basis(nrm, rng.randf_range(0.0, TAU), 0.16, 0.45, sc)
-			var sink: float = -0.22 if bkey == "boulder" else -0.18
+			var basis := _slope_aligned_basis(nrm, rng.randf_range(0.0, TAU), 0.16, 0.85 if bkey == "boulder" else 0.55, sc)
+			var slope_tan: float = sqrt(maxf(0.0, 1.0 - nrm.y * nrm.y)) / maxf(0.35, nrm.y)
+			var base_sink: float = 0.36 if bkey == "boulder" else 0.20
+			var sink: float = -(base_sink * sc + minf(1.10, slope_tan * sc * 0.68))
 			variants[v_idx].append(Transform3D(basis, Vector3(lx, y + sink, lz)))
 			total_instances += 1
 			if lod == 0 and bkey == "boulder" and sc >= 0.85:
@@ -163,7 +169,7 @@ static func solve_chunk_props(
 				boulder_colliders.append(Vector4(lx, y, lz, sc * 1.05))
 
 	# 3. Corridors (Rail sleepers + rails, Highway posts, Utility poles & cables) for LOD 0 & LOD 1
-	total_instances += _build_corridor_instances(x0, z0, grid, stride, step, heights, normals, site_weights, riv_dists, riv_hws, road_slices, mm_data, _init_bucket, variant_counts, pole_colliders if lod == 0 else PackedVector4Array())
+	total_instances += _build_corridor_instances(x0, z0, grid, stride, step, heights, normals, site_weights, riv_dists, riv_hws, road_slices, mm_data, _init_bucket, variant_counts, pole_colliders if lod == 0 else PackedVector4Array(), guardrail_colliders if lod == 0 else [])
 
 	# 4. Fine Undergrowth, Fallen Logs, Stumps, Ferns, Grass & Pebbles ONLY on LOD 0 near player
 	if lod == 0:
@@ -185,7 +191,7 @@ static func solve_chunk_props(
 				var bid: int = biome_ids[gi]
 				var spec: Dictionary = BiomeRegistry.get_spec(bid)
 				var dw: float = float(spec["deadwood"])
-				var accept_p: float = clampf(0.18 + dw * 0.55, 0.14, 0.72)
+				var accept_p: float = clampf(0.24 + dw * 0.58, 0.18, 0.78)
 				if rng.randf() > accept_p:
 					continue
 
@@ -199,11 +205,14 @@ static func solve_chunk_props(
 				var v_idx: int = rng.randi_range(0, variants.size() - 1)
 				var y: float = _sample_height_bilinear(lx, lz, grid, stride, step, heights)
 				var sc: float = rng.randf_range(0.85, 1.65)
-				var basis := _slope_aligned_basis(normals[gi], rng.randf_range(0.0, TAU), 0.14, 0.65, sc)
+				var log_yaw: float = rng.randf_range(0.0, TAU)
+				var basis := _slope_aligned_basis(normals[gi], log_yaw, 0.14, 0.65, sc)
 				variants[v_idx].append(Transform3D(basis, Vector3(lx, y - 0.06, lz)))
 				total_instances += 1
 				if bkey == "stump" and sc >= 0.90:
 					stump_colliders.append(Vector4(lx, y, lz, sc))
+				elif bkey == "log" and sc >= 0.85:
+					log_colliders.append({"pos": Vector3(lx, y, lz), "yaw": log_yaw, "scale": sc})
 
 		# 4b. Dense Bushes & Shrubs (16x16 grid)
 		rng.seed = _chunk_seed(blueprint.world_seed, cx, cz, 409)
@@ -238,9 +247,9 @@ static func solve_chunk_props(
 				variants[v_idx].append(Transform3D(basis, Vector3(lx, y - 0.04, lz)))
 				total_instances += 1
 
-		# 4c. Woodland Ferns, Grass Tufts, Moss & Gravel Pebbles (34x34 = 1,156 slots/chunk, organic clusters!)
+		# 4c. Woodland Ferns, Grass Tufts, Moss & Gravel Pebbles (36x36 = 1,296 slots/chunk, organic clusters!)
 		rng.seed = _chunk_seed(blueprint.world_seed, cx, cz, 521)
-		const GRASS_GRID: int = 34
+		const GRASS_GRID: int = 36
 		var grass_cell: float = CHUNK_SIZE / float(GRASS_GRID)
 		for gz in range(GRASS_GRID):
 			for gx in range(GRASS_GRID):
@@ -337,6 +346,8 @@ static func solve_chunk_props(
 		"boulder_colliders": boulder_colliders,
 		"pole_colliders": pole_colliders,
 		"stump_colliders": stump_colliders,
+		"log_colliders": log_colliders,
+		"guardrail_colliders": guardrail_colliders,
 		"total_instances": total_instances,
 	}
 
@@ -356,7 +367,8 @@ static func _build_corridor_instances(
 	mm_data: Dictionary,
 	init_fn: Callable,
 	_variant_counts: Dictionary,
-	pole_colliders: PackedVector4Array
+	pole_colliders: PackedVector4Array,
+	guardrail_colliders: Array = []
 ) -> int:
 	var added: int = 0
 	var placed_poles: Array[Vector2] = []
@@ -430,10 +442,13 @@ static func _build_corridor_instances(
 							var fhx: float = clampf(fwd_h.x - x0, 0.0, CHUNK_SIZE - 0.01)
 							var fhz: float = clampf(fwd_h.y - z0, 0.0, CHUNK_SIZE - 0.01)
 							var gy_f: float = _sample_height_bilinear(fhx, fhz, grid, stride, step, heights)
-							var pitch: float = -atan2(gy_f - gy, 1.5)
-							var b_rail := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, clampf(pitch, -0.45, 0.45))
+							var horiz_d: float = maxf(0.25, Vector2(fhx - glx, fhz - glz).length())
+							var pitch: float = clampf(-atan2(gy_f - gy, horiz_d), -0.28, 0.28)
+							var b_rail := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 							mm_data["guardrail_post"][0].append(Transform3D(Basis(Vector3.UP, yaw), Vector3(glx, gy + 0.36, glz)))
 							mm_data["hw_guardrail"][0].append(Transform3D(b_rail, Vector3(glx, gy + 0.62, glz)))
+							if guardrail_colliders.size() < 400:
+								guardrail_colliders.append({"pos": Vector3(glx, gy + 0.50, glz), "yaw": yaw, "pitch": pitch})
 							added += 2
 
 			elif kind == WorldBlueprint.RouteKind.POWER_LINE:

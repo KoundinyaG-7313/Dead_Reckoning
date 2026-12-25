@@ -26,7 +26,14 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 		var pd := van.get_node_or_null("PassengerDoorHinge") as Node3D
 		if pd != null:
 			pd.rotation.y = 1.08
-		LandmarkCollision.attach_box_col(van, Vector3(0.0, 1.39, 0.0), Vector3(6.03, 2.78, 2.50), Vector3.ZERO)
+		LandmarkCollision.attach_box_col(van, Vector3(-1.85, 1.39, 0.0), Vector3(2.35, 2.78, 2.42), Vector3.ZERO)
+		# Hollow walk-in rear cargo bay (floor y=0.56, walls z=±1.06, rear x=+2.86 completely open!)
+		LandmarkCollision.attach_box_col(van, Vector3(1.10, 0.28, 0.0), Vector3(3.52, 0.56, 2.15), Vector3.ZERO)
+		LandmarkCollision.attach_box_col(van, Vector3(1.15, 1.68, 1.06), Vector3(3.65, 2.20, 0.24), Vector3.ZERO)
+		LandmarkCollision.attach_box_col(van, Vector3(1.15, 1.68, -1.06), Vector3(3.65, 2.20, 0.24), Vector3.ZERO)
+		LandmarkCollision.attach_box_col(van, Vector3(1.15, 2.66, 0.0), Vector3(3.65, 0.24, 2.36), Vector3.ZERO)
+		# Continuous 19-deg rear ramp meeting floor y=0.56 cleanly at x=2.88 with zero vertical step lip
+		LandmarkCollision.attach_box_col(van, Vector3(3.58, 0.24, 0.0), Vector3(1.85, 0.12, 1.80), Vector3(0.0, 0.0, -0.35))
 	else:
 		LandmarkCollision.add_box_col(van, Vector3(0.0, 1.1, 0.0), Vector3(5.6, 2.2, 2.1), assets.mat_rusted_iron)
 
@@ -47,10 +54,18 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 	var bay_dome := OmniLight3D.new()
 	bay_dome.position = Vector3(1.55, 2.02, 0.0)
 	bay_dome.light_color = Color(1.0, 0.42, 0.20)
-	bay_dome.light_energy = 1.85
+	bay_dome.light_energy = 1.65
 	bay_dome.omni_range = 4.6
 	bay_dome.shadow_enabled = false
 	van.add_child(bay_dome)
+
+	var bay_led := OmniLight3D.new()
+	bay_led.position = Vector3(1.30, 2.34, 0.0)
+	bay_led.light_color = Color(0.84, 0.91, 0.98)
+	bay_led.light_energy = 1.55
+	bay_led.omni_range = 4.8
+	bay_led.shadow_enabled = false
+	van.add_child(bay_led)
 
 	# Cinematic cold-open camera markers + player exit position (cleanly beside open passenger door)
 	var mk_eye := Marker3D.new(); mk_eye.name = "DriverEyeMarker"
@@ -135,20 +150,20 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 	]
 	# Driver seat cushion top = 0.945 -> seated_slump hip is at y+0.60, facing van forward (-X) requires holder yaw = +PI*0.5!
 	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(-1.26, 0.34, 0.47), PI * 0.5, squad_bodies[0], 0)
-	# Rear bay load floor = (1.03, 0.585, 0.0) -> lying_flat lengthwise along X inside the 3.76m x 1.84m walls!
-	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(0.15, 0.62, -0.35), -PI * 0.5, squad_bodies[1], 1)
-	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(1.15, 0.62, 0.38), PI * 0.5 + 0.14, squad_bodies[2], 2)
+	# Rear bay load floor = (1.03, 0.56, 0.0) -> lay squadmates cleanly along each wall clear of crates & rifle!
+	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(0.72, 0.60, -0.38), -PI * 0.5 + 0.04, squad_bodies[1], 1)
+	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(1.48, 0.60, 0.42), PI * 0.5 + 0.04, squad_bodies[2], 2)
 
 	# Dropped squad rifle & full lived-in military transport gear inside the hollow rear cargo bay!
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "bolt_action_rifle_7_62/bolt_action_rifle_7_62.gltf", van, "DroppedSquadRifle", Vector3(2.15, 0.66, -0.25), Vector3(1.52, 0.35, 0.12), Vector3.ONE * 1.15)
-	LandmarkCollision.tag_interactable(van, Vector3(2.15, 0.78, -0.25), Vector3(0.9, 0.40, 0.45), "pickup", "Recover 7.62mm Service Rifle", {"pickup_id": "crash_squad_rifle", "loot_kind": "rifle", "linked_visual": "DroppedSquadRifle"})
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", van, "BayMilCrateA", Vector3(-0.32, 0.585, 0.60), Vector3(0.0, 0.12, 0.0), Vector3.ONE * 0.85, 0)
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", van, "BayMilCrateB", Vector3(-0.35, 0.90, 0.58), Vector3(0.0, -0.24, 0.0), Vector3.ONE * 0.78, 0)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "bolt_action_rifle_7_62/bolt_action_rifle_7_62.gltf", van, "DroppedSquadRifle", Vector3(2.26, 0.62, -0.05), Vector3(1.52, 0.35, 0.12), Vector3.ONE * 1.15)
+	LandmarkCollision.tag_interactable(van, Vector3(2.26, 0.68, -0.05), Vector3(0.86, 0.22, 0.38), "pickup", "Recover 7.62mm Service Rifle", {"pickup_id": "crash_squad_rifle", "loot_kind": "rifle", "linked_visual": "DroppedSquadRifle"})
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", van, "BayMilCrateA", Vector3(-0.38, 0.585, 0.62), Vector3(0.0, 0.12, 0.0), Vector3.ONE * 0.85, 0)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "wooden_military_crate/wooden_military_crate.gltf", van, "BayMilCrateB", Vector3(-0.40, 0.90, 0.60), Vector3(0.0, -0.24, 0.0), Vector3.ONE * 0.78, 0)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "vintage_radio_transceiver/vintage_radio_transceiver.gltf", van, "BayVHFRig", Vector3(-0.38, 0.585, -0.62), Vector3(0.0, 0.85, 0.0), Vector3.ONE * 1.25)
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "metal_jerrycan_green/metal_jerrycan_green.gltf", van, "BayFuelCan", Vector3(0.75, 0.585, -0.74), Vector3(0.0, 1.32, 0.0), Vector3.ONE * 0.95)
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf", van, "BayToolbox", Vector3(1.52, 0.585, -0.72), Vector3(0.0, -0.45, 0.0), Vector3.ONE * 1.05)
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "medical_box/medical_box.gltf", van, "BayMedBox", Vector3(1.92, 0.585, 0.68), Vector3(0.0, 0.55, 0.0), Vector3.ONE * 1.05)
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "tactical_pack/tactical_pack.glb", van, "BayTacticalPack", Vector3(0.18, 0.64, 0.45), Vector3(-1.48, 0.3, 0.0), Vector3.ONE * 0.28)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "metal_jerrycan_green/metal_jerrycan_green.gltf", van, "BayFuelCan", Vector3(0.45, 0.585, -0.78), Vector3(0.0, 1.32, 0.0), Vector3.ONE * 0.95)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "metal_toolbox/metal_toolbox.gltf", van, "BayToolbox", Vector3(1.56, 0.585, -0.74), Vector3(0.0, -0.45, 0.0), Vector3.ONE * 1.05)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "medical_box/medical_box.gltf", van, "BayMedBox", Vector3(1.98, 0.585, 0.68), Vector3(0.0, 0.55, 0.0), Vector3.ONE * 1.05)
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "tactical_pack/tactical_pack.glb", van, "BayTacticalPack", Vector3(0.18, 0.64, 0.58), Vector3(-1.48, 0.3, 0.0), Vector3.ONE * 0.28)
 
 	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "dead_tree_trunk/dead_tree_trunk.gltf", root, "CrashedFallenPine", Vector3(3.4, 0.08, -5.8), Vector3(0.04, 1.15, 0.08), Vector3.ONE * 1.42)
 	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "HighwayCutRock_L1", Vector3(-8.8, -0.30, -4.2), Vector3(0.08, 0.85, -0.05), Vector3.ONE * 2.4)
@@ -181,12 +196,14 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 		pole.add_child(p_mi)
 	else:
 		var shaft := LandmarkGeometry.make_cyl(0.15, 7.6, assets.mat_creosote); shaft.position = Vector3(0.0, 3.8, 0.0); pole.add_child(shaft)
+	LandmarkCollision.attach_box_col(pole, Vector3(0.0, 3.6, 0.0), Vector3(0.42, 7.2, 0.42), Vector3.ZERO)
 
+	# Drape the snapped live wire naturally onto the wet shoulder asphalt beside the downed pole (never through the truck hood)
 	var wire_top: Vector3 = pole.position + (Basis.from_euler(pole.rotation) * Vector3(-0.6, 7.1, 0.0))
-	var wire_road: Vector3 = van.position + (Basis.from_euler(van.rotation) * Vector3(-2.45, 0.96, 0.16))
-	LandmarkGeometry.add_catenary(root, wire_top, wire_road, 1.15, 14, mat_cable)
+	var wire_road := Vector3(4.9, 0.08, -2.5)
+	LandmarkGeometry.add_catenary(root, wire_top, wire_road, 2.05, 16, mat_cable)
 	var spark_lt := OmniLight3D.new()
-	spark_lt.position = wire_road + Vector3(0.0, 0.20, 0.0)
+	spark_lt.position = wire_road + Vector3(0.0, 0.22, 0.0)
 	spark_lt.light_color = Color(0.58, 0.84, 1.0)
 	spark_lt.light_energy = 2.8
 	spark_lt.light_volumetric_fog_energy = 3.0
@@ -266,8 +283,31 @@ static func _setup_hinged_passenger_door(van_root: Node3D, van_inst: Node3D) -> 
 
 static func _setup_open_rear_barn_doors(van_root: Node3D, van_inst: Node3D) -> void:
 	for side in [
-		{"name": "RearDoorHinge_L", "hinge": Vector3(2.95, 1.40, 0.80), "yaw": -2.05, "parts": ["Left rear barn door", "Rear door window glazing", "Rear door window rubber seal", "Rear door handle"]},
-		{"name": "RearDoorHinge_R", "hinge": Vector3(2.95, 1.40, -0.80), "yaw": 1.85, "parts": ["Right rear barn door", "Rear door window glazing.001", "Rear door window rubber seal.001"]},
+		{
+			"name": "RearDoorHinge_L",
+			"hinge": Vector3(2.95, 1.40, 0.80),
+			"yaw": -2.05,
+			"parts": [
+				"Left rear barn door",
+				"Rear door window glazing",
+				"Rear door window rubber seal",
+			],
+		},
+		{
+			"name": "RearDoorHinge_R",
+			"hinge": Vector3(2.95, 1.40, -0.80),
+			"yaw": 1.85,
+			"parts": [
+				"Right rear barn door",
+				"Rear door window glazing_001",
+				"Rear door window glazing.001",
+				"Rear door window rubber seal_001",
+				"Rear door window rubber seal.001",
+				"Rear door handle",
+				"Rear registration plate",
+				"Rear registration plate border",
+			],
+		},
 	]:
 		var h := Node3D.new()
 		h.name = String(side["name"])
@@ -282,6 +322,7 @@ static func _setup_open_rear_barn_doors(van_root: Node3D, van_inst: Node3D) -> v
 				found.append(cur as Node3D)
 			for ch in cur.get_children():
 				st.append(ch)
+		var rel_xforms: Array[Transform3D] = []
 		for dn in found:
 			var xf: Transform3D = dn.transform
 			var p: Node = dn.get_parent()
@@ -289,8 +330,11 @@ static func _setup_open_rear_barn_doors(van_root: Node3D, van_inst: Node3D) -> v
 				if p is Node3D:
 					xf = (p as Node3D).transform * xf
 				p = p.get_parent()
+			rel_xforms.append(xf)
+		for i in range(found.size()):
+			var dn := found[i]
 			dn.owner = null
 			dn.get_parent().remove_child(dn)
 			h.add_child(dn)
-			dn.transform = Transform3D(Basis.IDENTITY, -h.position) * xf
+			dn.transform = Transform3D(Basis.IDENTITY, -h.position) * rel_xforms[i]
 		h.rotation.y = float(side["yaw"])

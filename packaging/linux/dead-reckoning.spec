@@ -4,7 +4,7 @@
 %define _binary_payload w2.xzdio
 
 Name:           dead-reckoning
-Version:        %{?_app_version}%{!?_app_version:1.1.0}
+Version:        %{?_app_version}%{!?_app_version:2.0.0}
 Release:        1%{?dist}
 Summary:        Dead Reckoning — The Detour: Cascade Exclusion Zone
 License:        GPL-3.0-only

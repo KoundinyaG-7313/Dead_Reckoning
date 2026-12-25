@@ -346,7 +346,7 @@ func _build_ui() -> void:
 	lvb.add_child(sub_b)
 
 	var sub_d := Label.new()
-	sub_d.text = "OCT 24, 1998 · 148.42 MHz · FORESTRY UNIT-4"
+	sub_d.text = "OCT 24, 1998 · SITE BLACKWOOD · SECTOR 04"
 	DetourUITheme.style_label(sub_d, DetourUITheme.FONT_MONO, 11, DetourUITheme.C_SILVER)
 	lvb.add_child(sub_d)
 
@@ -454,7 +454,7 @@ func _build_briefing_page(parent: Control) -> Control:
 	DetourUITheme.style_rich_text(rtl, DetourUITheme.FONT_MONO, 13, DetourUITheme.C_BONE)
 	rtl.text = (
 		"[color=#f0ad38][b]INCIDENT LOG · SAT, OCT 24, 1998 — 17:42 PDT[/b][/color]\n"
-		+ "Heavy Cascade storm front rolling east across Highway 9. Detour Shortcut barriers found smashed ahead of Milepost 0; live transmission line brought down the Forestry Unit-4 cargo van.\n\n"
+		+ "Heavy rain rolling across Highway 9. Twelve days after Alder-Vane sealed Project Blackwood beneath Sector 04, Recon Squad HAMMER-1 crashed on the perimeter road when something pale crossed their headlights.\n\n"
 		+ "• [b]OBJECTIVE:[/b] Survive hypothermia and dehydration across the 64 × 64 km Exclusion Zone, power three valley RF relay towers with Diesel and Spark Plugs, and follow 148.42 MHz routing north to USGS Station HF-01.\n\n"
 		+ "• [b]NAVIGATION:[/b] Use your paper USGS 1:24,000 quad map [M], grease pencils, carved tree blazes, and lensatic compass [B] (mind geomagnetic fault anomalies).\n\n"
 		+ "• [b]DIEGETIC INTERFACE:[/b] No passive health or warmth bars. Inspect vitals, clothing layers, wet conditions, and campcraft directly in your pack [TAB]."

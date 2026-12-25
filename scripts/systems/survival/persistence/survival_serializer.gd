@@ -53,6 +53,7 @@ static func export_dict(inv: SurvivalInventory) -> Dictionary:
 		"diesel_liters": inv.diesel_liters,
 		"spark_plugs": inv.spark_plugs,
 		"has_compass": inv.has_compass,
+		"has_starter_compass": inv.has_starter_compass,
 		"has_utility_knife": inv.has_utility_knife,
 		"has_mechanic_tools": inv.has_mechanic_tools,
 		"has_pistol": inv.has_pistol,
@@ -158,6 +159,7 @@ static func apply_dict(inv: SurvivalInventory, ps: Dictionary) -> void:
 	inv.diesel_liters = _read_float(ps, "diesel_liters", inv.diesel_liters, 0.0, 500.0)
 	inv.spark_plugs = _read_int(ps, "spark_plugs", inv.spark_plugs, 0, 999)
 	inv.has_compass = _read_bool(ps, "has_compass", inv.has_compass)
+	inv.has_starter_compass = _read_bool(ps, "has_starter_compass", inv.has_starter_compass)
 	inv.has_utility_knife = _read_bool(ps, "has_utility_knife", inv.has_utility_knife)
 	inv.has_mechanic_tools = _read_bool(ps, "has_mechanic_tools", inv.has_mechanic_tools)
 	inv.has_pistol = _read_bool(ps, "has_pistol", inv.has_pistol)

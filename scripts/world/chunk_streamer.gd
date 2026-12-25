@@ -470,7 +470,9 @@ func _commit_chunk_job(job: ChunkBuildJob) -> void:
 		var boulders: PackedVector4Array = scatter.get("boulder_colliders", PackedVector4Array())
 		var poles: PackedVector4Array = scatter.get("pole_colliders", PackedVector4Array())
 		var stumps: PackedVector4Array = scatter.get("stump_colliders", PackedVector4Array())
-		if trunks.size() > 0 or boulders.size() > 0 or poles.size() > 0 or stumps.size() > 0:
+		var logs: Array = scatter.get("log_colliders", [])
+		var guardrails: Array = scatter.get("guardrail_colliders", [])
+		if trunks.size() > 0 or boulders.size() > 0 or poles.size() > 0 or stumps.size() > 0 or logs.size() > 0 or guardrails.size() > 0:
 			var flora_sb := StaticBody3D.new()
 			flora_sb.name = "FloraColliders"
 			for t in trunks:
@@ -504,6 +506,23 @@ func _commit_chunk_job(job: ChunkBuildJob) -> void:
 				ss.shape = scyl
 				ss.position = Vector3(st.x, st.y + scyl.height * 0.5 - 0.06, st.z)
 				flora_sb.add_child(ss)
+			for lg in logs:
+				var ls := CollisionShape3D.new()
+				var lbox := BoxShape3D.new()
+				var lsc: float = float(lg["scale"])
+				lbox.size = Vector3(2.9 * lsc, 0.36 * lsc, 0.42 * lsc)
+				ls.shape = lbox
+				ls.position = (lg["pos"] as Vector3) + Vector3(0.0, 0.16 * lsc, 0.0)
+				ls.rotation = Vector3(0.0, float(lg["yaw"]), 0.0)
+				flora_sb.add_child(ls)
+			for gr in guardrails:
+				var gs := CollisionShape3D.new()
+				var gbox := BoxShape3D.new()
+				gbox.size = Vector3(0.24, 0.90, 4.2)
+				gs.shape = gbox
+				gs.position = gr["pos"] as Vector3
+				gs.rotation = Vector3(float(gr["pitch"]), float(gr["yaw"]), 0.0)
+				flora_sb.add_child(gs)
 			chunk_node.add_child(flora_sb)
 
 	add_child(chunk_node)

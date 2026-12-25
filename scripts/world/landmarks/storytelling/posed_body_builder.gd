@@ -45,7 +45,7 @@ static func spawn_posed_body_vignette(parent: Node3D, pos: Vector3, yaw_rad: flo
 			ci.free()
 
 		var outfit: String = String(bv.get("outfit", "camper"))
-		var coat_col := Color(0.14, 0.17, 0.13) if outfit == "squad" else (Color(0.20, 0.25, 0.19) if outfit == "ranger" else (Color(0.42, 0.34, 0.16) if outfit == "lineman" else (Color(0.26, 0.30, 0.35) if outfit == "soils" else Color(0.32, 0.20, 0.18))))
+		var coat_col := Color(0.46, 0.52, 0.42) if outfit == "squad" else (Color(0.26, 0.32, 0.24) if outfit == "ranger" else (Color(0.48, 0.38, 0.18) if outfit == "lineman" else (Color(0.32, 0.36, 0.42) if outfit == "soils" else Color(0.38, 0.24, 0.20))))
 		for mi_node in skel.find_children("*", "MeshInstance3D", true, false):
 			var mi := mi_node as MeshInstance3D
 			if mi.mesh == null:
@@ -58,20 +58,20 @@ static func spawn_posed_body_vignette(parent: Node3D, pos: Vector3, yaw_rad: flo
 				var mn := String(mi.name)
 				if mn == "Cloth_jacket":
 					mat.albedo_color = coat_col
+					mat.roughness = 0.88
+					mat.metallic_specular = 0.16
+					mat.clearcoat_enabled = false
+				elif mn == "Cloth_shirt":
+					mat.albedo_color = Color(0.40, 0.42, 0.38) if outfit == "squad" else mat.albedo_color
+					mat.roughness = 0.90
+					mat.metallic_specular = 0.14
+				elif mn == "Cloth_jeans":
+					mat.albedo_color = Color(0.34, 0.38, 0.32) if outfit == "squad" else Color(0.24, 0.28, 0.34)
 					mat.roughness = 0.90
 					mat.metallic_specular = 0.14
 					mat.clearcoat_enabled = false
-				elif mn == "Cloth_shirt":
-					mat.albedo_color = Color(0.16, 0.17, 0.15) if outfit == "squad" else mat.albedo_color
-					mat.roughness = 0.92
-					mat.metallic_specular = 0.12
-				elif mn == "Cloth_jeans":
-					mat.albedo_color = Color(0.12, 0.14, 0.12) if outfit == "squad" else Color(0.18, 0.21, 0.26)
-					mat.roughness = 0.92
-					mat.metallic_specular = 0.12
-					mat.clearcoat_enabled = false
 				elif mn == "Cloth_boots":
-					mat.albedo_color = Color(0.08, 0.08, 0.07) if outfit == "squad" else Color(0.14, 0.11, 0.09)
+					mat.albedo_color = Color(0.24, 0.20, 0.16) if outfit == "squad" else Color(0.20, 0.16, 0.12)
 					mat.roughness = 0.56
 					mat.clearcoat_enabled = true
 					mat.clearcoat = 0.22
@@ -101,7 +101,11 @@ static func spawn_posed_body_vignette(parent: Node3D, pos: Vector3, yaw_rad: flo
 				SkeletonPoseController.pose_corpse_skeleton(inst, skel, pose_name)
 			, CONNECT_ONE_SHOT)
 
-	LandmarkCollision.tag_interactable(holder, Vector3(0.0, 0.45, 0.0), Vector3(0.95, 0.95, 0.95), "body_inspect", String(bv.get("tag", "Inspect Body")), {
+	var pose_id: String = String(bv.get("pose", "collapsed_wall"))
+	var is_prone: bool = (pose_id == "lying_flat" or pose_id == "curled_ground")
+	var col_pos := Vector3(0.0, 0.13, 0.0) if is_prone else Vector3(0.0, 0.45, 0.0)
+	var col_size := Vector3(0.85, 0.26, 0.85) if is_prone else Vector3(0.95, 0.95, 0.95)
+	LandmarkCollision.tag_interactable(holder, col_pos, col_size, "body_inspect", String(bv.get("tag", "Inspect Body")), {
 		"pickup_id": String(bv["pickup_id"]),
 		"loot_kind": String(bv["loot"]),
 		"obs_text": String(bv["obs"]),

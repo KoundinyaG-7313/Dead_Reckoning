@@ -563,7 +563,7 @@ func _build_guide_page(parent: Control) -> Control:
 	var top_bar := HBoxContainer.new()
 	vb.add_child(top_bar)
 	var hdr := Label.new()
-	hdr.text = "FORESTRY UNIT-4 REFERENCE & ASSET CREDITS"
+	hdr.text = "HAMMER-1 REFERENCE & ASSET CREDITS"
 	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	DetourUITheme.style_label(hdr, DetourUITheme.FONT_TECH, 12, DetourUITheme.C_CAUTION_AMBER)
 	top_bar.add_child(hdr)
@@ -599,7 +599,7 @@ func _sync_guide_or_credits_view() -> void:
 		if _credits_btn != null:
 			_credits_btn.text = "VIEW CREDITS & LICENSES"
 		_guide_rtl.text = (
-			"[b]DIEGETIC FIELD SURVIVAL REFERENCE · FORESTRY UNIT-4[/b]\n\n"
+			"[b]DIEGETIC FIELD SURVIVAL REFERENCE · HAMMER-1[/b]\n\n"
 			+ "• [b]VITALS & TRAUMA:[/b] There are no permanent HUD meters. Open Inventory [TAB] to inspect the live ECG waveform, Condition %, Hunger/Thirst/Warmth, and active injuries. Listen for laboured breathing, shivers, coughing, and pulse.\n\n"
 			+ "• [b]6V HALOGEN TORCH:[/b] Battery health shows in the beam itself — clean white at full charge, shifting amber below 40%, and flickering erratically below 20%.\n\n"
 			+ "• [b]PACKS & TWO-HANDED RULE:[/b] Carrying your Duffel Bag occupies one hand and blocks unfolding the USGS Map [M]. Set it down [H] when plotting routes or scavenging heavy tools. Drop your Rucksack [G] for emergency sprint endurance.\n\n"
@@ -778,7 +778,7 @@ func _refresh_all_tabs() -> void:
 	if _session_info_lbl != null and _world != null:
 		var relays: int = _world.delta_store.get_activated_tower_count() if _world.delta_store != null else 0
 		var wp: Vector3 = _world.get_player_world_position()
-		_session_info_lbl.text = "UNIT: FORESTRY UNIT-4  |  UTM GRID: (%.0f, %.0f)  |  RELAYS: %d / 3  |  TIME: %s" % [
+		_session_info_lbl.text = "UNIT: HAMMER-1 (VANCE)  |  UTM GRID: (%.0f, %.0f)  |  RELAYS: %d / 3  |  TIME: %s" % [
 			wp.x, wp.z, relays, SaveSlotManager.format_playtime(_world.session_playtime_sec)
 		]
 	_refresh_saves_tab()

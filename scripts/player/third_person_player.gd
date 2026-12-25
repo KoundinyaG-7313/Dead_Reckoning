@@ -58,6 +58,11 @@ var _held_item_id: String = ""
 var _fp_equip_dip: float = 0.0
 var _fp_use_kick: float = 0.0
 var _damage_shake: float = 0.0
+var _strafe_roll: float = 0.0
+var stamina: float = 100.0
+var max_stamina_cap: float = 100.0
+var _sprint_exhausted: bool = false
+var _breath_cd: float = 0.0
 var ads_fov_override: float = -1.0
 
 var controls_locked: bool = false
@@ -284,6 +289,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_apply_camera_mode()
 
 
+func add_camera_impulse(amount: float) -> void:
+	_damage_shake = maxf(_damage_shake, clampf(amount, 0.0, 1.8))
+
+
 func _has_headroom_to_stand() -> bool:
 	var space := get_world_3d().direct_space_state
 	if space == null:
@@ -355,7 +364,9 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= _gravity * delta
 		_last_air_vel_y = velocity.y
 
-	var is_sprinting: bool = sprint_pressed and not is_crouching_now
+	_breath_cd = maxf(0.0, _breath_cd - delta)
+	var can_try_sprint: bool = sprint_pressed and not is_crouching_now and not sprint_locked_by_injury and not _sprint_exhausted
+	var is_sprinting: bool = can_try_sprint and stamina > 0.5
 	var base_speed: float = crouch_speed if is_crouching_now else (sprint_speed if is_sprinting else walk_speed)
 	var slope_mult: float = 1.0
 	current_slope_deg = 0.0
@@ -411,10 +422,28 @@ func _physics_process(delta: float) -> void:
 	current_horiz_speed = Vector2(velocity.x, velocity.z).length()
 	is_moving_now = current_horiz_speed > 0.20
 	is_sprinting_now = is_sprinting and is_moving_now
+	if is_sprinting_now:
+		stamina = maxf(0.0, stamina - delta * 14.0)
+		if stamina <= 0.5:
+			_sprint_exhausted = true
+			if _breath_cd <= 0.0:
+				_breath_cd = 3.2
+				var p_world := get_parent()
+				if p_world != null:
+					var wa := p_world.get_node_or_null("WorldAudioController") as WorldAudioController
+					if wa != null:
+						wa.play_voice_tag("breath_exertion", -5.0, randf_range(0.94, 1.04))
+	else:
+		var rec_rate: float = 16.0 if is_moving_now else 28.0
+		stamina = minf(max_stamina_cap, stamina + delta * rec_rate)
+		if _sprint_exhausted and stamina >= minf(24.0, max_stamina_cap * 0.45):
+			_sprint_exhausted = false
 	var local_mv: Vector2 = input_vec if is_first_person else Vector2(0.0, -1.0 if is_moving_now else 0.0)
 	if rig != null:
 		rig.update_locomotion(delta, current_horiz_speed, is_on_floor(), is_sprinting, velocity.y, is_crouching_now, local_mv, turn_rate_now)
 
+	var target_roll: float = (-local_mv.x * deg_to_rad(1.3)) if (is_first_person and ads_fov_override <= 0.0 and on_floor_now) else 0.0
+	_strafe_roll = lerpf(_strafe_roll, target_roll, minf(1.0, 9.0 * delta))
 	_update_camera_and_flashlight(delta, current_horiz_speed, is_sprinting)
 
 
@@ -446,7 +475,7 @@ func _update_camera_and_flashlight(delta: float, horiz_speed: float, is_sprintin
 		var shake_p: float = sin(shake_t * 1.13) * _damage_shake * 0.055 * bob_scale
 		var shake_y: float = cos(shake_t * 0.89) * _damage_shake * 0.042 * bob_scale
 		var shake_r: float = sin(shake_t * 1.47) * _damage_shake * 0.048 * bob_scale
-		camera_pivot.rotation = Vector3(_pitch + shake_p, _yaw + shake_y, shake_r)
+		camera_pivot.rotation = Vector3(_pitch + shake_p, _yaw + shake_y, shake_r + _strafe_roll)
 
 	if camera != null:
 		var cfg: Dictionary = CAMERA_MODES[_cam_mode_idx]

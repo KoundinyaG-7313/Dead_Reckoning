@@ -84,6 +84,7 @@ var diesel_liters: float = 0.0
 var spark_plugs: int = 0
 
 var has_compass: bool = false
+var has_starter_compass: bool = true
 var has_utility_knife: bool = true
 var has_mechanic_tools: bool = true
 var has_pistol: bool = true

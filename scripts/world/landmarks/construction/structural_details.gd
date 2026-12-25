@@ -78,9 +78,21 @@ static func build_simple_shack_shell(parent: Node3D, w: float, d: float, h: floa
 		jamb_b.position = Vector3(sx, 1.48, 0.63)
 		parent.add_child(jamb_b)
 		var win_pane := LandmarkGeometry.make_box(Vector3(0.025, 0.84, 1.12), mat_win_glass)
+		win_pane.name = "WinPane_%s" % ("L" if sx < 0.0 else "R")
 		win_pane.position = Vector3(sx, 1.48, 0.05)
 		win_pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(win_pane)
+		var win_sb := StaticBody3D.new()
+		win_sb.name = "WinGlassCol_%s" % ("L" if sx < 0.0 else "R")
+		win_sb.position = win_pane.position
+		win_sb.set_meta("surface_type", "glass")
+		win_sb.set_meta("destructible_glass", true)
+		win_sb.set_meta("linked_glass_name", win_pane.name)
+		var win_cs := CollisionShape3D.new()
+		var win_bs := BoxShape3D.new(); win_bs.size = Vector3(0.09, 0.86, 1.14)
+		win_cs.shape = win_bs
+		win_sb.add_child(win_cs)
+		parent.add_child(win_sb)
 		var mullion_v := LandmarkGeometry.make_box(Vector3(0.08, 0.86, 0.05), assets.mat_creosote)
 		mullion_v.position = Vector3(sx, 1.48, 0.05)
 		parent.add_child(mullion_v)
@@ -109,6 +121,17 @@ static func build_simple_shack_shell(parent: Node3D, w: float, d: float, h: floa
 		var m_dust := LandmarkGeometry.make_box(Vector3(0.68, 0.90, 0.008), m_glass_tint)
 		m_dust.position = Vector3(0.0, 1.54, -d * 0.5 + 0.135)
 		parent.add_child(m_dust)
+		var mir_sb := StaticBody3D.new()
+		mir_sb.name = "CabinMirrorGlassCol"
+		mir_sb.position = Vector3(0.0, 1.54, -d * 0.5 + 0.14)
+		mir_sb.set_meta("surface_type", "glass")
+		mir_sb.set_meta("destructible_glass", true)
+		mir_sb.set_meta("is_mirror", true)
+		var mir_cs := CollisionShape3D.new()
+		var mir_bs := BoxShape3D.new(); mir_bs.size = Vector3(0.72, 0.92, 0.08)
+		mir_cs.shape = mir_bs
+		mir_sb.add_child(mir_cs)
+		parent.add_child(mir_sb)
 		for fbar in [
 			[Vector3(0.76, 0.06, 0.05), Vector3(0.0, 2.01, -d * 0.5 + 0.13)],
 			[Vector3(0.76, 0.06, 0.05), Vector3(0.0, 1.07, -d * 0.5 + 0.13)],
@@ -403,16 +426,97 @@ static func place_hd_trail_sign(parent: Node3D, node_name: String, pos: Vector3,
 	sign_root.position = pos
 	sign_root.rotation.y = rot_y
 	parent.add_child(sign_root)
-	var post := LandmarkGeometry.make_box(Vector3(0.13, 1.85, 0.13), assets.mat_creosote)
-	post.position = Vector3(0.0, 0.92, 0.0)
-	sign_root.add_child(post)
-	var board := LandmarkGeometry.make_box(Vector3(0.92, 0.46, 0.05), assets.mat_plank)
-	board.position = Vector3(0.0, 1.56, 0.09)
+
+	for px in [-0.52, 0.52]:
+		var post := LandmarkGeometry.make_box(Vector3(0.10, 1.84, 0.10), assets.mat_creosote)
+		post.position = Vector3(px, 0.92, 0.0)
+		sign_root.add_child(post)
+
+	var board := LandmarkGeometry.make_box(Vector3(0.96, 0.48, 0.055), assets.mat_plank)
+	board.position = Vector3(0.0, 1.56, 0.0)
 	sign_root.add_child(board)
-	var strip := LandmarkGeometry.make_box(Vector3(0.84, 0.10, 0.015), ForestMaterials.build_dark_metal_material(Color(0.68, 0.24, 0.14), 0.75, 0.1))
-	strip.position = Vector3(0.0, 1.66, 0.12)
-	sign_root.add_child(strip)
-	LandmarkCollision.attach_box_col(sign_root, Vector3(0.0, 0.95, 0.0), Vector3(0.95, 1.9, 0.28), Vector3.ZERO)
+
+	var lower_rail := LandmarkGeometry.make_box(Vector3(0.96, 0.10, 0.04), assets.mat_creosote)
+	lower_rail.position = Vector3(0.0, 1.18, 0.0)
+	sign_root.add_child(lower_rail)
+
+	var sign_tex: Texture2D = null
+	var decal_path := "res://assets/textures/decals/road_closed_sign.png"
+	if ResourceLoader.exists(decal_path):
+		sign_tex = ResourceLoader.load(decal_path) as Texture2D
+	if sign_tex == null:
+		var abs_p := ProjectSettings.globalize_path(decal_path)
+		if FileAccess.file_exists(abs_p):
+			var img := Image.load_from_file(abs_p)
+			if img != null and not img.is_empty():
+				sign_tex = ImageTexture.create_from_image(img)
+
+	var mat_decal := StandardMaterial3D.new()
+	mat_decal.roughness = 0.62
+	mat_decal.metallic = 0.08
+	if sign_tex != null:
+		mat_decal.albedo_texture = sign_tex
+	else:
+		mat_decal.albedo_color = Color(0.76, 0.56, 0.16)
+
+	for side in [1.0, -1.0]:
+		var quad := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.92, 0.44)
+		quad.mesh = qm
+		quad.material_override = mat_decal
+		quad.position = Vector3(0.0, 1.56, side * 0.030)
+		if side < 0.0:
+			quad.rotation.y = PI
+		sign_root.add_child(quad)
+
+	var mat_refl := ForestMaterials.build_emissive_material(Color(1.0, 0.62, 0.14), 1.45)
+	for px in [-0.52, 0.52]:
+		for side in [1.0, -1.0]:
+			var refl := LandmarkGeometry.make_box(Vector3(0.068, 0.055, 0.015), mat_refl)
+			refl.position = Vector3(px, 1.18, side * 0.056)
+			sign_root.add_child(refl)
+
+	LandmarkCollision.attach_box_col(sign_root, Vector3(0.0, 0.92, 0.0), Vector3(1.18, 1.88, 0.24), Vector3.ZERO)
+
+
+static func place_decal_placard(parent: Node3D, node_name: String, decal_path: String, pos: Vector3, rot_y: float, size_xy: Vector2, assets: CascadeAssetBank, double_sided: bool = false) -> void:
+	var pr := Node3D.new()
+	pr.name = node_name
+	pr.position = pos
+	pr.rotation.y = rot_y
+	parent.add_child(pr)
+	var board := LandmarkGeometry.make_box(Vector3(size_xy.x + 0.06, size_xy.y + 0.06, 0.04), assets.mat_rusted_iron)
+	pr.add_child(board)
+	var tex: Texture2D = null
+	if ResourceLoader.exists(decal_path):
+		tex = ResourceLoader.load(decal_path) as Texture2D
+	if tex == null:
+		var abs_p := ProjectSettings.globalize_path(decal_path)
+		if FileAccess.file_exists(abs_p):
+			var img := Image.load_from_file(abs_p)
+			if img != null and not img.is_empty():
+				tex = ImageTexture.create_from_image(img)
+	var mat := StandardMaterial3D.new()
+	mat.roughness = 0.56
+	mat.metallic = 0.14
+	if tex != null:
+		mat.albedo_texture = tex
+	else:
+		mat.albedo_color = Color(0.68, 0.66, 0.60)
+	var sides: Array[float] = [1.0]
+	if double_sided:
+		sides.append(-1.0)
+	for sd in sides:
+		var q := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = size_xy
+		q.mesh = qm
+		q.material_override = mat
+		q.position = Vector3(0.0, 0.0, sd * 0.023)
+		if sd < 0.0:
+			q.rotation.y = PI
+		pr.add_child(q)
 
 
 static func place_hd_highway_guardrail(root: Node3D, assets: CascadeAssetBank) -> void:

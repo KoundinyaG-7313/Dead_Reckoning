@@ -73,6 +73,8 @@ static func build(root: Node3D, site_id: int, assets: CascadeAssetBank, flickers
 	StructuralDetails.place_chainlink_run(root, Vector3(-11.2, 0.0, 0.4), 3, 0.0)
 	StructuralDetails.place_chainlink_run(root, Vector3(8.2, 0.0, 0.4), 3, 0.0)
 	StructuralDetails.place_hd_trail_sign(root, "QuarantineStopSign", Vector3(4.5, 0.0, 2.4), -0.35, assets)
+	StructuralDetails.place_decal_placard(root, "BlackwoodQuarantinePlacard", "res://assets/textures/decals/blackwood_quarantine_placard.png", Vector3(2.8, 1.82, 0.55), 0.0, Vector2(1.25, 0.78), assets, true)
+	StructuralDetails.place_decal_placard(booth, "BoothBioPlacard", "res://assets/textures/decals/blackwood_quarantine_placard.png", Vector3(-1.46, 1.72, -0.78), -PI * 0.5, Vector2(0.84, 0.52), assets, false)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "old_tyre/old_tyre.gltf", root, "GateOldTyre", Vector3(-4.4, 0.16, 4.2), Vector3(1.42, 0.5, 0.0), Vector3.ONE)
 	AssetPlacement.place_gltf(AssetPlacement.PROPS_BASE + "Barrel_01/Barrel_01.gltf", root, "GateDrum", Vector3(4.6, 0.0, 1.2), Vector3.ZERO, Vector3.ONE * 1.15)
 
@@ -93,3 +95,4 @@ static func build(root: Node3D, site_id: int, assets: CascadeAssetBank, flickers
 	ClothingCacheBuilder.spawn_clothing_cache(root, Vector3(5.6, 0.0, 1.8), "qg_gear_a_%d" % site_id, LandmarkLootTables.pick_gear(LandmarkLootTables.ALPINE_GEAR_POOL, site_id * 7 + 2), assets, 0.4)
 	ClothingCacheBuilder.spawn_clothing_cache(root, Vector3(-5.8, 0.0, -2.5), "qg_gear_b_%d" % site_id, LandmarkLootTables.pick_gear(LandmarkLootTables.CAMP_GEAR_POOL, site_id * 9 + 4), assets, -0.9)
 	ClothingCacheBuilder.spawn_clothing_cache(root, Vector3(4.2, 0.0, 2.6), "qg_med_pack_%d" % site_id, LandmarkLootTables.pick_gear(LandmarkLootTables.MEDICAL_LOOT_POOL, site_id * 5 + 1), assets, 0.4)
+	EnvironmentalDressing.dress_structure_skirt(root, Vector2(9.2, 4.8), site_id * 51 + 17, 2)

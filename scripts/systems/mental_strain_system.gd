@@ -30,6 +30,7 @@ var _foot_phantom_timer: float = 28.0
 var _glimpse_timer: float = 36.0
 var _base_fov_cache: float = 62.0
 var _breath_phase: float = 0.0
+var _tap_queue: Array[Dictionary] = []
 
 
 func setup(
@@ -116,7 +117,7 @@ func _physics_process(delta: float) -> void:
 	if _clock != null:
 		var hr: float = _clock.time_of_day_sec / 3600.0
 		var is_night: bool = (hr < 6.0 or hr >= 19.5)
-		if is_night and not _player.flashlight_enabled:
+		if is_night and (not _player.flashlight_enabled or (_inventory != null and _inventory.flashlight_battery <= 0.5)):
 			delta_rate += 0.45
 		if _clock.weather == WorldClockWeather.WeatherState.WINTER_BLIZZARD or _clock.weather == WorldClockWeather.WeatherState.HEAVY_RAIN:
 			delta_rate += 0.12
@@ -169,6 +170,18 @@ func _physics_process(delta: float) -> void:
 	else:
 		compass_jitter_rad = 0.0
 
+	if not _tap_queue.is_empty():
+		var pending_taps: Array[Dictionary] = []
+		for tp in _tap_queue:
+			var rem: float = float(tp["t"]) - delta
+			if rem <= 0.0:
+				if is_instance_valid(_world_audio) and is_instance_valid(_player):
+					_world_audio.play_world_sfx_3d("metal_tap", _player.global_position + (tp["off"] as Vector3), -8.5)
+			else:
+				tp["t"] = rem
+				pending_taps.append(tp)
+		_tap_queue = pending_taps
+
 	# Tiered sensory cues (never loud cheap jumpscares)
 	_cue_timer -= delta
 	if _cue_timer <= 0.0:
@@ -180,15 +193,11 @@ func _physics_process(delta: float) -> void:
 		elif perception_tier >= 2:
 			_cue_timer = randf_range(16.0, 28.0)
 			if _world_audio != null and dread_scale > 0.1:
-				# Triple guy-wire tap pattern echoing Becker 1989 / Nolan 1998!
+				# Triple guy-wire tap pattern echoing Blackwood 1989 / Orderly Bell 1998
 				var side_ang := _player.rotation.y + (PI * 0.65 if randf() < 0.5 else -PI * 0.65)
-				var tap_pos := _player.global_position + Vector3(-sin(side_ang), 0.2, -cos(side_ang)) * 18.0
+				var local_off: Vector3 = Vector3(-sin(side_ang), 0.2, -cos(side_ang)) * 18.0
 				for k in range(3):
-					var local_off: Vector3 = Vector3(-sin(side_ang), 0.2, -cos(side_ang)) * 18.0
-					get_tree().create_timer(float(k) * 0.42, false).timeout.connect(func():
-						if is_instance_valid(_world_audio) and is_instance_valid(_player):
-							_world_audio.play_world_sfx_3d("metal_tap", _player.global_position + local_off, -8.5)
-					)
+					_tap_queue.append({"t": float(k) * 0.42, "off": local_off})
 		else:
 			_cue_timer = 14.0
 

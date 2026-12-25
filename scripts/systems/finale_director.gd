@@ -13,31 +13,59 @@ enum ClimaxStage {
 	APPROACH_BOWL,
 	CONSOLE_EXCHANGE,
 	BLACKOUT_SILENCE,
+	PURGE_FADE,
 	ESCAPE_FADE,
 	GAME_OVER,
 	DEBRIEF_SHOWN,
 }
 
-const FINALE_BEATS: Array[Dictionary] = [
+const FINALE_BEATS_STANDARD: Array[Dictionary] = [
 	{
-		"dur": 5.8,
-		"speaker": "STATION HF-01 · 148.42 MHz",
-		"line": "*click* — \"North Switchback—\" [wet static pop] \"—relay horns one, two, three locked. Concrete bowl resonant.\""
+		"dur": 7.4,
+		"clip_id": "finale_std_01",
+		"speaker": "ALDER-VANE NET · 148.42 MHz",
+		"line": "\"Telemetry received. Director Kessler confirms Sub-Level 04 hatch status: UNSEALED.\""
 	},
 	{
-		"dur": 6.2,
-		"speaker": "STATION HF-01 · 148.42 MHz",
-		"line": "*click* — \"No Yakima desk on this band since Monday 19:15. No air-rescue crystal. No helicopter inbound.\""
+		"dur": 9.0,
+		"clip_id": "finale_std_02",
+		"speaker": "ALDER-VANE NET · 148.42 MHz",
+		"line": "\"Abort rescue approach. Wildfire sterilization drop shifted to 06:00 hrs. Thank you, Corporal.\""
 	},
 	{
-		"dur": 6.2,
-		"speaker": "STATION HF-01 · 148.42 MHz",
-		"line": "*click* — \"Thank you, Forestry Unit-4. Drop that heavy duffel... step down past the hatch bolts.\""
+		"dur": 5.9,
+		"clip_id": "finale_std_03",
+		"tape_id": "tape_tier0_coldstorage",
+		"speaker": "SUBJECT 01 · 148.42 MHz",
+		"line": "[metal studs groan beneath the hatch] \"...Gate is open now. Please send a medic. It's cold.\""
 	},
 	{
-		"dur": 5.5,
-		"speaker": "CARRIER · 148.42 MHz",
-		"line": "*click* — [three slow taps across steel lattice — exact pitch of your own watch ticking] \"...Good luck.\""
+		"dur": 6.8,
+		"tape_id": "tape_tier3_hatch",
+		"speaker": "BLACKWOOD · 148.42 MHz",
+		"line": "[heavy steel hinges slam upward behind your lantern — breathing closes in from the fog]"
+	},
+]
+
+const FINALE_BEATS_CARRIER_LOCK: Array[Dictionary] = [
+	{
+		"dur": 9.6,
+		"clip_id": "finale_lock_01",
+		"speaker": "BIO-SCREEN · 148.42 MHz",
+		"line": "\"ALERT — HAMMER-1 telemetry flags VANCE, D. — POSITIVE. Elevated BW-9 neural spore load detected.\""
+	},
+	{
+		"dur": 7.8,
+		"clip_id": "finale_lock_02",
+		"speaker": "ALDER-VANE NET · 148.42 MHz",
+		"line": "\"Evacuation LOCKED. Specimen reclassified: SUBJECT 08. Maintain perimeter lights.\""
+	},
+	{
+		"dur": 4.4,
+		"clip_id": "finale_lock_03",
+		"tape_id": "tape_tier1_ducts",
+		"speaker": "SUBJECT 01 · 148.42 MHz",
+		"line": "[tall pale silhouettes step quietly inside the beam without squinting] \"...Welcome down to Level Four.\""
 	},
 ]
 
@@ -46,6 +74,13 @@ var finale_world_pos: Vector3 = Vector3.ZERO
 var secret_exit_world_pos: Vector3 = Vector3.ZERO
 var secret_exit_outward_dir: Vector2 = Vector2(0.0, -1.0)
 var _escape_triggered: bool = false
+var _carrier_lock_route: bool = false
+var _active_beats: Array[Dictionary] = []
+var _ending_cam: Camera3D = null
+var _ending_cam_start: Vector3 = Vector3.ZERO
+var _ending_cam_end: Vector3 = Vector3.ZERO
+var _ending_cam_look: Vector3 = Vector3.ZERO
+var _ending_fade_dur: float = 3.2
 var _beat_idx: int = 0
 var _beat_timer: float = 0.0
 var _blackout_timer: float = 0.0
@@ -153,7 +188,7 @@ func _build_debrief_overlay() -> void:
 	_debrief_panel.add_child(vb)
 
 	var hdr := Label.new()
-	hdr.text = "INCIDENT FILE CLOSED · CASCADE DISTRICT 4 (OCT 1998)"
+	hdr.text = "ALDER-VANE INCIDENT FILE · SITE BLACKWOOD (OCT 1998)"
 	DetourUITheme.style_label(hdr, DetourUITheme.FONT_STAMP, 20, DetourUITheme.C_CAUTION_AMBER)
 	vb.add_child(hdr)
 	vb.add_child(DetourUITheme.make_hairline(660.0, Color(0.75, 0.62, 0.36, 0.35)))
@@ -195,28 +230,81 @@ func trigger_console_interaction() -> bool:
 		if _ui != null:
 			_ui._show_toast("Station HF-01 console dead (%d / 3 valley relays feeding carrier)." % tier)
 		return false
-	if stage == ClimaxStage.CONSOLE_EXCHANGE or stage == ClimaxStage.BLACKOUT_SILENCE or stage == ClimaxStage.DEBRIEF_SHOWN:
+	if stage in [ClimaxStage.CONSOLE_EXCHANGE, ClimaxStage.BLACKOUT_SILENCE, ClimaxStage.PURGE_FADE, ClimaxStage.ESCAPE_FADE, ClimaxStage.DEBRIEF_SHOWN]:
 		return false
 	_begin_climax_sequence()
 	return true
+
+
+func trigger_purge_ending() -> bool:
+	if _delta_store == null:
+		return false
+	var tier: int = _delta_store.relay_escalation_tier
+	if tier < 3:
+		if _ui != null:
+			_ui._show_toast("Thermal purge breaker cold — bring all 3 relays online (%d / 3) to load Sub-Level 04." % tier)
+		return false
+	if stage in [ClimaxStage.CONSOLE_EXCHANGE, ClimaxStage.BLACKOUT_SILENCE, ClimaxStage.PURGE_FADE, ClimaxStage.ESCAPE_FADE, ClimaxStage.DEBRIEF_SHOWN]:
+		return false
+	stage = ClimaxStage.PURGE_FADE
+	_ending_fade_dur = 4.2
+	_blackout_timer = _ending_fade_dur
+	_blackout_layer.visible = true
+	_debrief_panel.visible = false
+	_blackout_rect.color = Color(0.06, 0.045, 0.032, 0.0)
+	if _rotor_player != null:
+		_rotor_player.stop()
+	if _radio_music != null:
+		_radio_music.clear_external_broadcast()
+		_radio_music.play_radio_clip("", "tape_breaker_arc", 0.5)
+		_radio_music.set_music_override("shelter")
+	if _world != null and _world.world_audio != null:
+		_world.world_audio.play_ui_sfx("breaker_throw", -1.0)
+	if _player != null:
+		_player.add_camera_impulse(0.85)
+		_player.controls_locked = true
+		_player.mouse_look_locked = true
+		_start_ending_camera(Vector3(0.0, 2.2, 1.8), Vector3(-6.0, 7.5, 11.0), Vector3(0.0, 1.6, 0.0))
+	if _ui != null:
+		_ui.hide_broadcast_caption()
+		_ui._show_toast("Thermal purge fired — 480V arcing down into Sub-Level 04 diesel tanks...")
+	return true
+
+
+func _start_ending_camera(local_start_off: Vector3, local_end_off: Vector3, look_off: Vector3) -> void:
+	if _player == null:
+		return
+	if _ending_cam == null:
+		_ending_cam = Camera3D.new()
+		_ending_cam.name = "FinaleEndingCamera"
+		_ending_cam.fov = 54.0
+		add_child(_ending_cam)
+	var base := _player.global_position
+	_ending_cam_start = base + local_start_off
+	_ending_cam_end = base + local_end_off
+	_ending_cam_look = base + look_off
+	_ending_cam.global_position = _ending_cam_start
+	if _ending_cam_start.distance_squared_to(_ending_cam_look) > 0.04:
+		_ending_cam.look_at(_ending_cam_look, Vector3.UP)
+	_ending_cam.current = true
 
 
 func inspect_hf01_hatch() -> void:
 	if _delta_store == null:
 		return
 	_delta_store.finale_state["hf_hatch_inspected"] = true
-	var msg := "Six heavy 1962 hex bolts lie in descending size order on damp concrete beside the steel hatch. Outer padlock remains snapped shut."
+	var msg := "Steel studs around the Sub-Level 04 hatch are sheared upward from underneath. Warm vapor smelling of formaldehyde curls through the split gasket."
 	if not _delta_store.discovered_clues.has("hf01_hatch_bolts"):
 		_delta_store.discovered_clues["hf01_hatch_bolts"] = {
 			"clue_key": "hf01_hatch_bolts",
-			"title": "STATION HF-01 HATCH BOLTS",
-			"pin_label": "UNBOLTED LOCKED HATCH",
+			"title": "SUB-LEVEL 04 ACCESS HATCH",
+			"pin_label": "BREACHED FROM BELOW",
 			"category": "triangulation",
 			"reveals_hf": true,
 			"world_pos": [finale_world_pos.x, finale_world_pos.y, finale_world_pos.z],
 		}
 		if _clock != null:
-			_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), "STATION HF-01 INSPECTION HATCH", msg)
+			_delta_store.add_log_entry(_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string(), "SUB-LEVEL 04 ACCESS HATCH", msg)
 	if _ui != null:
 		_ui._show_toast(msg)
 
@@ -224,6 +312,11 @@ func inspect_hf01_hatch() -> void:
 func _begin_climax_sequence() -> void:
 	stage = ClimaxStage.CONSOLE_EXCHANGE
 	_beat_idx = 0
+	var calls := int(_delta_store.finale_state.get("radio_calls_answered", 0)) if _delta_store != null else 0
+	var b_hits := int(_delta_store.finale_state.get("blight_hits", 0)) if _delta_store != null else 0
+	var st_val := _strain.strain if _strain != null else 0.0
+	_carrier_lock_route = (st_val >= 60.0 or b_hits >= 2 or calls >= 3)
+	_active_beats = FINALE_BEATS_CARRIER_LOCK if _carrier_lock_route else FINALE_BEATS_STANDARD
 	_delta_store.finale_state["stage"] = "climax_active"
 	if _inventory != null:
 		_inventory.radio_freq_mhz = 148.42
@@ -239,22 +332,24 @@ func _begin_climax_sequence() -> void:
 
 
 func _apply_next_beat() -> void:
-	if _beat_idx >= FINALE_BEATS.size():
+	if _beat_idx >= _active_beats.size():
 		_begin_blackout()
 		return
-	var b: Dictionary = FINALE_BEATS[_beat_idx]
+	var b: Dictionary = _active_beats[_beat_idx]
 	_beat_timer = float(b["dur"])
 	if _radio_music != null:
-		_radio_music.register_external_broadcast(148.42, String(b["speaker"]), String(b["line"]), _beat_timer, true)
+		_radio_music.register_external_broadcast(148.42, String(b["speaker"]), String(b["line"]), _beat_timer, true, String(b.get("clip_id", "")), String(b.get("tape_id", "")))
 	if _strain != null:
-		_strain.add_strain(12.0)
+		_strain.add_strain(10.0)
 
 
 func _begin_blackout() -> void:
 	stage = ClimaxStage.BLACKOUT_SILENCE
-	_blackout_timer = 3.2
+	_ending_fade_dur = 3.6
+	_blackout_timer = _ending_fade_dur
 	_blackout_layer.visible = true
 	_debrief_panel.visible = false
+	_blackout_rect.color = Color(0.10, 0.075, 0.035, 0.0) if _carrier_lock_route else Color(0.01, 0.012, 0.016, 0.0)
 	if _radio_music != null:
 		_radio_music.clear_external_broadcast()
 		_radio_music.set_music_override("ending")
@@ -263,16 +358,18 @@ func _begin_blackout() -> void:
 	if _player != null:
 		_player.flashlight_enabled = false
 		_player.controls_locked = true
+		_start_ending_camera(Vector3(0.4, 1.4, 1.2), Vector3(1.8, 0.85, 3.6), Vector3(0.0, 4.8, -4.0))
 
 
 func trigger_mountain_escape_ending() -> bool:
 	if _delta_store == null:
 		return false
-	if stage in [ClimaxStage.CONSOLE_EXCHANGE, ClimaxStage.BLACKOUT_SILENCE, ClimaxStage.ESCAPE_FADE, ClimaxStage.DEBRIEF_SHOWN]:
+	if stage in [ClimaxStage.CONSOLE_EXCHANGE, ClimaxStage.BLACKOUT_SILENCE, ClimaxStage.PURGE_FADE, ClimaxStage.ESCAPE_FADE, ClimaxStage.DEBRIEF_SHOWN]:
 		return false
 	_escape_triggered = true
 	stage = ClimaxStage.ESCAPE_FADE
-	_blackout_timer = 2.4
+	_ending_fade_dur = 2.8
+	_blackout_timer = _ending_fade_dur
 	_blackout_layer.visible = true
 	_debrief_panel.visible = false
 	_blackout_rect.color = Color(0.032, 0.042, 0.052, 0.0)
@@ -283,6 +380,7 @@ func trigger_mountain_escape_ending() -> bool:
 		_rotor_player.stop()
 	if _player != null:
 		_player.controls_locked = true
+		_start_ending_camera(Vector3(0.0, 1.7, 2.5), Vector3(2.0, 4.5, 8.5), Vector3(0.0, 1.6, -4.0))
 	if _ui != null:
 		_ui.hide_broadcast_caption()
 		_ui._show_toast("You step past the outer pass marker toward the Yakima ridge road...")
@@ -311,26 +409,26 @@ func show_escape_debrief_now() -> void:
 	var sightings := int(_delta_store.finale_state.get("being_sightings", 0))
 	var ptime := SaveSlotManager.format_playtime(_world.session_playtime_sec if _world != null else 0.0)
 
-	var ending_header := "STATUS: UNIT-4 RECOVERED ALIVE — OUTER PASS WALKOUT"
+	var ending_header := "ENDING: QUARANTINE FUGITIVE — SITE BLACKWOOD UNRESOLVED"
 	var ending_note := ""
 	if relays == 0:
 		ending_note = (
-			"Picked up on a Forest Service gravel switchback west of Yakima at first light, carrying an intact duffel and three dry flares. "
-			+ "Refused to comment on Work Order #98-412 or why he bypassed every relay tower in District 4.\n\n"
-			+ "All three valley horns remain cold. Yet when the patrol sergeant shut off his truck ignition, the dash receiver clicked once on [b]148.42 MHz[/b]."
+			"Broke out past Capt. Brandt's north gate barricade before dawn without lighting a single relay. "
+			+ "Military police picked Vance up on Highway 9 with mud-caked boots and zero paperwork.\n\n"
+			+ "Forty-eight hours later, yellow ochre mold bloomed across the Yakima motor-pool drainage grate."
 		)
 	elif relays < 3:
 		ending_note = (
-			"Walked out over the north pass before lighting the full array, leaving %d valley repeater(s) humming into the fog behind him. "
-			+ "Medical checked him for frostbite; he refused a second assignment east of Highway 9.\n\n"
-			+ "County dispatch logged an intermittent off-grid carrier pulsing between dusk and 04:00 every night since."
+			"Escaped past the north checkpoint leaving %d perimeter relay(s) humming inside the fog. "
+			+ "Alder-Vane burned the triage tents the next afternoon and sealed the file under chemical spill.\n\n"
+			+ "Bloodwork drawn at quarantine triage flagged trace BW-9 spores beneath Vance's fingernails."
 		) % relays
 	else:
-		ending_header = "STATUS: UNIT-4 RECOVERED ALIVE — TOO LATE"
+		ending_header = "ENDING: QUARANTINE FUGITIVE — OUTBREAK ESCAPED"
 		ending_note = (
-			"Reached the Yakima ridge road shaking and soaked, hours after throwing all three relay breakers. "
-			+ "He swore nobody answered the desk when he left — yet every truck in the District 4 lot heard steady rotor-like resonance drifting west over the crest.\n\n"
-			+ "He survived. Whatever waited down in Station HF-01 still has the bowl humming."
+			"Powered all three Blackwood relays and bolted north before pulling either HF-01 switch. "
+			+ "By morning, motorists on Interstate 82 reported pale deer standing motionless past the exit ramps.\n\n"
+			+ "Vance made it out alive. So did what was underneath the concrete hatch."
 		)
 
 	_debrief_rtl.text = (
@@ -347,7 +445,7 @@ func show_escape_debrief_now() -> void:
 
 
 func trigger_game_over(cause_text: String = "") -> void:
-	if stage in [ClimaxStage.GAME_OVER, ClimaxStage.DEBRIEF_SHOWN, ClimaxStage.ESCAPE_FADE, ClimaxStage.CONSOLE_EXCHANGE, ClimaxStage.BLACKOUT_SILENCE]:
+	if stage in [ClimaxStage.GAME_OVER, ClimaxStage.DEBRIEF_SHOWN, ClimaxStage.PURGE_FADE, ClimaxStage.ESCAPE_FADE, ClimaxStage.CONSOLE_EXCHANGE, ClimaxStage.BLACKOUT_SILENCE]:
 		return
 	stage = ClimaxStage.GAME_OVER
 	if _rotor_player != null:
@@ -385,11 +483,11 @@ func trigger_game_over(cause_text: String = "") -> void:
 	var clues := _delta_store.discovered_clues.size() if _delta_store != null else 0
 	var ptime := SaveSlotManager.format_playtime(_world.session_playtime_sec if _world != null else 0.0)
 	_debrief_rtl.text = (
-		"[color=#d94b3d][b]SIGNAL LOST — FORESTRY UNIT-4 DOWN[/b][/color]\n\n"
+		"[color=#d94b3d][b]SIGNAL LOST — HAMMER-1 KIA[/b][/color]\n\n"
 		+ "[b]CAUSE:[/b] %s\n" % cause
 		+ "• Days Survived: [b]%d[/b]  ·  Real Time: [b]%s[/b]\n" % [days, ptime]
-		+ "• RF Relays Online: [b]%d / 3[/b]  ·  Clues Archived: [b]%d[/b]\n\n" % [relays, clues]
-		+ "[i]Carrier on 148.42 MHz dropped back to flat static. Load your latest field save or start a new deployment.[/i]"
+		+ "• Perimeter Relays Online: [b]%d / 3[/b]  ·  Alder-Vane Files: [b]%d[/b]\n\n" % [relays, clues]
+		+ "[i]Project Blackwood remains uncontained. Load your latest field save or redeploy.[/i]"
 	)
 	var parent_hb := _debrief_panel.find_children("*", "HBoxContainer", true, false)
 	if not parent_hb.is_empty():
@@ -416,10 +514,44 @@ func trigger_game_over(cause_text: String = "") -> void:
 	debrief_opened.emit()
 
 
+func show_purge_debrief_now() -> void:
+	stage = ClimaxStage.DEBRIEF_SHOWN
+	_delta_store.finale_state["stage"] = "completed"
+	_delta_store.finale_state["ending_id"] = "hf01_basin_sealed"
+	_blackout_layer.visible = true
+	_blackout_rect.color = Color(0.04, 0.038, 0.032, 0.95)
+	_debrief_panel.visible = true
+	if _ui != null:
+		_ui.hide_broadcast_caption()
+	if _player != null:
+		_player.mouse_look_locked = true
+		if not DisplayServer.get_name().contains("headless") and not OS.has_environment("NO_MOUSE_CAPTURE"):
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+	var days := (_clock.day_index + 1) if _clock != null else 1
+	var clues := _delta_store.discovered_clues.size()
+	var calls := int(_delta_store.finale_state.get("radio_calls_answered", 0))
+	var b_hits := int(_delta_store.finale_state.get("blight_hits", 0))
+	var sightings := int(_delta_store.finale_state.get("being_sightings", 0))
+	var ptime := SaveSlotManager.format_playtime(_world.session_playtime_sec if _world != null else 0.0)
+	_debrief_rtl.text = (
+		"[color=#9fd3b4][b]ENDING: BLACKWOOD STERILIZED — SITE 04 BURNED CLEAN[/b][/color]\n\n"
+		+ "[b]DEBRIEF RECORD · HAMMER-1 (CPL. D. VANCE)[/b]\n"
+		+ "• Days Survived: [b]%d[/b]  ·  Real Time: [b]%s[/b]\n" % [days, ptime]
+		+ "• Purge Manifold: [b]480V THERMAL OVERLOAD FIRED[/b]\n"
+		+ "• Alder-Vane Files Recovered: [b]%d[/b]  ·  148.42 MHz Intercepts: [b]%d[/b]\n" % [clues, calls]
+		+ "• BW-9 Contacts: [b]%d[/b]  ·  Vector Sightings: [b]%d[/b]\n\n" % [b_hits, sightings]
+		+ "[i]Declassified Annex Summary, Nov 04, 1998:[/i]\n"
+		+ "Thermal purge beneath Station HF-01 collapsed Sub-Level 04 at 03:14, turning the mycelial core to dry ash and severing all three perimeter relays permanently. The wildfire drop was cancelled.\n\n"
+		+ "Project Blackwood is dead. No remains of Cpl. D. Vance were ever recovered from the basin."
+	)
+	debrief_opened.emit()
+
+
 func show_debrief_now() -> void:
 	stage = ClimaxStage.DEBRIEF_SHOWN
 	_delta_store.finale_state["stage"] = "completed"
-	_delta_store.finale_state["ending_id"] = "hf01_bell_rang"
+	_delta_store.finale_state["ending_id"] = "hf01_carrier_lock" if _carrier_lock_route else "hf01_bell_rang"
 	_blackout_layer.visible = true
 	_blackout_rect.color.a = 0.94
 	_debrief_panel.visible = true
@@ -436,7 +568,7 @@ func show_debrief_now() -> void:
 	var calls := int(_delta_store.finale_state.get("radio_calls_answered", 0))
 	var b_hits := int(_delta_store.finale_state.get("blight_hits", 0))
 	var sightings := int(_delta_store.finale_state.get("being_sightings", 0))
-	var hatch_txt := "YES (hex bolts logged in descending order)" if bool(_delta_store.finale_state.get("hf_hatch_inspected", false)) else "NO"
+	var hatch_txt := "YES (studs bent upward from below)" if bool(_delta_store.finale_state.get("hf_hatch_inspected", false)) else "NO"
 	var ptime := SaveSlotManager.format_playtime(_world.session_playtime_sec if _world != null else 0.0)
 	var bearing_parts: Array[String] = []
 	var origin_cp: Vector3 = _world.blueprint.crash_site_pos if (_world != null and _world.blueprint != null) else Vector3.ZERO
@@ -447,18 +579,30 @@ func show_debrief_now() -> void:
 		bearing_parts.append("%03d°" % deg)
 	var bearings_str: String = (" (%s)" % " / ".join(bearing_parts)) if not bearing_parts.is_empty() else ""
 
-	_debrief_rtl.text = (
-		"[color=#f0ad38][b]STATUS:[/b] UNIT-4 UNACCOUNTED FOR — NO RECOVERY FLIGHT DISPATCHED[/color]\n\n"
-		+ "[b]DEBRIEF RECORD[/b]\n"
-		+ "• Days Logged in Basin: [b]%d[/b]  ·  Real Time: [b]%s[/b]\n"
-		+ "• RF Relays Energized: [b]%d / 3[/b]%s\n"
-		+ "• Field Clues Archived: [b]%d[/b]  ·  HF-01 Hatch Inspected: [b]%s[/b]\n"
-		+ "• Off-Grid 148.42 MHz Transmissions Logged: [b]%d[/b]\n"
-		+ "• Blight Contacts: [b]%d[/b]  ·  Treeline Sightings: [b]%d[/b]\n\n"
-		+ "[i]Search note appended to District 4 file, Nov 02, 1998:[/i]\n"
-		+ "Found three valley repeaters humming at idle with fresh diesel poured straight into dry housings. No aircraft entered the basin. At Station HF-01, Unit-4's halogen torch stood upright on the dead console desk beside an empty duffel strap and six bolts lined up neatly by size.\n\n"
-		+ "Receiver dial remained locked at [b]148.42 MHz[/b]. Battery warm. Single click logged at 04:11."
-	) % [days, ptime, relays, bearings_str, clues, hatch_txt, calls, b_hits, sightings]
+	if _carrier_lock_route:
+		_debrief_rtl.text = (
+			"[color=#e8a84a][b]ENDING: SUBJECT 08 — BW-9 INFECTION CONFIRMED[/b][/color]\n\n"
+			+ "[b]DEBRIEF RECORD · HAMMER-1 (QUARANTINE HOLD)[/b]\n"
+			+ "• Days Survived: [b]%d[/b]  ·  Real Time: [b]%s[/b]\n" % [days, ptime]
+			+ "• Perimeter Relays Energized: [b]%d / 3[/b]%s\n" % [relays, bearings_str]
+			+ "• Alder-Vane Files: [b]%d[/b]  ·  Hatch Inspected: [b]%s[/b]\n" % [clues, hatch_txt]
+			+ "• 148.42 MHz Intercepts: [b]%d[/b]  ·  BW-9 Contacts: [b]%d[/b]\n\n" % [calls, b_hits]
+			+ "[i]Alder-Vane Bio-Screening Log, Oct 31, 1998:[/i]\n"
+			+ "Remote telemetry from Station HF-01 returned positive neural-mycelial load for Cpl. D. Vance. Evacuation denied. Specimen locked inside Sector 04 as Subject 08.\n\n"
+			+ "Two weeks later, Subject 08 began repeating Sgt. Miller's callsign cleanly across 148.42 MHz."
+		)
+	else:
+		_debrief_rtl.text = (
+			"[color=#f0ad38][b]ENDING: CONTAINMENT BREACHED — SITE 04 UNSEALED[/b][/color]\n\n"
+			+ "[b]DEBRIEF RECORD · HAMMER-1[/b]\n"
+			+ "• Days Survived: [b]%d[/b]  ·  Real Time: [b]%s[/b]\n" % [days, ptime]
+			+ "• Perimeter Relays Energized: [b]%d / 3[/b]%s\n" % [relays, bearings_str]
+			+ "• Alder-Vane Files: [b]%d[/b]  ·  Hatch Inspected: [b]%s[/b]\n" % [clues, hatch_txt]
+			+ "• 148.42 MHz Intercepts: [b]%d[/b]  ·  Vector Sightings: [b]%d[/b]\n\n" % [calls, sightings]
+			+ "[i]Pentagon After-Action File, Nov 02, 1998:[/i]\n"
+			+ "Transmitting telemetry from HF-01 tripped Kessler's sterilization abort window. By the time clean-up crews reached Highway 9, the Sub-Level 04 hatch stood folded backward into the rain.\n\n"
+			+ "Six pale figures were spotted crossing the river bridge south toward town. Zero bodies found."
+		)
 	debrief_opened.emit()
 
 
@@ -507,11 +651,31 @@ func _physics_process(delta: float) -> void:
 			_apply_next_beat()
 	elif stage == ClimaxStage.BLACKOUT_SILENCE:
 		_blackout_timer -= delta
-		_blackout_rect.color.a = clampf(1.0 - (_blackout_timer / 3.2), 0.0, 0.96)
+		var frac: float = clampf(1.0 - (_blackout_timer / maxf(0.1, _ending_fade_dur)), 0.0, 1.0)
+		_blackout_rect.color.a = frac * 0.96
+		if _ending_cam != null and _ending_cam.current:
+			_ending_cam.global_position = _ending_cam_start.lerp(_ending_cam_end, smoothstep(0.0, 1.0, frac))
+			if _ending_cam.global_position.distance_squared_to(_ending_cam_look) > 0.04:
+				_ending_cam.look_at(_ending_cam_look, Vector3.UP)
 		if _blackout_timer <= 0.0:
 			show_debrief_now()
+	elif stage == ClimaxStage.PURGE_FADE:
+		_blackout_timer -= delta
+		var frac_p: float = clampf(1.0 - (_blackout_timer / maxf(0.1, _ending_fade_dur)), 0.0, 1.0)
+		_blackout_rect.color.a = frac_p * 0.95
+		if _ending_cam != null and _ending_cam.current:
+			_ending_cam.global_position = _ending_cam_start.lerp(_ending_cam_end, smoothstep(0.0, 1.0, frac_p))
+			if _ending_cam.global_position.distance_squared_to(_ending_cam_look) > 0.04:
+				_ending_cam.look_at(_ending_cam_look, Vector3.UP)
+		if _blackout_timer <= 0.0:
+			show_purge_debrief_now()
 	elif stage == ClimaxStage.ESCAPE_FADE:
 		_blackout_timer -= delta
-		_blackout_rect.color.a = clampf(1.0 - (_blackout_timer / 2.4), 0.0, 0.95)
+		var frac_e: float = clampf(1.0 - (_blackout_timer / maxf(0.1, _ending_fade_dur)), 0.0, 1.0)
+		_blackout_rect.color.a = frac_e * 0.95
+		if _ending_cam != null and _ending_cam.current:
+			_ending_cam.global_position = _ending_cam_start.lerp(_ending_cam_end, smoothstep(0.0, 1.0, frac_e))
+			if _ending_cam.global_position.distance_squared_to(_ending_cam_look) > 0.04:
+				_ending_cam.look_at(_ending_cam_look, Vector3.UP)
 		if _blackout_timer <= 0.0:
 			show_escape_debrief_now()

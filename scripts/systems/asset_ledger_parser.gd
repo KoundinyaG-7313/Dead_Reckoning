@@ -12,7 +12,7 @@ static func build_credits_bbcode() -> String:
 	lines.append("[color=#b7bec7]Analog 1998 Pacific Northwest Backcountry Survival Horror[/color]\n")
 
 	lines.append("[color=#f0ad38][b]DESIGN, SYSTEMS & SCORE[/b][/color]")
-	lines.append("  • Protagonist & Tone: Forestry Unit-4 · 64 × 64 km Cascade Basin · 1:1 Real-Time Simulation")
+	lines.append("  • Protagonist & Tone: HAMMER-1 (Cpl. D. Vance) · 64 × 64 km Cascade Basin · 1:1 Real-Time Simulation")
 	lines.append("  • Music Score: Sourced CC0 Ambient & Horror Tracks (see assets/audio/CREDITS.txt)")
 	lines.append("  • Diegetic World Engine: Godot 4.8 Forward+ · Sky3D (MIT) · Planar Mirrors · Spatial Audio\n")
 

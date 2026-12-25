@@ -39,12 +39,14 @@ class EcgStrip extends Control:
 class CompassDial extends Control:
 	var needle_rad: float = 0.0
 	var glitch_amount: float = 0.0
+	var is_cracked: bool = false
 
 	func _draw() -> void:
 		var center := size * 0.5
 		var r: float = minf(size.x, size.y) * 0.44
-		draw_circle(center, r + 6.0, Color(0.05, 0.055, 0.06, 0.90))
-		draw_arc(center, r + 5.0, 0.0, TAU, 48, Color(0.54, 0.56, 0.58, 0.85), 2.0)
+		draw_circle(center, r + 6.0, Color(0.055, 0.05, 0.045, 0.90) if is_cracked else Color(0.05, 0.055, 0.06, 0.90))
+		var rim_col := Color(0.62, 0.50, 0.34, 0.85) if is_cracked else Color(0.54, 0.56, 0.58, 0.85)
+		draw_arc(center, r + 5.0, 0.0, TAU, 48, rim_col, 2.0)
 		draw_arc(center, r - 4.0, 0.0, TAU, 48, Color(0.28, 0.31, 0.34, 0.80), 1.0)
 		for i in range(36):
 			var ang: float = float(i) * TAU / 36.0 - PI * 0.5
@@ -54,9 +56,16 @@ class CompassDial extends Control:
 
 		var n_dir := Vector2(sin(needle_rad), -cos(needle_rad))
 		var perp := Vector2(-n_dir.y, n_dir.x)
-		draw_polygon(PackedVector2Array([center + n_dir * (r * 0.72), center + perp * 4.5, center - perp * 4.5]), PackedColorArray([Color(0.88, 0.24, 0.20)]))
+		var north_col := Color(0.82, 0.46, 0.18) if is_cracked else Color(0.88, 0.24, 0.20)
+		draw_polygon(PackedVector2Array([center + n_dir * (r * 0.72), center + perp * 4.5, center - perp * 4.5]), PackedColorArray([north_col]))
 		draw_polygon(PackedVector2Array([center - n_dir * (r * 0.64), center - perp * 4.0, center + perp * 4.0]), PackedColorArray([Color(0.82, 0.84, 0.86)]))
 		draw_circle(center, 4.0, Color(0.75, 0.72, 0.64))
+		if is_cracked:
+			var ck := Color(0.88, 0.90, 0.92, 0.26)
+			var c_hit := center + Vector2(r * 0.24, -r * 0.18)
+			draw_line(c_hit, center + Vector2(-r * 0.58, r * 0.42), ck, 1.2)
+			draw_line(c_hit, center + Vector2(r * 0.72, r * 0.12), ck, 1.0)
+			draw_line(c_hit, center + Vector2(-r * 0.14, -r * 0.82), ck, 1.0)
 		if glitch_amount > 0.25:
 			draw_arc(center, r + 1.0, needle_rad, needle_rad + glitch_amount * 2.4, 18, Color(0.92, 0.42, 0.18, 0.65), 2.2)
 

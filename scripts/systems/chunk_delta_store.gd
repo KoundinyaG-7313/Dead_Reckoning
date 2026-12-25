@@ -49,8 +49,8 @@ func _init(p_seed: int = 4041994, p_world_size: float = WorldBlueprint.WORLD_SIZ
 		"date": "SAT, OCT 24, 1998",
 		"time": "17:42",
 		"weather": "HEAVY RAIN",
-		"title": "DETOUR SHORTCUT CRASH — KM 0",
-		"body": "Watch crystal cracked at 17:42. Wooden detour barriers at Km 0 were smashed from the valley side outward before my van hit the downed line.\n\nDispatched solo on Work Order #98-412 to clear culvert grates. Radio broke open on 148.42 MHz after one dull click — voice claimed Highway 9 dropped past the North Switchback, never asked if I was hurt.\n\nNeed to grab the spilled clipboard, check bearings, get shelter heat running, and verify three valley relays toward Station HF-01."
+		"title": "KM 0 CRASH — BLACKWOOD PERIMETER",
+		"body": "Watch shattered at 17:42. Sgt. Miller didn't swerve for a downed tree — something pale and ten feet tall stepped straight into our high beams.\n\nCpl. Reyes, Spc. Chen, and Sgt. Miller are dead inside the wreck. Command sent HAMMER-1 here blind under a 'relay outage' cover order, yet the highway signs have been painted over with quarantine stencils and a wet smell of formaldehyde hangs in the pines.\n\nEmergency radio band 148.42 MHz is looping an automated containment alert from 'Site Blackwood.' Need to salvage the bay, reach the three perimeter relays, and find out what broke loose beneath Station HF-01 — or force my way past the north gate."
 	})
 
 

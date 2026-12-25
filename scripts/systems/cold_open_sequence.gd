@@ -283,18 +283,24 @@ func _build_scare_entity() -> void:
 	if parent_n == null:
 		_scare_entity.queue_free(); _scare_entity = null; return
 	parent_n.add_child(_scare_entity)
-	# Position 19m dead ahead of the truck's front bumper (-X in van space), grounded via raycast!
-	var world_ahead := _van_node.to_global(Vector3(-21.5, 0.0, 0.6))
+	# Keep creature inside Kilometer0_CrashSite's flat graded apron (guaranteed flat dy≈0 across all
+	# world seeds from -8m to -14m along the truck axis) so hills/crests never float or hide it.
+	var local_spot := Vector3(-13.5, 0.0, 0.45)
+	var base_global := _van_node.to_global(local_spot)
+	var ref_y: float = base_global.y
 	var ss := _van_node.get_world_3d().direct_space_state
 	if ss != null:
-		var q := PhysicsRayQueryParameters3D.create(world_ahead + Vector3(0.0, 8.0, 0.0), world_ahead - Vector3(0.0, 12.0, 0.0))
+		var q := PhysicsRayQueryParameters3D.create(base_global + Vector3(0.0, 1.2, 0.0), base_global - Vector3(0.0, 1.6, 0.0))
+		q.exclude = []
 		var hit := ss.intersect_ray(q)
 		if not hit.is_empty():
-			world_ahead.y = (hit["position"] as Vector3).y
-	_scare_entity.global_position = world_ahead
+			var hit_y: float = (hit["position"] as Vector3).y
+			base_global.y = clampf(hit_y, ref_y - 0.35, ref_y + 0.35)
+	_scare_entity.global_position = base_global
 	var face_target := _van_node.to_global(Vector3(-2.0, 0.0, 0.0))
-	face_target.y = world_ahead.y
-	_scare_entity.look_at(face_target, Vector3.UP)
+	face_target.y = base_global.y
+	if base_global.distance_squared_to(face_target) > 0.04:
+		_scare_entity.look_at(face_target, Vector3.UP)
 
 
 static func _make_rain_particles(cnt: int, extents: Vector3, vel: Vector3) -> GPUParticles3D:
@@ -449,10 +455,10 @@ func _process(delta: float) -> void:
 				# Looking FORWARD down the REAL headlights: motionless Woodland Being far ahead -> blink -> gone!
 				_fade_rect.color.a = 0.0
 				var cam_p := _van_node.to_global(Vector3(-2.6, 1.52, -2.05)) if _van_node != null else _crash_origin + Vector3(0.0, 1.5, 2.0)
-				var lk := _van_node.to_global(Vector3(-21.0, 1.45, 0.5)) if _van_node != null else _crash_origin + Vector3(0.0, 1.4, -20.0)
+				var lk := _van_node.to_global(Vector3(-14.0, 1.42, 0.45)) if _van_node != null else _crash_origin + Vector3(0.0, 1.4, -14.0)
 				_player.camera_pivot.global_position = cam_p
 				_player.camera_pivot.look_at(lk, Vector3.UP)
-				if _player.camera != null: _player.camera.fov = lerpf(42.0, 38.0, u)
+				if _player.camera != null: _player.camera.fov = lerpf(50.0, 46.0, u)
 				if _scare_entity != null and is_instance_valid(_scare_entity):
 					if raw_u >= 0.58 and raw_u < 0.72:
 						# Electrical stutter flicker -> entity vanishes on the dark beat!

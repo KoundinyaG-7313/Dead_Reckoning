@@ -8,24 +8,26 @@ const LOOPING_CLIPS: Array[String] = [
 	"crouch_idle", "crouch_walk"
 ]
 
+const PALM_MOUNT_LOCAL: Vector3 = Vector3(0.031, 0.096, 0.009)
+
 # Real sourced CC0 3D models already in assets/models/props_hd & props
 # rot_3p / rot_fp orient each prop naturally in the palm (3P) and viewmodel (FP)
 const HELD_MODEL_SPECS: Dictionary = {
-	"flashlight": {"path": "res://assets/models/props_hd/vintage_flashlight/vintage_flashlight.gltf", "size": 0.24, "rot_3p": Vector3(0.0, PI, 0.0), "rot_fp": Vector3(-0.04, PI + 0.04, 0.0), "off_3p": Vector3(0.0, 0.02, 0.04)},
-	"ration": {"path": "res://assets/models/props_hd/russian_food_cans_01/russian_food_cans_01.gltf", "size": 0.14, "rot_3p": Vector3(0.0, 0.4, 0.0), "rot_fp": Vector3(0.15, 0.5, 0.0), "off_3p": Vector3(0.0, 0.02, 0.02)},
-	"water": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.0, PI, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
-	"canteen": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.0, PI, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
-	"medkit": {"path": "res://assets/models/props_hd/medical_box/medical_box.gltf", "size": 0.22, "rot_3p": Vector3(0.0, 1.57, 0.0), "rot_fp": Vector3(0.15, 0.35, 0.0), "off_3p": Vector3(0.0, -0.02, 0.03)},
-	"compass": {"path": "res://assets/models/props_hd/seadogs_compass/seadogs_compass.gltf", "size": 0.11, "rot_3p": Vector3(0.25, 0.0, 0.0), "rot_fp": Vector3(0.55, 0.0, 0.0), "off_3p": Vector3(0.0, 0.03, 0.03)},
-	"radio": {"path": "res://assets/models/props_hd/vintage_radio_transceiver/vintage_radio_transceiver.gltf", "size": 0.20, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.12, -0.25, 0.0), "off_3p": Vector3(0.0, 0.03, 0.03)},
-	"knife": {"path": "res://assets/models/props_hd/fish_knife/fish_knife.gltf", "size": 0.24, "rot_3p": Vector3(0.0, 1.57, 0.0), "rot_fp": Vector3(0.25, -1.35, 0.15), "off_3p": Vector3(0.0, 0.02, 0.06)},
-	"tools": {"path": "res://assets/models/props_hd/adjustable_wrench/adjustable_wrench.gltf", "size": 0.25, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.35, 0.2, 0.1), "off_3p": Vector3(0.0, 0.02, 0.05)},
-	"mechanic_tools": {"path": "res://assets/models/props_hd/adjustable_wrench/adjustable_wrench.gltf", "size": 0.25, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.35, 0.2, 0.1), "off_3p": Vector3(0.0, 0.02, 0.05)},
-	"diesel": {"path": "res://assets/models/props_hd/metal_jerrycan_green/metal_jerrycan_green.gltf", "size": 0.30, "rot_3p": Vector3(0.0, 1.57, 0.0), "rot_fp": Vector3(0.05, 0.4, 0.0), "off_3p": Vector3(0.0, -0.06, 0.02)},
-	"battery": {"path": "res://assets/models/props/ammo_box/ammo_box.gltf", "size": 0.14, "rot_3p": Vector3(0.0, 0.0, 0.0), "rot_fp": Vector3(0.15, 0.3, 0.0), "off_3p": Vector3(0.0, 0.02, 0.02)},
-	"usgs_map": {"path": "res://assets/models/props_hd/clipboard/clipboard.gltf", "size": 0.24, "rot_3p": Vector3(0.35, 0.0, 0.0), "rot_fp": Vector3(0.50, 0.0, 0.0), "off_3p": Vector3(0.0, 0.03, 0.04)},
-	"logbook": {"path": "res://assets/models/props_hd/clipboard/clipboard.gltf", "size": 0.22, "rot_3p": Vector3(0.35, 0.0, 0.0), "rot_fp": Vector3(0.50, 0.0, 0.0), "off_3p": Vector3(0.0, 0.03, 0.04)},
-	"pistol": {"path": "res://assets/models/props_hd/service_pistol/service_pistol.gltf", "size": 0.24, "rot_3p": Vector3(0.45, -PI * 0.5, 0.15), "rot_fp": Vector3(0.02, PI * 0.5, 0.0), "off_3p": Vector3(-0.04, 0.04, 0.08)},
+	"flashlight": {"path": "res://assets/models/props_hd/vintage_flashlight/vintage_flashlight.gltf", "size": 0.24, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(-0.04, PI + 0.04, 0.0), "off_3p": Vector3(0.014, 0.036, -0.012)},
+	"ration": {"path": "res://assets/models/props_hd/russian_food_cans_01/russian_food_cans_01.gltf", "size": 0.14, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(0.15, 0.5, 0.0), "off_3p": Vector3(0.022, 0.024, 0.006)},
+	"water": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(0.0, PI, 0.0), "off_3p": Vector3(0.020, 0.032, -0.017)},
+	"canteen": {"path": "res://assets/models/props_hd/plastic_bottle_gallon/plastic_bottle_gallon.gltf", "size": 0.22, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(0.0, PI, 0.0), "off_3p": Vector3(0.020, 0.032, -0.017)},
+	"medkit": {"path": "res://assets/models/props_hd/medical_box/medical_box.gltf", "size": 0.22, "rot_3p": Vector3(1.102, -0.849, 1.575), "rot_fp": Vector3(0.15, 0.35, 0.0), "off_3p": Vector3(0.020, 0.053, -0.018)},
+	"compass": {"path": "res://assets/models/props_hd/seadogs_compass/seadogs_compass.gltf", "size": 0.11, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(0.55, 0.0, 0.0), "off_3p": Vector3(0.016, 0.027, 0.032)},
+	"radio": {"path": "res://assets/models/props_hd/vintage_radio_transceiver/vintage_radio_transceiver.gltf", "size": 0.18, "rot_3p": Vector3(0.002, -2.423, -2.673), "rot_fp": Vector3(0.12, -0.25, 0.0), "off_3p": Vector3(0.005, 0.049, -0.006)},
+	"knife": {"path": "res://assets/models/props_hd/fish_knife/fish_knife.gltf", "size": 0.24, "rot_3p": Vector3(0.002, -2.423, -1.102), "rot_fp": Vector3(0.25, -1.35, 0.15), "off_3p": Vector3(-0.046, 0.042, 0.040)},
+	"tools": {"path": "res://assets/models/props_hd/adjustable_wrench/adjustable_wrench.gltf", "size": 0.25, "rot_3p": Vector3(0.002, -2.423, -1.102), "rot_fp": Vector3(0.35, 0.2, 0.1), "off_3p": Vector3(-0.042, 0.038, 0.036)},
+	"mechanic_tools": {"path": "res://assets/models/props_hd/adjustable_wrench/adjustable_wrench.gltf", "size": 0.25, "rot_3p": Vector3(0.002, -2.423, -1.102), "rot_fp": Vector3(0.35, 0.2, 0.1), "off_3p": Vector3(-0.042, 0.038, 0.036)},
+	"diesel": {"path": "res://assets/models/props_hd/metal_jerrycan_green/metal_jerrycan_green.gltf", "size": 0.30, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(0.05, 0.4, 0.0), "off_3p": Vector3(0.037, 0.098, -0.033)},
+	"battery": {"path": "res://assets/models/props/ammo_box/ammo_box.gltf", "size": 0.14, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(0.15, 0.3, 0.0), "off_3p": Vector3(0.015, 0.040, -0.013)},
+	"usgs_map": {"path": "res://assets/models/props_hd/clipboard/clipboard.gltf", "size": 0.24, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(0.50, 0.0, 0.0), "off_3p": Vector3(0.008, 0.022, 0.024)},
+	"logbook": {"path": "res://assets/models/props_hd/clipboard/clipboard.gltf", "size": 0.22, "rot_3p": Vector3(-0.469, -0.854, 3.139), "rot_fp": Vector3(0.50, 0.0, 0.0), "off_3p": Vector3(0.008, 0.022, 0.024)},
+	"pistol": {"path": "res://assets/models/props_hd/service_pistol/service_pistol.gltf", "size": 0.24, "rot_3p": Vector3(-0.002, 0.718, 2.673), "rot_fp": Vector3(0.02, PI * 0.5, 0.0), "off_3p": Vector3(-0.058, 0.025, 0.050)},
 	"rifle": {"path": "res://assets/models/props_hd/bolt_action_rifle_7_62/bolt_action_rifle_7_62.gltf", "size": 0.96, "rot_3p": Vector3(-0.22, PI * 0.5, -0.35), "rot_fp": Vector3(0.02, PI * 0.5, 0.0), "off_3p": Vector3(-0.10, 0.10, 0.20)},
 }
 
@@ -39,12 +41,15 @@ var _rucksack_mesh: Node3D
 var _duffel_mesh: Node3D
 var _duffel_anchor: Node3D
 var _duffel_sway_phase: float = 0.0
+var _has_duffel_visual: bool = false
 var _hand_item_mount: Node3D
 var _back_rifle_mount: Node3D
 var _hair_meshes: Array[MeshInstance3D] = []
 var _head_bone_idx: int = -1
 var _neck_bone_idx: int = -1
 var _upperarm_r_idx: int = -1
+var _upperarm_l_idx: int = -1
+var _left_finger_bones: Array[Dictionary] = []
 
 var _current_clip: String = ""
 var _idle_variation_timer: float = 0.0
@@ -80,30 +85,29 @@ func _process(delta: float) -> void:
 			skeleton.set_bone_pose_scale(_head_bone_idx, Vector3(0.001, 0.001, 0.001))
 			if _neck_bone_idx >= 0:
 				skeleton.set_bone_pose_scale(_neck_bone_idx, Vector3(0.62, 0.22, 0.62))
+			# Hide both TP arms whenever FP viewmodel owns hands OR while sprinting so arms never swing across the lens
+			var hide_tp_arms: bool = (_held_item_id != "") or _is_sprinting_visual
+			var arm_sc: Vector3 = Vector3(0.001, 0.001, 0.001) if hide_tp_arms else Vector3.ONE
 			if _upperarm_r_idx >= 0:
-				var hide_body_r: bool = (_held_item_id != "") and (_duffel_mesh == null or not _duffel_mesh.visible)
-				skeleton.set_bone_pose_scale(_upperarm_r_idx, Vector3(0.001, 0.001, 0.001) if hide_body_r else Vector3.ONE)
+				skeleton.set_bone_pose_scale(_upperarm_r_idx, arm_sc)
+			if _upperarm_l_idx >= 0:
+				skeleton.set_bone_pose_scale(_upperarm_l_idx, arm_sc)
 		else:
 			skeleton.set_bone_pose_scale(_head_bone_idx, Vector3.ONE)
 			if _neck_bone_idx >= 0:
 				skeleton.set_bone_pose_scale(_neck_bone_idx, Vector3.ONE)
 			if _upperarm_r_idx >= 0:
 				skeleton.set_bone_pose_scale(_upperarm_r_idx, Vector3.ONE)
+			if _upperarm_l_idx >= 0:
+				skeleton.set_bone_pose_scale(_upperarm_l_idx, Vector3.ONE)
 	var spd_norm: float = clampf(_move_speed_visual / 4.5, 0.0, 1.25)
 	if _move_speed_visual > 0.2:
 		_loco_phase += delta * (11.2 if _is_sprinting_visual else (5.2 if _crouch_visual > 0.5 else 7.4)) * maxf(0.65, spd_norm)
 	else:
 		_loco_phase += delta * 1.4
-	if _duffel_mesh != null and _duffel_anchor != null and _duffel_mesh.visible:
-		var hand_gp: Vector3 = _duffel_anchor.global_position
-		var body_y: float = global_rotation.y
-		var amp_p: float = 0.015 if _move_speed_visual <= 0.2 else (0.28 if _is_sprinting_visual else 0.14)
-		var amp_r: float = 0.008 if _move_speed_visual <= 0.2 else (0.14 if _is_sprinting_visual else 0.06)
-		var sway_p: float = sin(_loco_phase) * amp_p
-		var sway_r: float = cos(_loco_phase * 0.5) * amp_r
-		var bob_y: float = absf(sin(_loco_phase)) * (0.045 if _is_sprinting_visual else (0.020 if _move_speed_visual > 0.2 else 0.004))
-		_duffel_mesh.global_position = hand_gp + Vector3(0.0, -0.02 + bob_y, 0.0)
-		_duffel_mesh.global_rotation = Vector3(sway_p, body_y, sway_r)
+	if _duffel_mesh != null and _duffel_anchor != null:
+		var show_duffel: bool = _has_duffel_visual and not (_is_first_person and (_held_item_id != "" or _is_sprinting_visual))
+		_duffel_mesh.visible = show_duffel
 	if _rucksack_mesh != null and _rucksack_mesh.visible:
 		var r_bob: float = absf(sin(_loco_phase)) * (0.032 if _is_sprinting_visual else (0.014 if _move_speed_visual > 0.2 else 0.002))
 		var r_tilt: float = sin(_loco_phase * 0.5) * (0.065 if _is_sprinting_visual else (0.032 if _move_speed_visual > 0.2 else 0.004))
@@ -114,6 +118,13 @@ func _process(delta: float) -> void:
 		_hand_item_mount.rotation = Vector3(h_sway, 0.0, h_sway * 0.4)
 	elif _hand_item_mount != null:
 		_hand_item_mount.rotation = _hand_item_mount.rotation.lerp(Vector3.ZERO, minf(1.0, delta * 8.0))
+	if skeleton != null and not _is_first_person and _held_item_id != "" and _held_item_id != "rifle":
+		var grip_w: float = 0.28 if (_held_item_id == "compass" or _held_item_id == "usgs_map" or _held_item_id == "logbook") else 1.0
+		for fb in _left_finger_bones:
+			var bidx: int = int(fb["idx"])
+			var rest_q: Quaternion = fb["rest_q"]
+			var curl_q: Quaternion = Quaternion(fb["axis"] as Vector3, float(fb["angle"]) * grip_w)
+			skeleton.set_bone_pose_rotation(bidx, rest_q * curl_q)
 	if _shoulder_torch_node != null and is_instance_valid(_shoulder_torch_node):
 		# Only ONE flashlight exists on the player: clipped to the shoulder harness ONLY when not held in hand
 		_shoulder_torch_node.visible = (not _is_first_person) and (_held_item_id != "flashlight")
@@ -178,8 +189,37 @@ func _assemble_character() -> void:
 	_attach_bag_mounts()
 	_attach_gear_visual_sockets()
 	_attach_hand_item_socket()
+	if not skeleton.skeleton_updated.is_connected(_on_skeleton_updated):
+		skeleton.skeleton_updated.connect(_on_skeleton_updated)
 
 	play_locomotion(0.0, true, false, false, 0.0, false)
+
+
+func _on_skeleton_updated() -> void:
+	if skeleton == null:
+		return
+	var show_duffel: bool = _has_duffel_visual and _duffel_mesh != null and _duffel_anchor != null and not (_is_first_person and (_held_item_id != "" or _is_sprinting_visual))
+	if not show_duffel:
+		return
+	# Dampen right-arm sprint pump so heavy duffel stays down beside the hip instead of swinging up to the chest
+	if _move_speed_visual > 0.2 and not _is_first_person:
+		var damp_w: float = 0.78 if _is_sprinting_visual else 0.56
+		var slight_swing: float = sin(_loco_phase) * (0.10 if _is_sprinting_visual else 0.05)
+		for bname in ["upperarm_r", "lowerarm_r", "hand_r"]:
+			var bi: int = skeleton.find_bone(bname)
+			if bi >= 0:
+				var rq: Quaternion = skeleton.get_bone_rest(bi).basis.get_rotation_quaternion()
+				var cur_q: Quaternion = skeleton.get_bone_pose_rotation(bi)
+				var tgt_q: Quaternion = rq * Quaternion.from_euler(Vector3(slight_swing if bname == "upperarm_r" else 0.0, 0.0, 0.0))
+				skeleton.set_bone_pose_rotation(bi, cur_q.slerp(tgt_q, damp_w))
+	# Apply gravity-aligned duffel rotation AFTER bone transforms evaluate so BoneAttachment3D never flips the bag upright
+	var body_y: float = global_rotation.y
+	var amp_p: float = 0.015 if _move_speed_visual <= 0.2 else (0.16 if _is_sprinting_visual else 0.08)
+	var amp_r: float = 0.008 if _move_speed_visual <= 0.2 else (0.09 if _is_sprinting_visual else 0.04)
+	var sway_p: float = sin(_loco_phase) * amp_p
+	var sway_r: float = cos(_loco_phase * 0.5) * amp_r
+	_duffel_mesh.position = Vector3.ZERO
+	_duffel_mesh.global_rotation = Vector3(sway_p, body_y, sway_r)
 
 
 func _find_head_bones() -> void:
@@ -205,6 +245,28 @@ func _find_head_bones() -> void:
 		if ridx >= 0:
 			_upperarm_r_idx = ridx
 			break
+	for lname in ["upperarm_l", "LeftArm", "mixamorig_LeftArm"]:
+		var lidx: int = skeleton.find_bone(lname)
+		if lidx >= 0:
+			_upperarm_l_idx = lidx
+			break
+	_left_finger_bones.clear()
+	var finger_specs: Array = [
+		["index_01_l", Vector3.RIGHT, 0.62], ["index_02_l", Vector3.RIGHT, 0.78], ["index_03_l", Vector3.RIGHT, 0.55],
+		["middle_01_l", Vector3.RIGHT, 0.66], ["middle_02_l", Vector3.RIGHT, 0.82], ["middle_03_l", Vector3.RIGHT, 0.58],
+		["ring_01_l", Vector3.RIGHT, 0.70], ["ring_02_l", Vector3.RIGHT, 0.84], ["ring_03_l", Vector3.RIGHT, 0.58],
+		["pinky_01_l", Vector3.RIGHT, 0.72], ["pinky_02_l", Vector3.RIGHT, 0.82], ["pinky_03_l", Vector3.RIGHT, 0.56],
+		["thumb_01_l", Vector3.RIGHT, 0.52], ["thumb_02_l", Vector3.RIGHT, 0.44],
+	]
+	for fs in finger_specs:
+		var fidx: int = skeleton.find_bone(String(fs[0]))
+		if fidx >= 0:
+			_left_finger_bones.append({
+				"idx": fidx,
+				"axis": fs[1],
+				"angle": float(fs[2]),
+				"rest_q": skeleton.get_bone_rest(fidx).basis.get_rotation_quaternion(),
+			})
 
 
 func set_first_person_mode(enabled: bool) -> void:
@@ -221,9 +283,12 @@ func set_first_person_mode(enabled: bool) -> void:
 		skeleton.set_bone_pose_scale(_head_bone_idx, Vector3(0.001, 0.001, 0.001) if enabled else Vector3.ONE)
 	if skeleton != null and _neck_bone_idx >= 0:
 		skeleton.set_bone_pose_scale(_neck_bone_idx, Vector3(0.62, 0.22, 0.62) if enabled else Vector3.ONE)
+	var hide_tp_arms: bool = enabled and ((_held_item_id != "") or _is_sprinting_visual)
+	var arm_sc: Vector3 = Vector3(0.001, 0.001, 0.001) if hide_tp_arms else Vector3.ONE
 	if skeleton != null and _upperarm_r_idx >= 0:
-		var hide_body_r: bool = enabled and (_held_item_id != "") and (_duffel_mesh == null or not _duffel_mesh.visible)
-		skeleton.set_bone_pose_scale(_upperarm_r_idx, Vector3(0.001, 0.001, 0.001) if hide_body_r else Vector3.ONE)
+		skeleton.set_bone_pose_scale(_upperarm_r_idx, arm_sc)
+	if skeleton != null and _upperarm_l_idx >= 0:
+		skeleton.set_bone_pose_scale(_upperarm_l_idx, arm_sc)
 	if _headgear_mesh != null and is_instance_valid(_headgear_mesh):
 		_headgear_mesh.visible = (not enabled) and bool(_headgear_mesh.get_meta("has_hat", false))
 
@@ -241,7 +306,7 @@ func clear_held_item() -> void:
 			_back_rifle_mount.remove_child(ch)
 			ch.queue_free()
 		_back_rifle_mount.visible = false
-	_hand_item_mount.position = Vector3(-0.025, 0.095, 0.035)
+	_hand_item_mount.position = PALM_MOUNT_LOCAL
 	_hand_item_mount.rotation = Vector3.ZERO
 
 
@@ -339,6 +404,20 @@ static func build_held_item_mesh(item_id: String, for_first_person: bool = false
 	if item_id == "flashlight" and for_first_person:
 		for sub_n in inst.find_children("*", "Node", true, false):
 			if String(sub_n.name).to_lower().contains("clip"):
+				if sub_n.get_parent() != null:
+					sub_n.get_parent().remove_child(sub_n)
+				sub_n.free()
+	if item_id == "ration" and not for_first_person:
+		for sub_n in inst.find_children("*", "Node", true, false):
+			var sn := String(sub_n.name).to_lower()
+			if sn.contains("can_fish") or sn.contains("can_cond"):
+				if sub_n.get_parent() != null:
+					sub_n.get_parent().remove_child(sub_n)
+				sub_n.free()
+	if item_id == "radio" and not for_first_person:
+		for sub_n in inst.find_children("*", "Node", true, false):
+			var sn := String(sub_n.name).to_lower()
+			if sn.contains("cable") or sn.contains("morse") or sn.contains("microphone") or sn.contains("speaker") or sn.contains("plug") or sn.contains("antenna"):
 				if sub_n.get_parent() != null:
 					sub_n.get_parent().remove_child(sub_n)
 				sub_n.free()
@@ -458,7 +537,7 @@ func _attach_hand_item_socket() -> void:
 
 	_hand_item_mount = Node3D.new()
 	_hand_item_mount.name = "HeldItemMount"
-	_hand_item_mount.position = Vector3(-0.025, 0.095, 0.035)
+	_hand_item_mount.position = PALM_MOUNT_LOCAL
 	attach.add_child(_hand_item_mount)
 
 
@@ -768,22 +847,21 @@ func _attach_chest_flashlight_socket() -> void:
 	cradle.position = Vector3(0.0, 0.0, 0.004)
 	torch_root.add_child(cradle)
 
-	# Single-flashlight rule: mount the exact same clip-on USFS signal_flashlight.gltf upright
-	# with its built-in rear wire clip seated flush against the shoulder strap bracket!
+	# Single-flashlight rule: mount the same box lantern scaled to shoulder-cradle proportions
+	# with its rear housing seated flush against the strap clamp and lens aimed forward (+Z).
 	_chest_torch_lens_mat = ForestMaterials.build_emissive_material(Color(1.0, 0.94, 0.82), 4.2).duplicate() as StandardMaterial3D
-	var tps: PackedScene = ResourceLoader.load("res://assets/models/props_hd/signal_flashlight/signal_flashlight.gltf") as PackedScene
+	var tps: PackedScene = ResourceLoader.load("res://assets/models/props_hd/vintage_flashlight/vintage_flashlight.gltf") as PackedScene
 	if tps != null:
 		var stowed_torch: Node3D = tps.instantiate() as Node3D
-		stowed_torch.name = "StowedSignalTorch"
-		# Bottom sits at y=0, clip at z=-0.020, lens at z=+0.020 pointing straight forward (+Z model)
-		stowed_torch.position = Vector3(0.0, -0.055, 0.028)
-		stowed_torch.scale = Vector3.ONE * 0.88
+		stowed_torch.name = "StowedFieldLantern"
+		stowed_torch.position = Vector3(0.0, -0.024, 0.064)
+		stowed_torch.scale = Vector3.ONE * 0.36
 		apply_torch_lens_material(stowed_torch, _chest_torch_lens_mat)
 		torch_root.add_child(stowed_torch)
 
 	_shoulder_lens_anchor = Node3D.new()
 	_shoulder_lens_anchor.name = "ShoulderLensOrigin"
-	_shoulder_lens_anchor.position = Vector3(0.0, -0.018, 0.055)
+	_shoulder_lens_anchor.position = Vector3(0.0, 0.014, 0.120)
 	torch_root.add_child(_shoulder_lens_anchor)
 
 	# Store torch_root visibility node via bone-attachment lookup cleanly
@@ -859,22 +937,31 @@ func _attach_bag_mounts() -> void:
 		_duffel_anchor.position = Vector3(0.02, 0.02, 0.0)
 		hand_attach.add_child(_duffel_anchor)
 
-		# Detailed strapped canvas holdall hanging upright beneath right palm (world-aligned in _process)
+		# Parent directly under DuffelAnchor so hand position never lags 1 frame behind sprint velocity
 		_duffel_mesh = Node3D.new()
 		_duffel_mesh.name = "HeldDuffelBag"
-		_duffel_mesh.top_level = true
-		add_child(_duffel_mesh)
+		_duffel_anchor.add_child(_duffel_mesh)
 
 		var d_mat := StandardMaterial3D.new()
 		d_mat.albedo_texture = leather_tex
 		d_mat.albedo_color = Color(0.24, 0.27, 0.20, 1.0)
-		d_mat.roughness = 0.84
+		d_mat.roughness = 0.88
+		var d_nor := ResourceLoader.load("res://assets/textures/rough_linen/rough_linen_nor_gl.png") as Texture2D
+		if d_nor != null:
+			d_mat.normal_enabled = true
+			d_mat.normal_texture = d_nor
+			d_mat.normal_scale = 0.85
+			d_mat.uv1_scale = Vector3(3.0, 3.0, 3.0)
 		var d_trim := StandardMaterial3D.new()
 		d_trim.albedo_color = Color(0.11, 0.09, 0.08, 1.0)
 		d_trim.roughness = 0.72
+		var d_brass := StandardMaterial3D.new()
+		d_brass.albedo_color = Color(0.62, 0.48, 0.22, 1.0)
+		d_brass.metallic = 0.82
+		d_brass.roughness = 0.34
 
 		var d_body := MeshInstance3D.new()
-		var dcm := CapsuleMesh.new(); dcm.radius = 0.088; dcm.height = 0.44; dcm.radial_segments = 14
+		var dcm := CylinderMesh.new(); dcm.top_radius = 0.086; dcm.bottom_radius = 0.086; dcm.height = 0.36; dcm.radial_segments = 16
 		d_body.mesh = dcm
 		d_body.rotation.x = PI * 0.5
 		d_body.position = Vector3(0.05, -0.17, 0.0)
@@ -882,9 +969,33 @@ func _attach_bag_mounts() -> void:
 		d_body.material_override = d_mat
 		_duffel_mesh.add_child(d_body)
 
+		for ez in [-0.18, 0.18]:
+			var cap := MeshInstance3D.new()
+			var ecm := SphereMesh.new(); ecm.radius = 0.086; ecm.height = 0.09; ecm.radial_segments = 16; ecm.rings = 8
+			cap.mesh = ecm
+			cap.rotation.x = PI * 0.5
+			cap.position = Vector3(0.05, -0.17, ez)
+			cap.scale = Vector3(0.92, 0.55, 0.96)
+			cap.material_override = d_trim
+			_duffel_mesh.add_child(cap)
+
+		var zip_strip := MeshInstance3D.new()
+		var zbm := BoxMesh.new(); zbm.size = Vector3(0.014, 0.008, 0.34)
+		zip_strip.mesh = zbm
+		zip_strip.position = Vector3(0.05, -0.087, 0.0)
+		zip_strip.material_override = d_brass
+		_duffel_mesh.add_child(zip_strip)
+
+		var pocket := MeshInstance3D.new()
+		var pbm := BoxMesh.new(); pbm.size = Vector3(0.024, 0.085, 0.16)
+		pocket.mesh = pbm
+		pocket.position = Vector3(0.128, -0.175, 0.0)
+		pocket.material_override = d_mat
+		_duffel_mesh.add_child(pocket)
+
 		for sz in [-0.11, 0.11]:
 			var cinch := MeshInstance3D.new()
-			var c_mesh := CylinderMesh.new(); c_mesh.top_radius = 0.091; c_mesh.bottom_radius = 0.091; c_mesh.height = 0.026; c_mesh.radial_segments = 14
+			var c_mesh := CylinderMesh.new(); c_mesh.top_radius = 0.091; c_mesh.bottom_radius = 0.091; c_mesh.height = 0.026; c_mesh.radial_segments = 16
 			cinch.mesh = c_mesh
 			cinch.rotation.x = PI * 0.5
 			cinch.position = Vector3(0.05, -0.17, sz)
@@ -909,10 +1020,11 @@ func _attach_bag_mounts() -> void:
 
 
 func set_bag_visuals(has_ruck: bool, has_duffel: bool) -> void:
+	_has_duffel_visual = has_duffel
 	if _rucksack_mesh != null:
 		_rucksack_mesh.visible = has_ruck
 	if _duffel_mesh != null:
-		_duffel_mesh.visible = has_duffel
+		_duffel_mesh.visible = has_duffel and not (_is_first_person and (_held_item_id != "" or _is_sprinting_visual))
 
 
 func _apply_nocturnal_material_tuning(skel: Skeleton3D) -> void:
@@ -980,43 +1092,77 @@ func _attach_gear_visual_sockets() -> void:
 		ba_h.name = "HeadgearMount"
 		ba_h.bone_idx = head_idx
 		skeleton.add_child(ba_h)
-		# Tailored 1998 wool watch-cap fitted strictly to measured skull bounds (half_x=0.071, crown_y=1.659)
+		# Sculpted low-profile ribbed knit watch-cap fitted strictly to measured head skull bounds:
+		# head-bone local skull: half_x=0.071, half_z=0.096 (ctr_z=+0.004), crown_y=+0.145
 		var hat_root := Node3D.new()
 		hat_root.name = "WatchCapRoot"
-		hat_root.position = Vector3(0.0, 0.112, 0.004)
-		hat_root.rotation = Vector3(-0.08, 0.0, 0.0)
+		hat_root.position = Vector3(0.0, 0.068, 0.002)
+		hat_root.rotation = Vector3(-0.10, 0.0, 0.0)
+		hat_root.scale = Vector3(0.91, 1.02, 0.93)
 		hat_root.set_meta("has_hat", true)
 		hat_root.visible = not _is_first_person
 		ba_h.add_child(hat_root)
 
 		var cmat := StandardMaterial3D.new()
-		cmat.albedo_color = Color(0.22, 0.24, 0.20, 1.0)
-		cmat.roughness = 0.92
+		cmat.albedo_color = Color(0.18, 0.20, 0.16, 1.0)
+		cmat.roughness = 0.96
+		cmat.metallic = 0.0
+		cmat.metallic_specular = 0.06
+		cmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# Subtle vertical knit ribbing texture so close-ups read as wool instead of plastic/rubber
+		var rimg := Image.create(64, 16, false, Image.FORMAT_RGBA8)
+		for rx in range(64):
+			var wv: float = 0.5 + 0.5 * cos(float(rx) * TAU * 20.0 / 64.0)
+			var shade: float = lerpf(0.76, 1.0, wv)
+			for ry in range(16):
+				rimg.set_pixel(rx, ry, Color(shade, shade, shade, 1.0))
+		cmat.albedo_texture = ImageTexture.create_from_image(rimg)
 		_headgear_mat = cmat
 
-		var crown := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.078
-		sm.height = 0.112
-		sm.radial_segments = 18
-		sm.rings = 12
-		crown.mesh = sm
-		crown.position = Vector3(0.0, 0.018, 0.0)
-		crown.scale = Vector3(0.96, 1.02, 1.15)
-		crown.material_override = cmat
-		hat_root.add_child(crown)
-
-		var cuff := MeshInstance3D.new()
-		var cm_b := CylinderMesh.new()
-		cm_b.top_radius = 0.079
-		cm_b.bottom_radius = 0.081
-		cm_b.height = 0.036
-		cm_b.radial_segments = 18
-		cuff.mesh = cm_b
-		cuff.position = Vector3(0.0, -0.008, 0.002)
-		cuff.scale = Vector3(0.98, 1.00, 1.17)
-		cuff.material_override = cmat
-		hat_root.add_child(cuff)
+		# Profile rings: [y_offset, rx, rz] — encloses hair_short04 smoothly with cuffed brim & crease
+		var rings: Array = [
+			[0.000, 0.082, 0.106],
+			[0.006, 0.090, 0.115],
+			[0.017, 0.092, 0.117],
+			[0.029, 0.090, 0.115],
+			[0.034, 0.085, 0.109], # cuff fold crease
+			[0.040, 0.087, 0.111],
+			[0.052, 0.083, 0.106],
+			[0.064, 0.072, 0.091],
+			[0.074, 0.050, 0.064],
+			[0.081, 0.022, 0.028],
+			[0.084, 0.001, 0.001],
+		]
+		var segs: int = 28
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for ri in range(rings.size() - 1):
+			var r0: Array = rings[ri]
+			var r1: Array = rings[ri + 1]
+			var v0: float = float(ri) / float(rings.size() - 1)
+			var v1: float = float(ri + 1) / float(rings.size() - 1)
+			for si in range(segs):
+				var a0: float = TAU * float(si) / float(segs)
+				var a1: float = TAU * float(si + 1) / float(segs)
+				var u0: float = float(si) / float(segs)
+				var u1: float = float(si + 1) / float(segs)
+				var p00 := Vector3(cos(a0) * float(r0[1]), float(r0[0]), sin(a0) * float(r0[2]))
+				var p10 := Vector3(cos(a1) * float(r0[1]), float(r0[0]), sin(a1) * float(r0[2]))
+				var p01 := Vector3(cos(a0) * float(r1[1]), float(r1[0]), sin(a0) * float(r1[2]))
+				var p11 := Vector3(cos(a1) * float(r1[1]), float(r1[0]), sin(a1) * float(r1[2]))
+				# Outward-facing CCW winding in Godot
+				st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+				st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+				st.set_uv(Vector2(u0, v1)); st.add_vertex(p01)
+				st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+				st.set_uv(Vector2(u1, v0)); st.add_vertex(p10)
+				st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+		st.generate_normals()
+		var cap_mi := MeshInstance3D.new()
+		cap_mi.name = "SculptedWatchCap"
+		cap_mi.mesh = st.commit()
+		cap_mi.material_override = cmat
+		hat_root.add_child(cap_mi)
 
 		_headgear_mesh = hat_root
 

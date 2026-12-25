@@ -53,6 +53,12 @@ static func build(root: Node3D, site: Dictionary, sampler: TerrainSampler, asset
 		var top_r := LandmarkGeometry.make_box(Vector3(0.14, 0.12, br_l), mat_rail)
 		top_r.position = Vector3(side_x, 0.96, 0.0)
 		root.add_child(top_r)
+		var mid_r := LandmarkGeometry.make_box(Vector3(0.10, 0.08, br_l), mat_rail)
+		mid_r.position = Vector3(side_x, 0.50, 0.0)
+		root.add_child(mid_r)
+		var curb := LandmarkGeometry.make_box(Vector3(0.22, 0.18, br_l + 0.2), assets.mat_creosote)
+		curb.position = Vector3(side_x, 0.09, 0.0)
+		root.add_child(curb)
 		LandmarkCollision.attach_box_col(root, Vector3(side_x, 0.52, 0.0), Vector3(0.24, 1.05, br_l), Vector3.ZERO)
 
 		var step_z: float = br_l * 0.35

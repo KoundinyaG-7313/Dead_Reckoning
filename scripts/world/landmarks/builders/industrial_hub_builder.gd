@@ -88,4 +88,5 @@ static func build(root: Node3D, site: Dictionary, assets: CascadeAssetBank, flic
 	LandmarkCollision.tag_interactable(root, Vector3(-2.6, 0.16, -2.5), Vector3(0.55, 0.35, 0.55), "pickup", "Loot Hub Rations", {"pickup_id": "hub_rat_%d" % h_sid, "loot_kind": "ration"})
 	ClothingCacheBuilder.spawn_clothing_cache(root, Vector3(4.2, 0.0, -1.6), "hub_gear_a_%d" % h_sid, LandmarkLootTables.pick_gear(LandmarkLootTables.CAMP_GEAR_POOL, h_sid * 5 + 3), assets, 0.7)
 	ClothingCacheBuilder.spawn_clothing_cache(root, Vector3(-4.1, 0.0, 1.1), "hub_gear_b_%d" % h_sid, LandmarkLootTables.pick_gear(LandmarkLootTables.CAMP_GEAR_POOL, h_sid * 13 + 6), assets, -0.5)
+	EnvironmentalDressing.dress_structure_skirt(root, Vector2(8.6, 7.8), h_sid * 43 + 9, 3)
 	ClothingCacheBuilder.spawn_clothing_cache(root, Vector3(1.2, 0.0, 3.8), "hub_rep_%d" % h_sid, "repair_kit", assets, 0.1)

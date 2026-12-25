@@ -228,7 +228,21 @@ func _build_corridor_meshes() -> void:
 
 	var wbeam := BoxMesh.new()
 	wbeam.size = Vector3(0.08, 0.30, 4.2)
-	wbeam.material = ForestMaterials.build_dark_metal_material(Color(0.46, 0.48, 0.50), 0.42, 0.88)
+	var gr_mat := StandardMaterial3D.new()
+	gr_mat.albedo_color = Color(0.54, 0.57, 0.59)
+	gr_mat.metallic = 0.72
+	gr_mat.roughness = 0.44
+	gr_mat.rim_enabled = true
+	gr_mat.rim = 0.28
+	var gr_norm := ResourceLoader.load("res://assets/textures/blue_metal_plate/blue_metal_plate_nor_gl.png") as Texture2D
+	var gr_rgh := ResourceLoader.load("res://assets/textures/blue_metal_plate/blue_metal_plate_Rough.png") as Texture2D
+	if gr_norm != null:
+		gr_mat.normal_enabled = true; gr_mat.normal_texture = gr_norm; gr_mat.normal_scale = 0.72
+	if gr_rgh != null:
+		gr_mat.roughness_texture = gr_rgh
+	gr_mat.uv1_triplanar = true
+	gr_mat.uv1_scale = Vector3(0.65, 0.65, 0.65)
+	wbeam.material = gr_mat
 	buckets["hw_guardrail"] = [wbeam] as Array[Mesh]
 
 	# High-poly 2K modular_electricity_poles variants (preset_02 std pole & preset_03 transformer pole)

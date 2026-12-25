@@ -607,54 +607,87 @@ func _route_networks() -> void:
 
 
 func _place_corridor_discoveries() -> void:
-	# Post-routing pass: populate highways, logging trails, rail spurs & wilderness between major hubs
+	# Post-routing pass: densely populate the 64x64km routes and wilderness so long hikes
+	# stay tense and descriptively guided by trails, mileposts, fallen patrols, logs & notes.
 	var veh_subs_road: Array[String] = ["forestry_pickup", "station_wagon", "log_truck", "patrol_sedan"]
 	var bar_subs: Array[String] = ["smashed_gate", "jersey_chicane", "fallen_pole", "washout_detour"]
-	var iso_subs: Array[String] = ["survey_cairn", "collapsed_shed", "tree_stand", "spring_pump", "dropped_pack", "burned_radio_crate"]
+	var crumb_subs: Array[String] = ["trail_cairn", "milepost_sign", "fallen_patrol", "log_pile_marker", "road_flare_remnant"]
+	var iso_subs: Array[String] = [
+		"survey_cairn", "collapsed_shed", "tree_stand", "spring_pump", "dropped_pack", "burned_radio_crate",
+		"trail_cairn", "fallen_patrol", "log_pile_marker", "milepost_sign", "road_flare_remnant",
+	]
+
+	var guide_targets: Array[Vector2] = []
+	for st in structures:
+		var k: int = int(st.get("kind", -1))
+		if k in [StructureKind.RELAY_TOWER, StructureKind.INDUSTRIAL_HUB, StructureKind.RANGER_OUTPOST, StructureKind.QUARANTINE_GATE, StructureKind.FINALE_CACHE]:
+			var sp: Vector3 = st["pos"]
+			guide_targets.append(Vector2(sp.x, sp.z))
 
 	var veh_placed: int = 0
 	var bar_placed: int = 0
+	var crumb_placed: int = 0
 
-	# 1. Abandoned Vehicles (up to 140) & Road Barricades (up to 60) snapped to routes
+	# 1. Abandoned Vehicles (220), Barricades (120), and Guiding Route Breadcrumbs (360)
 	for r in routes:
 		var rkind: int = int(r["kind"])
-		if rkind == RouteKind.POWER_LINE:
-			continue
 		var pts: Array = r["points"]
 		if pts.size() < 4:
 			continue
 		var hw: float = float(r["half_width"])
-		for i in range(2, pts.size() - 2, 3):
+		var step_i: int = 2 if rkind != RouteKind.POWER_LINE else 1
+		for i in range(1, pts.size() - 1, step_i):
 			var p0: Vector2 = pts[i]
 			var p1: Vector2 = pts[i + 1]
 			var seg_v: Vector2 = p1 - p0
-			if seg_v.length_squared() < 100.0:
+			if seg_v.length_squared() < 64.0:
 				continue
 			var dir: Vector2 = seg_v.normalized()
 			var perp := Vector2(-dir.y, dir.x)
 			var mid: Vector2 = (p0 + p1) * 0.5
 
-			if veh_placed < 140 and _rng.randf() < (0.28 if rkind == RouteKind.HIGHWAY_PAVED else 0.16):
+			if rkind != RouteKind.POWER_LINE and veh_placed < 220 and _rng.randf() < (0.34 if rkind == RouteKind.HIGHWAY_PAVED else 0.22):
 				var side: float = -1.0 if _rng.randf() < 0.5 else 1.0
 				var pos2: Vector2 = mid + perp * (side * (hw * 0.55 + 1.2))
-				if _is_clear_in_site_buckets(pos2, 260.0):
+				if _is_clear_in_site_buckets(pos2, 165.0):
 					var sub: String = "derailed_boxcar" if rkind == RouteKind.RAIL_SPUR else veh_subs_road[veh_placed % veh_subs_road.size()]
 					_add_structure(StructureKind.ABANDONED_VEHICLE, "AbandonedVeh_%03d" % (veh_placed + 1), pos2, 7.5, 0.0, -1, -1, sub, SiteTier.MINOR)
 					structures[-1]["yaw"] = atan2(dir.x, dir.y) + _rng.randf_range(-0.35, 0.35)
 					_sync_single_site_y(structures[-1])
 					veh_placed += 1
-			elif bar_placed < 60 and rkind != RouteKind.RAIL_SPUR and _rng.randf() < 0.11:
-				if _is_clear_in_site_buckets(mid, 380.0):
+					continue
+			if rkind != RouteKind.POWER_LINE and rkind != RouteKind.RAIL_SPUR and bar_placed < 120 and _rng.randf() < 0.14:
+				if _is_clear_in_site_buckets(mid, 220.0):
 					_add_structure(StructureKind.ROAD_BARRICADE, "RoadBarricade_%03d" % (bar_placed + 1), mid, 9.0, 0.0, -1, -1, bar_subs[bar_placed % bar_subs.size()], SiteTier.MINOR)
 					structures[-1]["yaw"] = atan2(dir.x, dir.y)
 					_sync_single_site_y(structures[-1])
 					bar_placed += 1
+					continue
+			if crumb_placed < 360 and _rng.randf() < 0.55:
+				var side_c: float = -1.0 if _rng.randf() < 0.5 else 1.0
+				var cpos2: Vector2 = mid + perp * (side_c * (hw * 0.72 + _rng.randf_range(0.8, 3.2)))
+				if _is_clear_in_site_buckets(cpos2, 180.0):
+					var csub: String = crumb_subs[crumb_placed % crumb_subs.size()]
+					_add_structure(StructureKind.ISOLATED_DISCOVERY, "TrailMarker_%03d" % (crumb_placed + 1), cpos2, 5.5, 0.0, -1, -1, csub, SiteTier.MINOR)
+					var aim_dir: Vector2 = dir
+					if not guide_targets.is_empty():
+						var near_t := _find_nearest_point(cpos2, guide_targets)
+						if near_t.distance_squared_to(cpos2) > 900.0:
+							aim_dir = (near_t - cpos2).normalized()
+					structures[-1]["yaw"] = atan2(aim_dir.x, aim_dir.y)
+					_sync_single_site_y(structures[-1])
+					crumb_placed += 1
 
-	# 2. 260 Isolated Wilderness Discoveries (cairns, sheds, springs, tree stands, sparse remains)
+	# 2. 440 Isolated Wilderness Discoveries (cairns, fallen patrols, logs, sheds, springs, flares)
 	var iso_bound: float = HALF_WORLD * 0.85
-	for i in range(260):
-		var ip: Vector2 = _sample_site_pos(iso_bound, 700.0, 0.05, 0.84, false)
-		_add_structure(StructureKind.ISOLATED_DISCOVERY, "Discovery_%03d" % (i + 1), ip, 7.0, 0.0, -1, -1, iso_subs[i % iso_subs.size()], SiteTier.MINOR)
+	for i in range(440):
+		var ip: Vector2 = _sample_site_pos(iso_bound, 480.0, 0.05, 0.84, false)
+		_add_structure(StructureKind.ISOLATED_DISCOVERY, "Discovery_%03d" % (i + 1), ip, 6.5, 0.0, -1, -1, iso_subs[i % iso_subs.size()], SiteTier.MINOR)
+		if not guide_targets.is_empty():
+			var nt := _find_nearest_point(ip, guide_targets)
+			var d_vec := nt - ip
+			if d_vec.length_squared() > 100.0:
+				structures[-1]["yaw"] = atan2(d_vec.x, d_vec.y)
 		_sync_single_site_y(structures[-1])
 
 

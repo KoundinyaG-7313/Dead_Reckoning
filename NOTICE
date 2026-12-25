@@ -8,8 +8,8 @@ custom startup/loading screen, custom app icon, and custom cursor in this
 repository are licensed under the GNU General Public License, Version 3
 (GPL-3.0-only). See LICENSE for the full license text.
 
-Release Scope: Applies to v1.1.0 (first full cross-platform release),
-v1.0.0-beta, and all subsequent releases unless superseded in writing.
+Release Scope: Applies to v2.0.0 (Project Blackwood major release),
+v1.1.0, v1.0.0-beta, and all subsequent releases unless superseded in writing.
 
 ADDITIONAL TERMS UNDER GNU GPLv3 SECTION 7
 These additional terms supplement the GNU GPLv3 under Section 7(b), 7(c),
@@ -34,14 +34,16 @@ design:
 
 3. No Endorsement or Trademark Grant (GPLv3 Section 7(e)):
    This license does not grant permission to use the name "Koundinya-Git",
-   the callsign "Forestry Unit-4" branding, or the title "Dead Reckoning —
+   the callsign "HAMMER-1" / "Project Blackwood" branding, or the title "Dead Reckoning —
    The Detour" to endorse or imply official affiliation with derivative
    works or commercial recreations.
 
-THIRD-PARTY ASSETS
-Models, textures, characters, wildlife, sound effects, and music under
-assets/ are NOT governed by GPL-3.0; they retain their original licenses
-(primarily CC0 1.0 Universal Public Domain). The bundled Sky3D addon and
-MoonMap texture are MIT-licensed, and the ESO Milky Way panorama is
-CC BY 4.0. See TERMS_AND_CONDITIONS.md, Docs/ASSET_LICENSES.md, and
-assets/audio/CREDITS.txt for complete attributions.
+THIRD-PARTY & ORIGINAL ASSETS
+Models, textures, characters, wildlife, music, and bundled third-party SFX
+under assets/ are NOT governed by GPL-3.0; they retain their original licenses
+(primarily CC0 1.0 Universal Public Domain). Original project decals, impact
+textures, ambient loops, broken radio tape tracks, heartbeat audio, and radio
+voice recordings are distributed with this repository under GPL-3.0 + Section 7.
+The bundled Sky3D addon and MoonMap texture are MIT-licensed, and the ESO
+Milky Way panorama is CC BY 4.0. See TERMS_AND_CONDITIONS.md,
+Docs/ASSET_LICENSES.md, and assets/audio/CREDITS.txt for complete attributions.

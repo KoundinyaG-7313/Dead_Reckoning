@@ -50,6 +50,13 @@ var _hurt_rect: ColorRect
 var _hurt_mat: ShaderMaterial
 var _hurt_flash: float = 0.0
 var _last_hp: float = 100.0
+var _status_pill: PanelContainer
+var _status_lbl: Label
+var _status_pulse_t: float = 0.0
+var _status_last_crit: int = -1
+var _energy_bar_bg: ColorRect
+var _energy_bar_fill: ColorRect
+var _energy_alpha: float = 0.0
 
 
 func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_clock: WorldClockWeather, p_store: ChunkDeltaStore, p_bp: WorldBlueprint, p_smp: TerrainSampler, p_org: FloatingOrigin) -> void:
@@ -314,7 +321,7 @@ func _process(delta: float) -> void:
 	_hotbar.update_visibility(active_sheet == ActiveSheet.NONE, _player != null and not _player.controls_locked, _inventory, _get_item_icon)
 	if _clock_meta_lbl != null and _clock != null and active_sheet != ActiveSheet.NONE:
 		_clock_meta_lbl.text = "%s  ·  %s  ·  %s" % [_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string()]
-	_hud.compass.update(_player, _origin, _sampler, _strain_ref)
+	_hud.compass.update(_player, _origin, _sampler, _strain_ref, _inventory)
 	if _hurt_mat != null:
 		_hurt_flash = maxf(0.0, _hurt_flash - delta * 2.2)
 		var low_hp_pulse: float = 0.0
@@ -322,6 +329,8 @@ func _process(delta: float) -> void:
 			var low_t: float = clampf((38.0 - _inventory.health) / 38.0, 0.0, 1.0)
 			low_hp_pulse = low_t * (0.28 + 0.14 * sin(Time.get_ticks_msec() * 0.0055))
 		_hurt_mat.set_shader_parameter("intensity", clampf(maxf(_hurt_flash, low_hp_pulse), 0.0, 0.92))
+	_update_status_pill(delta)
+	_update_energy_bar(delta)
 	if active_sheet == ActiveSheet.RADIO_FACE:
 		_radio_panel.refresh(_inventory, _delta_store, _radio_music_ref)
 	if active_sheet == ActiveSheet.BAG_INSPECT:
@@ -366,6 +375,41 @@ func _build_all_overlays() -> void:
 	_hud.build(root)
 	_hud_safe_frame = _hud.safe_frame
 	_hotbar.build(_hud.bottom_stack)
+
+	_status_pill = PanelContainer.new()
+	_status_pill.name = "InjuryStatusPill"
+	_status_pill.anchor_left = 0.022
+	_status_pill.anchor_right = 0.022
+	_status_pill.anchor_top = 0.895
+	_status_pill.anchor_bottom = 0.942
+	_status_pill.grow_horizontal = Control.GROW_DIRECTION_END
+	_status_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status_pill.visible = false
+	_status_pill.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(Color(0.05, 0.02, 0.02, 0.84), Color(0.86, 0.28, 0.22, 0.78), 10, 5))
+	_hud.safe_frame.add_child(_status_pill)
+	_status_lbl = Label.new()
+	_status_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	DetourUITheme.style_label(_status_lbl, DetourUITheme.FONT_TECH, 11, Color(0.98, 0.86, 0.80))
+	_status_pill.add_child(_status_lbl)
+
+	_energy_bar_bg = ColorRect.new()
+	_energy_bar_bg.name = "EnergyHairlineBar"
+	_energy_bar_bg.anchor_left = 0.36
+	_energy_bar_bg.anchor_right = 0.64
+	_energy_bar_bg.anchor_top = 0.989
+	_energy_bar_bg.anchor_bottom = 0.989
+	_energy_bar_bg.offset_top = -2
+	_energy_bar_bg.offset_bottom = 1
+	_energy_bar_bg.color = Color(0.08, 0.09, 0.10, 0.55)
+	_energy_bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_energy_bar_bg.visible = false
+	_hud.safe_frame.add_child(_energy_bar_bg)
+	_energy_bar_fill = ColorRect.new()
+	_energy_bar_fill.anchor_left = 0.0; _energy_bar_fill.anchor_top = 0.0
+	_energy_bar_fill.anchor_right = 1.0; _energy_bar_fill.anchor_bottom = 1.0
+	_energy_bar_fill.color = Color(0.84, 0.86, 0.82, 0.85)
+	_energy_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_energy_bar_bg.add_child(_energy_bar_fill)
 
 	_overlay_backdrop = ColorRect.new()
 	_overlay_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -506,6 +550,70 @@ func _get_item_icon(iid: String) -> Texture2D:
 	if _thumb_studio != null:
 		return _thumb_studio.get_item_icon(iid)
 	return DetourUITheme.icon_tex(String(UIThumbnailQueue.FALLBACK_SVG.get(iid, "backpack.svg")))
+
+
+func _update_status_pill(delta: float) -> void:
+	if _status_pill == null or _status_lbl == null:
+		return
+	if _inventory == null or active_sheet != ActiveSheet.NONE or (_player != null and _player.controls_locked):
+		_status_pill.visible = false
+		return
+	var tags: Array[String] = []
+	var critical: bool = false
+	if _inventory.bleeding_severity > 0.5:
+		tags.append("BLEEDING")
+		critical = true
+	if _inventory.sprain_hours > 0.05 and _inventory.painkiller_hours <= 0.05:
+		tags.append("SPRAINED")
+	if _inventory.hypothermia_stage >= 2:
+		tags.append("HYPOTHERMIA")
+		critical = true
+	elif _inventory.hypothermia_stage == 1:
+		tags.append("CHILLED")
+	if _inventory.waterborne_illness_hours > 0.05:
+		tags.append("ILL")
+	if tags.is_empty():
+		_status_pill.visible = false
+		return
+	_status_pill.visible = true
+	_status_lbl.text = " · ".join(tags)
+	var crit_key: int = 1 if critical else 0
+	if crit_key != _status_last_crit:
+		_status_last_crit = crit_key
+		var border: Color = Color(0.90, 0.26, 0.20, 0.82) if critical else Color(0.94, 0.68, 0.24, 0.74)
+		var bg: Color = Color(0.08, 0.02, 0.02, 0.84) if critical else Color(0.04, 0.035, 0.02, 0.80)
+		_status_pill.add_theme_stylebox_override("panel", DetourUITheme.make_clean_panel_style(bg, border, 10, 5))
+		_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.78) if critical else Color(0.98, 0.88, 0.64))
+	if critical:
+		_status_pulse_t += delta * 4.2
+		_status_pill.modulate.a = 0.80 + 0.20 * sin(_status_pulse_t)
+	else:
+		_status_pill.modulate.a = 0.94
+
+
+func _update_energy_bar(delta: float) -> void:
+	if _energy_bar_bg == null or _energy_bar_fill == null:
+		return
+	if _inventory == null or active_sheet != ActiveSheet.NONE or (_player != null and _player.controls_locked):
+		_energy_bar_bg.visible = false
+		return
+	var eng_ratio: float = clampf(_inventory.energy / 100.0, 0.0, 1.0)
+	if _player != null:
+		_player.max_stamina_cap = clampf(_inventory.energy, 30.0, 100.0)
+	var stam_ratio: float = clampf(_player.stamina / 100.0, 0.0, 1.0) if _player != null else eng_ratio
+	var show_ratio: float = minf(stam_ratio, eng_ratio)
+	var show_want: bool = (_player != null and (_player.is_sprinting_now or _player.stamina < _player.max_stamina_cap - 1.5)) or _inventory.energy < 92.0
+	_energy_alpha = move_toward(_energy_alpha, 1.0 if show_want else 0.0, delta * (5.0 if show_want else 1.4))
+	_energy_bar_bg.visible = _energy_alpha > 0.01
+	if _energy_bar_bg.visible:
+		_energy_bar_bg.modulate.a = _energy_alpha
+		_energy_bar_fill.anchor_right = show_ratio
+		if show_ratio < 0.16:
+			_energy_bar_fill.color = Color(0.94, 0.28, 0.22, 0.90)
+		elif show_ratio < 0.36:
+			_energy_bar_fill.color = Color(0.94, 0.68, 0.24, 0.88)
+		else:
+			_energy_bar_fill.color = Color(0.84, 0.86, 0.82, 0.82)
 
 
 func _on_vitals_changed() -> void:
