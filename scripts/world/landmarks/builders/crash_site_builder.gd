@@ -11,44 +11,58 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 	var van := Node3D.new()
 	van.name = "WreckedCargoVan"
 	van.position = Vector3(2.35, 0.0, -0.8)
-	van.rotation = Vector3(0.0, -PI * 0.5 + 0.34, 0.0)
+	van.rotation = Vector3(-0.015, -PI * 0.5 + 0.34, -0.025)
 	root.add_child(van)
 
-	var truck_ps: PackedScene = AssetPlacement.load_scene("res://assets/models/vehicles/military_armored_truck.glb")
+	var truck_ps: PackedScene = AssetPlacement.load_scene("res://assets/models/vehicles/cargo_van.glb")
 	if truck_ps != null:
 		var truck_inst := truck_ps.instantiate() as Node3D
-		truck_inst.name = "MilitaryArmoredTruckModel"
-		# Raw AABB size = (1.11, 1.05, 1.91), min.y = -0.527 -> 3.06m x 2.88m x 5.24m tactical armored transport
-		truck_inst.scale = Vector3.ONE * 2.75
-		truck_inst.position = Vector3(0.0, 1.42, 0.0)
-		truck_inst.rotation.y = PI * 0.5
+		truck_inst.name = "MilitaryTransportModel"
 		van.add_child(truck_inst)
-		for mi_n in truck_inst.find_children("*", "MeshInstance3D", true, false):
-			var mi := mi_n as MeshInstance3D
-			if mi.mesh == null: continue
-			for s in range(mi.mesh.get_surface_count()):
-				var src := mi.get_active_material(s)
-				if src is StandardMaterial3D:
-					var mat := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
-					mat.albedo_color = Color(0.68, 0.72, 0.67)
-					mat.roughness = 0.56
-					mat.metallic = 0.24
-					mi.set_surface_override_material(s, mat)
-		LandmarkCollision.attach_box_col(van, Vector3(0.0, 1.42, 0.0), Vector3(5.24, 2.82, 2.95), Vector3.ZERO)
+		VehicleWeathering.paint_military_transport(truck_inst)
+		_setup_hinged_passenger_door(van, truck_inst)
+		_setup_open_rear_barn_doors(van, truck_inst)
+		# Keep passenger door swung open post-crash so interior & fallen crew read clearly
+		var pd := van.get_node_or_null("PassengerDoorHinge") as Node3D
+		if pd != null:
+			pd.rotation.y = 1.08
+		LandmarkCollision.attach_box_col(van, Vector3(0.0, 1.39, 0.0), Vector3(6.03, 2.78, 2.50), Vector3.ZERO)
 	else:
-		LandmarkCollision.add_box_col(van, Vector3(0.0, 1.1, 0.0), Vector3(5.2, 2.5, 2.4), assets.mat_rusted_iron)
+		LandmarkCollision.add_box_col(van, Vector3(0.0, 1.1, 0.0), Vector3(5.6, 2.2, 2.1), assets.mat_rusted_iron)
 
-	# Cinematic cold-open camera markers + player exit position
+	# Tactical roof lightbar housing + amber/red emergency strobes
+	var bar_housing := LandmarkGeometry.make_box(Vector3(0.28, 0.12, 1.24), ForestMaterials.build_dark_metal_material(Color(0.07, 0.08, 0.07), 0.5, 0.6))
+	bar_housing.position = Vector3(-0.95, 2.76, 0.0)
+	van.add_child(bar_housing)
+
+	# Interior dim emergency dome lights so dead crew INSIDE the truck are clearly readable
+	var cab_dome := OmniLight3D.new()
+	cab_dome.position = Vector3(-1.30, 1.92, 0.0)
+	cab_dome.light_color = Color(0.75, 0.30, 0.18)
+	cab_dome.light_energy = 1.35
+	cab_dome.omni_range = 3.2
+	cab_dome.shadow_enabled = false
+	van.add_child(cab_dome)
+
+	var bay_dome := OmniLight3D.new()
+	bay_dome.position = Vector3(1.55, 2.02, 0.0)
+	bay_dome.light_color = Color(1.0, 0.42, 0.20)
+	bay_dome.light_energy = 1.85
+	bay_dome.omni_range = 4.6
+	bay_dome.shadow_enabled = false
+	van.add_child(bay_dome)
+
+	# Cinematic cold-open camera markers + player exit position (cleanly beside open passenger door)
 	var mk_eye := Marker3D.new(); mk_eye.name = "DriverEyeMarker"
-	mk_eye.transform = Transform3D(Basis.looking_at(Vector3(-4.2, 1.24, 0.12) - Vector3(-1.20, 1.47, 0.47), Vector3.UP), Vector3(-1.20, 1.47, 0.47))
+	mk_eye.transform = Transform3D(Basis.looking_at(Vector3(-4.2, 1.24, 0.12) - Vector3(-1.24, 1.46, -0.44), Vector3.UP), Vector3(-1.24, 1.46, -0.44))
 	van.add_child(mk_eye)
 
 	var mk_bag := Marker3D.new(); mk_bag.name = "GrabBagMarker"
-	mk_bag.transform = Transform3D(Basis.looking_at(Vector3(-1.32, 1.08, -0.55) - Vector3(-1.28, 1.44, 0.24), Vector3.UP), Vector3(-1.28, 1.44, 0.24))
+	mk_bag.transform = Transform3D(Basis.looking_at(Vector3(-1.32, 1.12, 0.44) - Vector3(-1.26, 1.44, -0.35), Vector3.UP), Vector3(-1.26, 1.44, -0.35))
 	van.add_child(mk_bag)
 
 	var mk_crouch := Marker3D.new(); mk_crouch.name = "CrouchDoorMarker"
-	mk_crouch.transform = Transform3D(Basis.looking_at(Vector3(-1.55, 1.35, -1.85) - Vector3(-1.42, 1.44, -0.32), Vector3.UP), Vector3(-1.42, 1.44, -0.32))
+	mk_crouch.transform = Transform3D(Basis.looking_at(Vector3(1.55, 1.05, 0.0) - Vector3(-0.35, 1.38, -0.10), Vector3.UP), Vector3(-0.35, 1.38, -0.10))
 	van.add_child(mk_crouch)
 
 	var mk_kick := Marker3D.new(); mk_kick.name = "DoorKickMarker"
@@ -56,12 +70,12 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 	van.add_child(mk_kick)
 
 	var mk_exit := Marker3D.new(); mk_exit.name = "ExitShoulderMarker"
-	mk_exit.position = Vector3(-1.2, 0.0, -4.35)
+	mk_exit.position = Vector3(-1.55, 0.0, -2.75)
 	van.add_child(mk_exit)
 
 	# Tactical roof emergency lightbar (pulsing amber & red strobe into volumetric rain fog)
 	var bar_amber := OmniLight3D.new()
-	bar_amber.position = Vector3(-0.35, 3.05, 0.45)
+	bar_amber.position = Vector3(-0.95, 2.95, 0.48)
 	bar_amber.light_color = Color(1.0, 0.50, 0.10)
 	bar_amber.light_energy = 3.2
 	bar_amber.light_volumetric_fog_energy = 2.8
@@ -71,7 +85,7 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 	flickers.append({"light": bar_amber, "base": 3.2, "speed": 6.2, "phase": 0.0})
 
 	var bar_red := OmniLight3D.new()
-	bar_red.position = Vector3(0.45, 3.05, -0.45)
+	bar_red.position = Vector3(-0.95, 2.95, -0.48)
 	bar_red.light_color = Color(1.0, 0.12, 0.08)
 	bar_red.light_energy = 2.6
 	bar_red.light_volumetric_fog_energy = 2.4
@@ -82,7 +96,7 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 
 	# Warm smoking engine glow
 	var eng_lt := OmniLight3D.new()
-	eng_lt.position = Vector3(-2.45, 1.05, 0.15)
+	eng_lt.position = Vector3(-2.65, 1.05, 0.15)
 	eng_lt.light_color = Color(1.0, 0.34, 0.08)
 	eng_lt.light_energy = 1.6
 	eng_lt.light_volumetric_fog_energy = 1.9
@@ -93,7 +107,7 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 
 	for hz in [-0.78, 0.78]:
 		var head_spot := SpotLight3D.new()
-		head_spot.position = Vector3(-2.72, 0.92, hz)
+		head_spot.position = Vector3(-2.98, 0.82, hz)
 		head_spot.rotation_degrees = Vector3(-4.0, 90.0, 0.0)
 		head_spot.light_color = Color(1.0, 0.92, 0.78)
 		head_spot.light_energy = 11.5
@@ -104,7 +118,7 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 		van.add_child(head_spot)
 
 	var haz_lt := OmniLight3D.new()
-	haz_lt.position = Vector3(2.90, 0.85, 0.0)
+	haz_lt.position = Vector3(3.15, 0.85, 0.0)
 	haz_lt.light_color = Color(1.0, 0.40, 0.08)
 	haz_lt.light_energy = 2.0
 	haz_lt.light_volumetric_fog_energy = 1.8
@@ -113,19 +127,21 @@ static func build(root: Node3D, assets: CascadeAssetBank, flickers: Array) -> vo
 	van.add_child(haz_lt)
 	flickers.append({"light": haz_lt, "base": 2.0, "speed": 4.2, "phase": 0.4})
 
-	# Fallen Recon Squadmates (3 casualties around the wrecked armored truck)
+	# Fallen Recon Squadmates ACTUALLY INSIDE the wrecked military transport (pelvis offsets verified vs MakeHuman 0.96m hip height!):
 	var squad_bodies: Array[Dictionary] = [
-		{"id": "squad_driver", "outfit": "squad", "pose": "curled_ground", "tag": "Sgt. Miller (Driver)", "pickup_id": "body_squad_miller", "loot": "ammo_9mm", "obs": "Driver seat harness sheared clean across the plate carrier. Zero pulse. Dog tags bent against the steering column; sidearm holster empty."},
-		{"id": "squad_point", "outfit": "squad", "pose": "curled_ground", "tag": "Cpl. Reyes (Point)", "pickup_id": "body_squad_reyes", "loot": "ammo_762", "obs": "Thrown clear of the rear hatch on impact. Rifle sling snapped; chest rig soaked with rain and radiator steam."},
-		{"id": "squad_comms", "outfit": "squad", "pose": "seated_slump", "tag": "Spc. Chen (Comms)", "pickup_id": "body_squad_chen", "loot": "medkit", "obs": "Slumped upright against the spilled crate with hand still frozen around the dead handset. Squad freq 148.42 MHz is dead air."},
+		{"id": "squad_driver", "outfit": "squad", "pose": "seated_slump", "tag": "Sgt. Miller (Driver)", "pickup_id": "body_squad_miller", "loot": "ammo_9mm", "obs": "Slumped dead against the driver seat & steering wheel. Harness sheared clean; zero pulse. Sidearm holster empty."},
+		{"id": "squad_point", "outfit": "squad", "pose": "lying_flat", "tag": "Cpl. Reyes (Point)", "pickup_id": "body_squad_reyes", "loot": "ammo_762", "obs": "Thrown flat along the steel load floor of the troop bay next to the spilled weapon crate. Zero signs of breath."},
+		{"id": "squad_comms", "outfit": "squad", "pose": "lying_flat", "tag": "Spc. Chen (Comms)", "pickup_id": "body_squad_chen", "loot": "medkit", "obs": "Lying motionless in the rear doorway beside the dead VHF handset. Squad freq 148.42 MHz is dead air."},
 	]
-	PosedBodyBuilder.spawn_posed_body_vignette(root, Vector3(0.15, 0.02, -3.15), 2.1, squad_bodies[0], 0)
-	PosedBodyBuilder.spawn_posed_body_vignette(root, Vector3(4.35, 0.02, 2.05), -0.65, squad_bodies[1], 1)
-	PosedBodyBuilder.spawn_posed_body_vignette(root, Vector3(3.15, 0.02, 4.95), 0.85, squad_bodies[2], 2)
+	# Driver seat cushion top = 0.945 -> seated_slump hip is at y+0.60, so spawn at y=0.34 -> hip sits dead-flat on seat!
+	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(-1.32, 0.34, 0.47), -PI * 0.5, squad_bodies[0], 0)
+	# Rear bay load floor = (1.03, 0.585, 0.0) -> lying_flat lengthwise along X inside the 3.76m x 1.84m walls!
+	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(0.15, 0.62, -0.35), -PI * 0.5, squad_bodies[1], 1)
+	PosedBodyBuilder.spawn_posed_body_vignette(van, Vector3(1.15, 0.62, 0.38), PI * 0.5 + 0.14, squad_bodies[2], 2)
 
-	# Dropped squad rifle & ammo box beside Cpl. Reyes
-	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "bolt_action_rifle_7_62/bolt_action_rifle_7_62.gltf", root, "DroppedSquadRifle", Vector3(3.85, 0.05, 1.55), Vector3(1.52, 0.85, 0.12), Vector3.ONE * 1.15)
-	LandmarkCollision.tag_interactable(root, Vector3(3.85, 0.18, 1.55), Vector3(0.9, 0.35, 0.35), "pickup", "Recover 7.62mm Service Rifle", {"pickup_id": "crash_squad_rifle", "loot_kind": "rifle", "linked_visual": "DroppedSquadRifle"})
+	# Dropped squad rifle & gear inside the open rear cargo bay!
+	AssetPlacement.place_gltf(AssetPlacement.PROPS_HD_BASE + "bolt_action_rifle_7_62/bolt_action_rifle_7_62.gltf", van, "DroppedSquadRifle", Vector3(2.15, 0.66, -0.25), Vector3(1.52, 0.35, 0.12), Vector3.ONE * 1.15)
+	LandmarkCollision.tag_interactable(van, Vector3(2.15, 0.78, -0.25), Vector3(0.9, 0.40, 0.45), "pickup", "Recover 7.62mm Service Rifle", {"pickup_id": "crash_squad_rifle", "loot_kind": "rifle", "linked_visual": "DroppedSquadRifle"})
 
 	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "dead_tree_trunk/dead_tree_trunk.gltf", root, "CrashedFallenPine", Vector3(3.4, 0.08, -5.8), Vector3(0.04, 1.15, 0.08), Vector3.ONE * 1.42)
 	AssetPlacement.place_gltf(AssetPlacement.FOREST_BASE + "boulder_01/boulder_01.gltf", root, "HighwayCutRock_L1", Vector3(-8.8, -0.30, -4.2), Vector3(0.08, 0.85, -0.05), Vector3.ONE * 2.4)
@@ -239,3 +255,35 @@ static func _setup_hinged_passenger_door(van_root: Node3D, van_inst: Node3D) -> 
 		dn.get_parent().remove_child(dn)
 		hinge.add_child(dn)
 		dn.transform = Transform3D(Basis.IDENTITY, -hinge.position) * rel_xforms[i]
+
+
+static func _setup_open_rear_barn_doors(van_root: Node3D, van_inst: Node3D) -> void:
+	for side in [
+		{"name": "RearDoorHinge_L", "hinge": Vector3(2.95, 1.40, 0.80), "yaw": -2.05, "parts": ["Left rear barn door", "Rear door window glazing", "Rear door window rubber seal", "Rear door handle"]},
+		{"name": "RearDoorHinge_R", "hinge": Vector3(2.95, 1.40, -0.80), "yaw": 1.85, "parts": ["Right rear barn door", "Rear door window glazing.001", "Rear door window rubber seal.001"]},
+	]:
+		var h := Node3D.new()
+		h.name = String(side["name"])
+		h.position = side["hinge"] as Vector3
+		van_root.add_child(h)
+		var plist: Array = side["parts"] as Array
+		var found: Array[Node3D] = []
+		var st: Array[Node] = [van_inst]
+		while not st.is_empty():
+			var cur: Node = st.pop_back()
+			if cur is Node3D and String(cur.name) in plist:
+				found.append(cur as Node3D)
+			for ch in cur.get_children():
+				st.append(ch)
+		for dn in found:
+			var xf: Transform3D = dn.transform
+			var p: Node = dn.get_parent()
+			while p != null and p != van_inst:
+				if p is Node3D:
+					xf = (p as Node3D).transform * xf
+				p = p.get_parent()
+			dn.owner = null
+			dn.get_parent().remove_child(dn)
+			h.add_child(dn)
+			dn.transform = Transform3D(Basis.IDENTITY, -h.position) * xf
+		h.rotation.y = float(side["yaw"])

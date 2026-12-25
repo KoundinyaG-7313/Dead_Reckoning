@@ -14,17 +14,29 @@ static func pose_corpse_skeleton(inst: Node3D, skel: Skeleton3D, pose_kind: Stri
 	match pose_kind:
 		"seated_slump":
 			inst.position.y = -0.36
-			add_delta.call("thigh_l", Vector3.LEFT, 78.0)
-			add_delta.call("thigh_r", Vector3.LEFT, 78.0)
-			add_delta.call("calf_l", Vector3.RIGHT, 74.0)
-			add_delta.call("calf_r", Vector3.RIGHT, 74.0)
-			add_delta.call("spine_01", Vector3.LEFT, 26.0)
-			add_delta.call("spine_02", Vector3.LEFT, 18.0)
-			add_delta.call("head", Vector3.LEFT, 30.0)
-			add_delta.call("upperarm_l", Vector3.LEFT, 28.0)
-			add_delta.call("upperarm_r", Vector3.LEFT, 34.0)
-			add_delta.call("lowerarm_l", Vector3.LEFT, 35.0)
-			add_delta.call("lowerarm_r", Vector3.LEFT, 42.0)
+			add_delta.call("thigh_l", Vector3.LEFT, 82.0)
+			add_delta.call("thigh_r", Vector3.LEFT, 82.0)
+			add_delta.call("calf_l", Vector3.RIGHT, 78.0)
+			add_delta.call("calf_r", Vector3.RIGHT, 78.0)
+			add_delta.call("spine_01", Vector3.LEFT, 22.0)
+			add_delta.call("spine_02", Vector3.LEFT, 16.0)
+			add_delta.call("head", Vector3.LEFT, 26.0)
+			add_delta.call("upperarm_l", Vector3.LEFT, 24.0)
+			add_delta.call("upperarm_r", Vector3.LEFT, 28.0)
+			add_delta.call("lowerarm_l", Vector3.LEFT, 32.0)
+			add_delta.call("lowerarm_r", Vector3.LEFT, 36.0)
+		"lying_flat":
+			inst.position.y = 0.14
+			inst.rotation.x = deg_to_rad(90.0)
+			add_delta.call("head", Vector3.FORWARD, 18.0)
+			add_delta.call("upperarm_l", Vector3.FORWARD, 22.0)
+			add_delta.call("upperarm_r", Vector3.BACK, 18.0)
+			add_delta.call("lowerarm_l", Vector3.LEFT, 34.0)
+			add_delta.call("lowerarm_r", Vector3.LEFT, 24.0)
+			add_delta.call("thigh_l", Vector3.FORWARD, 6.0)
+			add_delta.call("thigh_r", Vector3.BACK, 8.0)
+			add_delta.call("calf_l", Vector3.RIGHT, 14.0)
+			add_delta.call("calf_r", Vector3.RIGHT, 22.0)
 		"curled_ground":
 			inst.position.y = 0.16
 			inst.rotation.z = deg_to_rad(86.0)

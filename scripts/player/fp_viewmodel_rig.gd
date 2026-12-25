@@ -94,6 +94,7 @@ func _build_viewmodel() -> void:
 		_skin_mat.normal_texture = _base_skin_norm
 		_skin_mat.normal_scale = 0.85
 	_skin_mat.roughness = 0.58
+	_skin_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_skin_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 	_sleeve_mat = StandardMaterial3D.new()
@@ -176,6 +177,10 @@ func set_grip_for_item(item_id: String) -> void:
 		_current_grip = "cradle"
 	elif item_id in ["water", "canteen", "medkit", "battery"]:
 		_current_grip = "hold_box"
+	elif item_id == "pistol":
+		_current_grip = "pistol"
+	elif item_id == "rifle":
+		_current_grip = "rifle"
 	elif item_id == "":
 		_current_grip = "open"
 	else:
@@ -191,13 +196,19 @@ func set_grip_for_item(item_id: String) -> void:
 		return
 	var palm_local: Vector3 = _skel.get_bone_global_rest(i_hand).origin.lerp(_skel.get_bone_global_rest(i_mid).origin, 0.55)
 	var offset: Vector3 = Vector3(0.026, -0.036, 0.048)
-	# Switch arm angle between upright handle grip and flat palm-up cradle (so compass/radio/map rest flush!)
+	# Switch arm angle between upright handle grip, flat palm-up cradle, and straight bore-aligned weapon hold!
 	if _current_grip == "cradle":
 		_align_arm_cradle_space()
+	elif _current_grip == "pistol":
+		_align_arm_weapon_space(false)
+	elif _current_grip == "rifle":
+		_align_arm_weapon_space(true)
 	else:
 		_align_arm_to_grip_space()
 	match item_id:
-		"flashlight": offset = Vector3(0.030, -0.012, 0.038)
+		"flashlight": offset = Vector3(0.028, -0.016, 0.032)
+		"pistol": offset = Vector3(0.016, -0.026, 0.048)
+		"rifle": offset = Vector3(0.018, -0.036, 0.140)
 		"knife": offset = Vector3(0.018, -0.036, 0.042)
 		"compass": offset = Vector3(0.016, -0.056, 0.026)
 		"radio": offset = Vector3(0.018, -0.088, 0.042)
@@ -209,6 +220,41 @@ func set_grip_for_item(item_id: String) -> void:
 		"battery": offset = Vector3(0.020, -0.032, 0.034)
 		"tools", "mechanic_tools": offset = Vector3(0.018, -0.030, 0.040)
 	_skel.position = offset - (_skel.transform.basis * palm_local)
+	_ensure_left_support_hand(item_id)
+
+
+func _align_arm_weapon_space(for_rifle: bool) -> void:
+	if _skel == null:
+		return
+	var i_elbow: int = _skel.find_bone("lowerarm_r")
+	var i_mid: int = _skel.find_bone("middle_01_r")
+	var i_thumb: int = _skel.find_bone("thumb_01_r")
+	var i_pinky: int = _skel.find_bone("pinky_01_r")
+	if i_elbow < 0 or i_mid < 0 or i_thumb < 0 or i_pinky < 0:
+		return
+	var p_elbow: Vector3 = _skel.get_bone_global_rest(i_elbow).origin
+	var p_mid: Vector3 = _skel.get_bone_global_rest(i_mid).origin
+	var p_thumb: Vector3 = _skel.get_bone_global_rest(i_thumb).origin
+	var p_pinky: Vector3 = _skel.get_bone_global_rest(i_pinky).origin
+	var src_fwd: Vector3 = (p_mid - p_elbow).normalized()
+	var src_up_raw: Vector3 = (p_thumb - p_pinky).normalized()
+	var src_right: Vector3 = src_fwd.cross(src_up_raw).normalized()
+	var src_up: Vector3 = src_right.cross(src_fwd).normalized()
+	var src_basis := Basis(src_right, src_up, -src_fwd)
+	# Straight natural shooting stance: forearm aligned nearly collinear with the barrel (-Z), thumb side UP (+Y)!
+	var tgt_fwd: Vector3 = Vector3(-0.20, 0.08, -0.97).normalized() if for_rifle else Vector3(-0.08, 0.06, -0.995).normalized()
+	var tgt_up_raw: Vector3 = Vector3(0.0, 0.99, 0.14).normalized()
+	var tgt_right: Vector3 = tgt_fwd.cross(tgt_up_raw).normalized()
+	var tgt_up: Vector3 = tgt_right.cross(tgt_fwd).normalized()
+	var tgt_basis := Basis(tgt_right, tgt_up, -tgt_fwd)
+	_skel.transform = Transform3D(tgt_basis * src_basis.inverse(), Vector3.ZERO)
+
+
+func _ensure_left_support_hand(_item_id: String) -> void:
+	# Hide any previous mirrored helper cleanly (dedicated left-arm extraction avoids inverted normals)
+	var prev := _body_pivot.get_node_or_null("FPSupportLeftArm") if _body_pivot != null else null
+	if prev != null:
+		prev.visible = false
 
 
 func _align_arm_cradle_space() -> void:
@@ -307,6 +353,20 @@ func _apply_grip_pose(grip_kind: String) -> void:
 			curl_1 = 0.38; curl_2 = 0.42; curl_3 = 0.28; thumb_x = 0.22; thumb_z = -0.18
 		"hold_box":
 			curl_1 = 0.62; curl_2 = 0.68; curl_3 = 0.45; thumb_x = 0.38; thumb_z = -0.25
+		"pistol", "rifle":
+			# Natural trigger-discipline firearm grip: firm lower 3 fingers wrapping grip, relaxed index finger forward!
+			for finger in ["middle", "ring", "pinky"]:
+				_rot_bone_add(finger + "_01_r", Vector3(1.18, 0.0, 0.0))
+				_rot_bone_add(finger + "_02_r", Vector3(1.32, 0.0, 0.0))
+				_rot_bone_add(finger + "_03_r", Vector3(0.85, 0.0, 0.0))
+			_rot_bone_add("index_01_r", Vector3(0.88, 0.0, 0.0))
+			_rot_bone_add("index_02_r", Vector3(1.05, 0.0, 0.0))
+			_rot_bone_add("index_03_r", Vector3(0.62, 0.0, 0.0))
+			_rot_bone_add("thumb_01_r", Vector3(0.18, 0.0, -0.12))
+			_rot_bone_add("thumb_02_r", Vector3(0.24, 0.0, -0.06))
+			_rot_bone_add("thumb_03_r", Vector3(0.10, 0.0, 0.0))
+			_rot_bone_add("hand_r", Vector3(0.06, 0.0, 0.0))
+			return
 		"open":
 			curl_1 = 0.20; curl_2 = 0.18; curl_3 = 0.10; thumb_x = 0.10; thumb_z = -0.06
 		_:
