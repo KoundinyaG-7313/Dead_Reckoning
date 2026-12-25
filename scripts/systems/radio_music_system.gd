@@ -18,26 +18,26 @@ const MUSIC_DIRS: Array[String] = ["res://assets/audio/music/", "user://music/"]
 
 const BROADCAST_ESSENTIAL: Array[Dictionary] = [
 	{"dur": 6.5, "speaker": "AUTOMATED WX · 148.40 MHz", "line": "*click-click* — Cascade Basin forecast: wet front deepening across Highway 9. Seek woodstove shelter below +2°C."},
-	{"dur": 6.2, "speaker": "DISTRICT 4 SOP · 148.20 MHz", "line": "*click-click* — Reminder: regional traffic always keys twice before voice. Boil creek water before drinking."},
-	{"dur": 6.0, "speaker": "USFS REPEATER · 148.45 MHz", "line": "*click-click* — Automated beacon standby. No manned Yakima desk response recorded since Oct 19."},
+	{"dur": 6.2, "speaker": "DISTRICT 4 SOP · 148.20 MHz", "line": "*click-click* — Roll-call reminder: Yakima and District 4 ALWAYS double-key before voice. Ignore single-click checks on 148.42."},
+	{"dur": 6.0, "speaker": "USFS REPEATER · 148.45 MHz", "line": "*click-click* — Automated beacon standby. District 4 vacated Oct 18; no manned Yakima response logged since."},
 ]
 
 const BROADCAST_ANOMALY_BY_TIER: Dictionary = {
 	0: [
 		{"dur": 5.5, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — [dry unmodulated hiss, +20 kHz above Channel 5]"},
-		{"dur": 5.8, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — ...past the North Switchback... [tape splice cuts flat]"},
+		{"dur": 5.8, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — \"HAMMER-1, copy—\" [tape splice cuts flat with zero exhale]"},
 	],
 	1: [
-		{"dur": 6.4, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — \"North Switchback—\" [wet static pop] \"—bring relay one online, Unit-4.\""},
-		{"dur": 6.0, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — [low ridge hum holding steady pitch — no human breathing between clicks]"},
+		{"dur": 6.4, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — \"Reyes — Chen — roll-call check.\" [Miller's exact 17:40 cab tone, zero wind behind it]"},
+		{"dur": 6.0, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — \"Bring horn one online, Vance.\" [one dull click — missing the second key-up]"},
 	],
 	2: [
-		{"dur": 6.8, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — \"Highway 9 just dropped... District Four — follow the flare south...\" [two spliced voices, zero inhale]"},
-		{"dur": 6.6, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — \"Helo 6B descending on red strobe. Affirmative.\" [repeats word 'affirmative' twice, exact pitch]"},
+		{"dur": 6.8, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — ...*click* — \"Helo 6B descending on red strobe. Affirmative.\" [hesitates half a second between clicks — learning]"},
+		{"dur": 6.6, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — \"HAMMER-0 cleared Gate 01. Send next truck.\" [two spliced voices, exact same pitch]"},
 	],
 	3: [
-		{"dur": 7.0, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — \"Three horns locked. Proceed north to Station HF-01. Good luck.\""},
-		{"dur": 6.6, "speaker": "CARRIER · 148.42 MHz", "line": "*click* — [resonant parabolic hum pulsing like slow rotor blades — dead carrier underneath]"},
+		{"dur": 7.0, "speaker": "CARRIER · 148.42 MHz", "line": "*click*...*click* — \"Three horns locked. Step into Station HF-01, Vance. Or burn the east breaker.\""},
+		{"dur": 6.6, "speaker": "CARRIER · 148.42 MHz", "line": "*click-click* — [resonant parabolic hum pulsing like slow rotor blades — dead carrier underneath]"},
 	],
 }
 
