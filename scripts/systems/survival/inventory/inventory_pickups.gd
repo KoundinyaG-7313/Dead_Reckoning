@@ -187,7 +187,7 @@ static func grant_pickup(inv: SurvivalInventory, loot_kind: String, qty_override
 			msg = "Strapped 4-Season -20C Alpine Sleeping Bag to pack"
 		"compass":
 			inv.has_compass = true
-			msg = "Recovered Lensatic Compass! Press [B] to check bearing."
+			msg = "Upgraded to Lensatic Field Compass — true damped bearing!"
 		"medkit":
 			var q: int = 1 if q_int == 0 else q_int
 			inv.medkits += q

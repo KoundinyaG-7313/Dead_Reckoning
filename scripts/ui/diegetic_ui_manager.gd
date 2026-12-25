@@ -318,7 +318,7 @@ func _process(delta: float) -> void:
 	_hotbar.update_visibility(active_sheet == ActiveSheet.NONE, _player != null and not _player.controls_locked, _inventory, _get_item_icon)
 	if _clock_meta_lbl != null and _clock != null and active_sheet != ActiveSheet.NONE:
 		_clock_meta_lbl.text = "%s  ·  %s  ·  %s" % [_clock.get_date_string(), _clock.get_time_string(), _clock.get_weather_string()]
-	_hud.compass.update(_player, _origin, _sampler, _strain_ref)
+	_hud.compass.update(_player, _origin, _sampler, _strain_ref, _inventory)
 	if _hurt_mat != null:
 		_hurt_flash = maxf(0.0, _hurt_flash - delta * 2.2)
 		var low_hp_pulse: float = 0.0

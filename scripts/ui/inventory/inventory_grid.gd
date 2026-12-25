@@ -235,8 +235,8 @@ func refresh(inventory: SurvivalInventory, player: ThirdPersonPlayer, selected_i
 			"battery":
 				qty_txt = str(inventory.batteries); has_it = inventory.batteries > 0
 			"compass":
-				qty_txt = "ON" if compass_open else ("READY" if inventory.has_compass else "--")
-				has_it = inventory.has_compass; is_eq = compass_open
+				qty_txt = "ON" if compass_open else ("TRUE" if inventory.has_compass else ("DRIFT" if inventory.has_starter_compass else "--"))
+				has_it = inventory.has_compass or inventory.has_starter_compass; is_eq = compass_open
 			"radio":
 				qty_txt = "%.1f" % inventory.radio_freq_mhz; is_eq = inventory.radio_enabled
 			"knife":

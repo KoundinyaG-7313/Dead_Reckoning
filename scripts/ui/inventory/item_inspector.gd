@@ -166,7 +166,7 @@ static func format_dynamic_meta(inventory: SurvivalInventory, iid: String, compa
 		"hand_warmer": return "QTY %d · +28%% WARMTH · %.2f kg" % [inventory.hand_warmers, wt]
 		"flare": return "QTY %d · PACK: DUFFEL · %.2f kg" % [inventory.road_flares, wt]
 		"battery": return "QTY %d · 6V CELL · %.2f kg" % [inventory.batteries, wt]
-		"compass": return ("RECOVERED · " + ("ACTIVE" if compass_open else "READY")) if inventory.has_compass else "NOT RECOVERED YET"
+		"compass": return ("LENSATIC · " + ("ACTIVE" if compass_open else "READY")) if inventory.has_compass else ("CRACKED POCKET (±18° DRIFT) · UPGRADEABLE" if inventory.has_starter_compass else "NOT RECOVERED YET")
 		"radio": return "%.2f MHz · %s" % [inventory.radio_freq_mhz, "CARRIER ON" if inventory.radio_enabled else "STANDBY"]
 		"knife": return "CARRIED · %.2f kg" % wt
 		"tools", "mechanic_tools": return "SPARK PLUGS: %d · %.2f kg" % [inventory.spark_plugs, wt]
