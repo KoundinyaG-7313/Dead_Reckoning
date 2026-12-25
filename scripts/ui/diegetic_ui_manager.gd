@@ -54,6 +54,9 @@ var _status_pill: PanelContainer
 var _status_lbl: Label
 var _status_pulse_t: float = 0.0
 var _status_last_crit: int = -1
+var _energy_bar_bg: ColorRect
+var _energy_bar_fill: ColorRect
+var _energy_alpha: float = 0.0
 
 
 func setup(p_player: ThirdPersonPlayer, p_inv: SurvivalInventory, p_clock: WorldClockWeather, p_store: ChunkDeltaStore, p_bp: WorldBlueprint, p_smp: TerrainSampler, p_org: FloatingOrigin) -> void:
@@ -327,6 +330,7 @@ func _process(delta: float) -> void:
 			low_hp_pulse = low_t * (0.28 + 0.14 * sin(Time.get_ticks_msec() * 0.0055))
 		_hurt_mat.set_shader_parameter("intensity", clampf(maxf(_hurt_flash, low_hp_pulse), 0.0, 0.92))
 	_update_status_pill(delta)
+	_update_energy_bar(delta)
 	if active_sheet == ActiveSheet.RADIO_FACE:
 		_radio_panel.refresh(_inventory, _delta_store, _radio_music_ref)
 	if active_sheet == ActiveSheet.BAG_INSPECT:
@@ -387,6 +391,25 @@ func _build_all_overlays() -> void:
 	_status_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	DetourUITheme.style_label(_status_lbl, DetourUITheme.FONT_TECH, 11, Color(0.98, 0.86, 0.80))
 	_status_pill.add_child(_status_lbl)
+
+	_energy_bar_bg = ColorRect.new()
+	_energy_bar_bg.name = "EnergyHairlineBar"
+	_energy_bar_bg.anchor_left = 0.36
+	_energy_bar_bg.anchor_right = 0.64
+	_energy_bar_bg.anchor_top = 0.982
+	_energy_bar_bg.anchor_bottom = 0.982
+	_energy_bar_bg.offset_top = -3
+	_energy_bar_bg.offset_bottom = 0
+	_energy_bar_bg.color = Color(0.08, 0.09, 0.10, 0.55)
+	_energy_bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_energy_bar_bg.visible = false
+	_hud.safe_frame.add_child(_energy_bar_bg)
+	_energy_bar_fill = ColorRect.new()
+	_energy_bar_fill.anchor_left = 0.0; _energy_bar_fill.anchor_top = 0.0
+	_energy_bar_fill.anchor_right = 1.0; _energy_bar_fill.anchor_bottom = 1.0
+	_energy_bar_fill.color = Color(0.84, 0.86, 0.82, 0.85)
+	_energy_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_energy_bar_bg.add_child(_energy_bar_fill)
 
 	_overlay_backdrop = ColorRect.new()
 	_overlay_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -566,6 +589,27 @@ func _update_status_pill(delta: float) -> void:
 		_status_pill.modulate.a = 0.80 + 0.20 * sin(_status_pulse_t)
 	else:
 		_status_pill.modulate.a = 0.94
+
+
+func _update_energy_bar(delta: float) -> void:
+	if _energy_bar_bg == null or _energy_bar_fill == null:
+		return
+	if _inventory == null or active_sheet != ActiveSheet.NONE or (_player != null and _player.controls_locked):
+		_energy_bar_bg.visible = false
+		return
+	var eng: float = clampf(_inventory.energy / 100.0, 0.0, 1.0)
+	var show_want: bool = (_player != null and _player.is_sprinting_now) or _inventory.energy < 92.0
+	_energy_alpha = move_toward(_energy_alpha, 1.0 if show_want else 0.0, delta * (4.5 if show_want else 1.4))
+	_energy_bar_bg.visible = _energy_alpha > 0.01
+	if _energy_bar_bg.visible:
+		_energy_bar_bg.modulate.a = _energy_alpha
+		_energy_bar_fill.anchor_right = eng
+		if eng < 0.16:
+			_energy_bar_fill.color = Color(0.94, 0.28, 0.22, 0.90)
+		elif eng < 0.36:
+			_energy_bar_fill.color = Color(0.94, 0.68, 0.24, 0.88)
+		else:
+			_energy_bar_fill.color = Color(0.84, 0.86, 0.82, 0.82)
 
 
 func _on_vitals_changed() -> void:
