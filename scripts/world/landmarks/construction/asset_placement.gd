@@ -50,6 +50,16 @@ const SOLID_GLTF_PATTERNS: Array[String] = [
 	"street_lamp_02",
 	"wooden_ladder",
 	"metal_tool_chest",
+	"checkpoint_barrier.glb",
+	"overhead_crane",
+	"portable_searchlight",
+	"power_box_01",
+	"rollershutter_door",
+	"rollershutter_window_01",
+	"television_02",
+	"metal_toolbox",
+	"boombox",
+	"bench_vice_01",
 ]
 
 
