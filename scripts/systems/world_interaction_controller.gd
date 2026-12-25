@@ -479,6 +479,9 @@ func _try_interact_hovered() -> void:
 		"hf_console":
 			if _finale_director != null:
 				_finale_director.trigger_console_interaction()
+		"hf_purge":
+			if _finale_director != null:
+				_finale_director.trigger_purge_ending()
 		"mountain_exit_gate":
 			if _finale_director != null:
 				_finale_director.trigger_mountain_escape_ending()
