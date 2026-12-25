@@ -16,28 +16,31 @@ const HUM_DIR: String = "res://assets/audio/sfx/van_warning/"
 const CLICK_SFX_PATH: String = "res://assets/audio/sfx/compass_click.ogg"
 const MUSIC_DIRS: Array[String] = ["res://assets/audio/music/", "user://music/"]
 
+const VOICE_DIR: String = "res://assets/audio/radio/voices/"
+const TAPES_DIR: String = "res://assets/audio/radio/tapes/"
+
 const BROADCAST_ESSENTIAL: Array[Dictionary] = [
-	{"dur": 6.5, "speaker": "AUTOMATED WX · 148.40 MHz", "line": "Cascade Corridor alert: heavy rain front moving over Highway 9. Seek indoor stove heat below +2°C."},
-	{"dur": 6.2, "speaker": "QUARANTINE NET · 148.20 MHz", "line": "Alder-Vane Advisory: Corridor 04 sealed since Oct 12. Boil all runoff. Avoid pale timber gullies after dark."},
-	{"dur": 6.0, "speaker": "SITE 04 BEACON · 148.45 MHz", "line": "Sub-Level HF-01 standby. Unauthorized helicopter approaches will NOT be cleared to land."},
+	{"dur": 6.5, "clip_id": "wx_alert_01", "speaker": "AUTOMATED WX · 148.40 MHz", "line": "Cascade Corridor alert: heavy rain front moving over Highway 9. Seek indoor stove heat below +2°C."},
+	{"dur": 6.2, "clip_id": "quarantine_advisory_01", "speaker": "QUARANTINE NET · 148.20 MHz", "line": "Alder-Vane Advisory: Corridor 04 sealed since Oct 12. Boil all runoff. Avoid pale timber gullies after dark."},
+	{"dur": 6.0, "clip_id": "hf01_beacon_01", "speaker": "SITE 04 BEACON · 148.45 MHz", "line": "Sub-Level HF-01 standby. Unauthorized helicopter approaches will NOT be cleared to land."},
 ]
 
 const BROADCAST_ANOMALY_BY_TIER: Dictionary = {
 	0: [
-		{"dur": 5.5, "speaker": "BLACKWOOD · 148.42 MHz", "line": "[wet static hiss] \"...cold storage door four... unlatched...\""},
-		{"dur": 5.8, "speaker": "BLACKWOOD · 148.42 MHz", "line": "\"Please send a medic. It's cold.\" [T. Hale — pronounced dead Oct 12]"},
+		{"dur": 5.6, "tape_id": "tape_tier0_coldstorage", "speaker": "BLACKWOOD · 148.42 MHz", "line": "[wet static hiss] \"...cold storage door four... unlatched...\""},
+		{"dur": 5.8, "clip_id": "tier0_hale_medic", "tape_id": "tape_tier0_coldstorage", "speaker": "BLACKWOOD · 148.42 MHz", "line": "\"Please send a medic. It's cold.\" [T. Hale — pronounced dead Oct 12]"},
 	],
 	1: [
-		{"dur": 6.4, "speaker": "DR. SATO · 148.42 MHz", "line": "\"Do NOT open HF-01 from outside. Route all three relays and burn the east breaker—\" [signal cut]"},
-		{"dur": 6.0, "speaker": "BLACKWOOD · 148.42 MHz", "line": "[loud rhythmic breathing through air ducts, repeating every six seconds]"},
+		{"dur": 6.4, "clip_id": "tier1_sato_warning", "speaker": "DR. SATO · 148.42 MHz", "line": "\"Do NOT open HF-01 from outside. Route all three relays and burn the east breaker—\" [signal cut]"},
+		{"dur": 6.0, "tape_id": "tape_tier1_ducts", "speaker": "BLACKWOOD · 148.42 MHz", "line": "[loud rhythmic breathing through air ducts, repeating every six seconds]"},
 	],
 	2: [
-		{"dur": 6.8, "speaker": "CAPT. BRANDT · 148.42 MHz", "line": "\"Aim high on the pale ones. Antibiotics fail. Kessler left us down here to rot—\" [metallic slam]"},
-		{"dur": 6.6, "speaker": "SUBJECT 01 · 148.42 MHz", "line": "\"...Vance? Corporal Vance? Gate is open. Come down to Level Four...\" [calm flat monotone]"},
+		{"dur": 6.8, "clip_id": "tier2_brandt_confession", "speaker": "CAPT. BRANDT · 148.42 MHz", "line": "\"Aim high on the pale ones. Antibiotics fail. Kessler left us down here to rot—\" [metallic slam]"},
+		{"dur": 6.6, "clip_id": "tier2_subject01_vance", "speaker": "SUBJECT 01 · 148.42 MHz", "line": "\"...Vance? Corporal Vance? Gate is open. Come down to Level Four...\" [calm flat monotone]"},
 	],
 	3: [
-		{"dur": 7.0, "speaker": "BLACKWOOD · 148.42 MHz", "line": "\"480V purge grid ARMED. Access Shaft HF-01 live. Choose: TELEMETRY UPLINK or THERMAL PURGE.\""},
-		{"dur": 6.6, "speaker": "SUBJECT 01 · 148.42 MHz", "line": "[low subterranean roar rising behind hatch steel — distant voices repeating HAMMER-1's names]"},
+		{"dur": 7.0, "clip_id": "tier3_purge_armed", "tape_id": "tape_tier3_hatch", "speaker": "BLACKWOOD · 148.42 MHz", "line": "\"480V purge grid ARMED. Access Shaft HF-01 live. Choose: TELEMETRY UPLINK or THERMAL PURGE.\""},
+		{"dur": 6.6, "tape_id": "tape_tier3_hatch", "speaker": "SUBJECT 01 · 148.42 MHz", "line": "[low subterranean roar rising behind hatch steel — distant voices repeating HAMMER-1's names]"},
 	],
 }
 
@@ -62,6 +65,8 @@ var _strain_ref: Node = null
 var _radio_static_player: AudioStreamPlayer
 var _radio_hum_player: AudioStreamPlayer
 var _radio_click_player: AudioStreamPlayer
+var _radio_voice_player: AudioStreamPlayer
+var _voice_cache: Dictionary = {}
 var _squelch_clips: Array[AudioStream] = []
 var _hum_clips: Array[AudioStream] = []
 var _click_clip: AudioStream = null
@@ -132,11 +137,13 @@ func set_music_override(mood: String) -> void:
 	_eval_music_mood(true)
 
 
-func register_external_broadcast(freq_mhz: float, speaker: String, text: String, dur: float, is_anomaly: bool = true) -> void:
+func register_external_broadcast(freq_mhz: float, speaker: String, text: String, dur: float, is_anomaly: bool = true, clip_id: String = "", tape_id: String = "") -> void:
 	_override_broadcast_active = true
 	broadcast_active = true
 	_broadcast_dur_left = dur
 	_play_click_pattern(1 if is_anomaly else 2)
+	if clip_id != "" or tape_id != "":
+		play_radio_clip(clip_id, tape_id, -1.0)
 	broadcast_started.emit(freq_mhz, speaker, text, is_anomaly)
 
 
@@ -145,7 +152,49 @@ func clear_external_broadcast() -> void:
 		_override_broadcast_active = false
 		broadcast_active = false
 		_broadcast_dur_left = 0.0
+		stop_radio_clip()
 		broadcast_ended.emit()
+
+
+func _load_radio_stream(clip_id: String, fallback_tape_id: String) -> AudioStream:
+	var key := "%s|%s" % [clip_id, fallback_tape_id]
+	if _voice_cache.has(key):
+		return _voice_cache[key] as AudioStream
+	var found: AudioStream = null
+	if clip_id != "":
+		for ext in [".ogg", ".wav", ".mp3"]:
+			var vp: String = VOICE_DIR + clip_id + String(ext)
+			if ResourceLoader.exists(vp):
+				found = ResourceLoader.load(vp) as AudioStream
+				break
+	if found == null and fallback_tape_id != "":
+		for ext in [".wav", ".ogg", ".mp3"]:
+			var tp: String = TAPES_DIR + fallback_tape_id + String(ext)
+			if ResourceLoader.exists(tp):
+				found = ResourceLoader.load(tp) as AudioStream
+				break
+	_voice_cache[key] = found
+	return found
+
+
+func play_radio_clip(clip_id: String, fallback_tape_id: String = "", vol_db: float = -1.5) -> bool:
+	if _radio_voice_player == null:
+		_radio_voice_player = AudioStreamPlayer.new()
+		_radio_voice_player.name = "RadioVoiceTapePlayer"
+		_radio_voice_player.bus = AudioBankLoader.safe_bus("Radio")
+		add_child(_radio_voice_player)
+	var st := _load_radio_stream(clip_id, fallback_tape_id)
+	if st == null:
+		return false
+	_radio_voice_player.stream = st
+	_radio_voice_player.volume_db = vol_db
+	_radio_voice_player.play()
+	return true
+
+
+func stop_radio_clip() -> void:
+	if _radio_voice_player != null and _radio_voice_player.playing:
+		_radio_voice_player.stop()
 
 
 func _load_radio_sfx() -> void:
@@ -492,6 +541,7 @@ func _physics_process(delta: float) -> void:
 				_broadcast_dur_left = float(item["dur"])
 				if _delta_store != null:
 					_delta_store.finale_state["radio_calls_answered"] = int(_delta_store.finale_state.get("radio_calls_answered", 0)) + 1
+				play_radio_clip(String(item.get("clip_id", "")), String(item.get("tape_id", "")), -1.0)
 				broadcast_started.emit(148.42, String(item["speaker"]), String(item["line"]), true)
 			elif current_is_locked or absf(_inventory.radio_freq_mhz - 148.40) < 0.025 or absf(_inventory.radio_freq_mhz - 148.20) < 0.025:
 				var item2: Dictionary = BROADCAST_ESSENTIAL[_broadcast_idx % BROADCAST_ESSENTIAL.size()]
@@ -499,6 +549,7 @@ func _physics_process(delta: float) -> void:
 				_play_click_pattern(2)
 				broadcast_active = true
 				_broadcast_dur_left = float(item2["dur"])
+				play_radio_clip(String(item2.get("clip_id", "")), String(item2.get("tape_id", "")), -1.5)
 				broadcast_started.emit(_inventory.radio_freq_mhz, String(item2["speaker"]), String(item2["line"]), false)
 
 	# Occlude deployed/world cassette radios realistically behind walls & terrain
