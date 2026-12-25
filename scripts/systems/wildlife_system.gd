@@ -352,6 +352,53 @@ func _nearest_flare_dir_xz(local_pos: Vector3, max_range: float) -> Dictionary:
 	return {"found": found, "away": away_best}
 
 
+func _trigger_herd_panic(origin_wp: Vector3, escape_dir: Vector3, exclude_key: String) -> void:
+	for ok in _entities.keys():
+		if String(ok) == exclude_key:
+			continue
+		var oent: Dictionary = _entities[ok]
+		if bool(oent["is_carcass"]):
+			continue
+		var osp := String(oent["species"])
+		if osp in ["stag", "deer", "fox"]:
+			var owp: Vector3 = oent["world_pos"]
+			if Vector2(owp.x - origin_wp.x, owp.z - origin_wp.z).length() < 28.0 and String(oent["state"]) != "flee":
+				oent["state"] = "flee"
+				oent["state_timer"] = 8.5
+				oent["walk_dir"] = (escape_dir + Vector3(randf_range(-0.22, 0.22), 0.0, randf_range(-0.22, 0.22))).normalized()
+				_play_loop_anim(oent.get("anim") as AnimationPlayer, "Gallop")
+
+
+func _get_wolf_pack_role(ck: String, wp: Vector3) -> int:
+	# Returns 0 = alpha (frontal pressure), +1 / -1 = flanker circling left/right
+	var rank: int = 0
+	for ok in _entities.keys():
+		if String(ok) == ck:
+			continue
+		var oent: Dictionary = _entities[ok]
+		if bool(oent["is_carcass"]) or String(oent["species"]) != "wolf":
+			continue
+		if Vector2(oent["world_pos"].x - wp.x, oent["world_pos"].z - wp.z).length() < 45.0:
+			if String(ok) < ck:
+				rank += 1
+	if rank == 0:
+		return 0
+	return 1 if (rank % 2 == 1) else -1
+
+
+func _avoid_steep_slope(wp: Vector3, dir: Vector3) -> Vector3:
+	if _sampler == null:
+		return dir
+	var ahead := wp + dir * 2.2
+	var dh := _sampler.get_height(ahead.x, ahead.z) - wp.y
+	if dh > 1.8:
+		var side := Vector3(-dir.z, 0.0, dir.x)
+		var l_h := _sampler.get_height(wp.x + side.x * 2.2, wp.z + side.z * 2.2) - wp.y
+		var r_h := _sampler.get_height(wp.x - side.x * 2.2, wp.z - side.z * 2.2) - wp.y
+		return (dir * 0.4 + side * (0.85 if l_h <= r_h else -0.85)).normalized()
+	return dir
+
+
 func alert_gunshot(shot_local: Vector3, radius_m: float) -> void:
 	if _origin == null:
 		return
@@ -364,15 +411,26 @@ func alert_gunshot(shot_local: Vector3, radius_m: float) -> void:
 		var wp: Vector3 = ent["world_pos"]
 		var diff := Vector2(wp.x - shot_world.x, wp.z - shot_world.z)
 		if diff.length() <= radius_m:
-			if species == "bear" or species == "wolf":
-				if String(ent["state"]) != "flee" and diff.length() <= radius_m * 0.55:
+			if species == "bear":
+				if String(ent["state"]) != "flee" and diff.length() <= radius_m * 0.50:
 					ent["state"] = "warn"
-					ent["state_timer"] = 2.0
+					ent["state_timer"] = 2.6
+			elif species == "wolf":
+				if diff.length() <= radius_m * 0.38 and float(ent.get("hp", 80.0)) > float(ent.get("max_hp", 80.0)) * 0.4:
+					ent["state"] = "flank"
+					ent["state_timer"] = 7.5
+				else:
+					ent["state"] = "flee"
+					ent["state_timer"] = 9.0
+					ent["walk_dir"] = Vector3(diff.x, 0.0, diff.y).normalized() if diff.length() > 0.05 else Vector3.FORWARD
+					_play_loop_anim(ent.get("anim") as AnimationPlayer, "Gallop")
 			else:
+				var esc := Vector3(diff.x, 0.0, diff.y).normalized() if diff.length() > 0.05 else Vector3.FORWARD
 				ent["state"] = "flee"
 				ent["state_timer"] = 10.0
-				ent["walk_dir"] = Vector3(diff.x, 0.0, diff.y).normalized() if diff.length() > 0.05 else Vector3.FORWARD
+				ent["walk_dir"] = esc
 				_play_loop_anim(ent.get("anim") as AnimationPlayer, "Gallop")
+				_trigger_herd_panic(wp, esc, String(ck))
 
 
 func _step_live_animals(delta: float) -> void:
@@ -411,26 +469,63 @@ func _step_live_animals(delta: float) -> void:
 			ent["walk_dir"] = fl_chk["away"] as Vector3
 			_play_loop_anim(ap, "Gallop")
 			st = "flee"
-		if species == "bear" and dist < 24.0 and st != "flee" and st != "warn":
+		if species == "bear" and dist < 26.0 and st != "flee" and st != "warn" and st != "charge":
 			ent["state"] = "warn"
-			ent["state_timer"] = 2.6
+			ent["state_timer"] = 2.8
 			_play_loop_anim(ap, "roar")
 			if _audio != null:
 				_audio.play_world_sfx_3d("wolf_howl", holder.global_position, -1.5)
 			st = "warn"
+		elif species == "wolf" and dist < 30.0 and dist > 10.0 and st != "flee" and st != "flank" and st != "charge":
+			ent["state"] = "flank"
+			ent["state_timer"] = 8.5
+			st = "flank"
 		elif st == "warn":
 			var face_p := Vector3(-to_animal.x, 0.0, -to_animal.y).normalized()
 			if face_p.length_squared() > 0.01:
 				holder.rotation.y = lerp_angle(holder.rotation.y, atan2(face_p.x, face_p.z), minf(1.0, 5.0 * delta))
 			ent["state_timer"] = float(ent["state_timer"]) - delta
-			if float(ent["state_timer"]) <= 0.0 or dist < 12.0:
+			if dist > 32.0:
+				ent["state"] = "idle"
+				ent["state_timer"] = 4.0
+				_play_loop_anim(ap, "Idle")
+			elif dist < 14.0:
+				# Intrusion inside bear's defense bubble turns bluff into a real charge
+				ent["state"] = "charge"
+				ent["state_timer"] = 9.0
+				_play_loop_anim(ap, "Gallop")
+			elif float(ent["state_timer"]) <= 0.0:
 				ent["state"] = "flee"
 				ent["state_timer"] = 8.0
 				var away_b := Vector3(to_animal.x, 0.0, to_animal.y).normalized()
 				ent["walk_dir"] = away_b if away_b.length_squared() > 0.01 else Vector3.FORWARD
 				_play_loop_anim(ap, "Gallop")
 			continue
-		if dist < 18.0 and st != "flee":
+		elif st == "flank" and species == "wolf":
+			var role := _get_wolf_pack_role(String(ck), wp)
+			var to_p := Vector3(-to_animal.x, 0.0, -to_animal.y).normalized()
+			var flank_dir := to_p
+			if role != 0 and dist > 9.0:
+				var tang := Vector3(-to_p.z, 0.0, to_p.x) * float(role)
+				flank_dir = (to_p * 0.45 + tang * 0.88).normalized()
+			flank_dir = _avoid_steep_slope(wp, flank_dir)
+			var f_spd := float(cfg["speed_run"]) * 0.72
+			wp.x += flank_dir.x * f_spd * delta
+			wp.z += flank_dir.z * f_spd * delta
+			wp.y = _sampler.get_height(wp.x, wp.z)
+			ent["world_pos"] = wp
+			holder.position = _origin.world_to_local(wp)
+			holder.rotation.y = lerp_angle(holder.rotation.y, atan2(flank_dir.x, flank_dir.z), minf(1.0, 7.0 * delta))
+			_play_loop_anim(ap, "Gallop")
+			ent["state_timer"] = float(ent["state_timer"]) - delta
+			if dist < 11.5:
+				ent["state"] = "charge"
+				ent["state_timer"] = 8.0
+			elif float(ent["state_timer"]) <= 0.0 or dist > 48.0:
+				ent["state"] = "idle"
+				_play_loop_anim(ap, "Idle")
+			continue
+		if dist < 18.0 and st != "flee" and st != "charge" and st != "flank" and st != "warn":
 			ent["state"] = "flee"
 			ent["state_timer"] = 7.0
 			var away := Vector3(to_animal.x, 0.0, to_animal.y).normalized()
@@ -438,6 +533,7 @@ func _step_live_animals(delta: float) -> void:
 				away = Vector3.FORWARD
 			ent["walk_dir"] = away
 			_play_loop_anim(ap, "Gallop")
+			_trigger_herd_panic(wp, away, String(ck))
 			st = "flee"
 
 		ent["attack_cd"] = maxf(0.0, float(ent.get("attack_cd", 0.0)) - delta)
@@ -462,7 +558,7 @@ func _step_live_animals(delta: float) -> void:
 		ent["state_timer"] = float(ent["state_timer"]) - delta
 		if st == "flee":
 			var spd := float(cfg["speed_run"])
-			var dir: Vector3 = ent["walk_dir"]
+			var dir: Vector3 = _avoid_steep_slope(wp, ent["walk_dir"] as Vector3)
 			wp.x += dir.x * spd * delta
 			wp.z += dir.z * spd * delta
 			wp.y = _sampler.get_height(wp.x, wp.z)
@@ -572,8 +668,13 @@ func try_hit_ray(ray_origin_local: Vector3, ray_dir: Vector3, max_dist: float, d
 	if hp <= 0.0:
 		_kill_animal_to_carcass(best_ck, ent)
 		return {"hit": true, "killed": true, "dist": best_t, "pos": best_hit_p, "target": species.capitalize()}
-	# Wounded reaction: bears & wolves charge when provoked; prey bolts
-	if species == "bear" or species == "wolf":
+	# Wounded reaction: critically injured wolves break off and flee; healthy/mid-HP predators press or charge
+	if species == "wolf" and hp < float(ent.get("max_hp", 85.0)) * 0.35:
+		ent["state"] = "flee"
+		ent["state_timer"] = 12.0
+		ent["walk_dir"] = Vector3(ray_dir.x, 0.0, ray_dir.z).normalized()
+		_play_loop_anim(ent.get("anim") as AnimationPlayer, "Gallop")
+	elif species == "bear" or species == "wolf":
 		ent["state"] = "charge"
 		ent["state_timer"] = 12.0
 		if _audio != null:
