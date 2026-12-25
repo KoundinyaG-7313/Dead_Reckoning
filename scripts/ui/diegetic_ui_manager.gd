@@ -396,10 +396,10 @@ func _build_all_overlays() -> void:
 	_energy_bar_bg.name = "EnergyHairlineBar"
 	_energy_bar_bg.anchor_left = 0.36
 	_energy_bar_bg.anchor_right = 0.64
-	_energy_bar_bg.anchor_top = 0.982
-	_energy_bar_bg.anchor_bottom = 0.982
-	_energy_bar_bg.offset_top = -3
-	_energy_bar_bg.offset_bottom = 0
+	_energy_bar_bg.anchor_top = 0.989
+	_energy_bar_bg.anchor_bottom = 0.989
+	_energy_bar_bg.offset_top = -2
+	_energy_bar_bg.offset_bottom = 1
 	_energy_bar_bg.color = Color(0.08, 0.09, 0.10, 0.55)
 	_energy_bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_energy_bar_bg.visible = false
