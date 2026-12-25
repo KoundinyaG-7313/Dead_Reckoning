@@ -24,8 +24,10 @@
   <a href="TERMS_AND_CONDITIONS.md">Terms</a>
 </p>
 
+## The TrailBridge Approach
+
 <p align="center">
-  <img src="Docs/media/trailbridge_approach.jpg" alt="Timber bridge beneath power lines in foggy Cascade night" width="100%" />
+  <img src="Docs/media/trailbridge_approach.jpg" alt="The TrailBridge Approach timber bridge glowing beneath utility lines in Cascade midnight fog" width="100%" />
 </p>
 
 ## What it is
@@ -82,11 +84,15 @@ Full manual in [Docs/PLAYER_GUIDE.md](Docs/PLAYER_GUIDE.md).
 
 ## Play it
 
-Grab ready builds for **Linux** (`.deb`, `.rpm`, `.AppImage`, `.tar.xz`), **Windows** (installer or portable zip), and **macOS** (universal `.dmg`) from [GitHub Releases](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v2.0.0) or [itch.io](https://koundinyag-7313.itch.io/dead-reckoning). Checksums live in `SHA256SUMS.txt` on the release page.
+Grab ready builds for **Linux** (`.deb`, `.rpm`, `.AppImage`, `.tar.xz`), **Windows** (installer or portable zip), and **macOS** (universal `.dmg`) from [GitHub Releases](https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/tag/v2.0.0) or [itch.io](https://koundinyag-7313.itch.io/dead-reckoning). Checksums are in `SHA256SUMS.txt` on the release page.
 
-Windows and macOS builds are unsigned, so your OS may show a standard warning on first launch. You will need a Vulkan capable GPU for Godot 4.8 Forward Plus (or drop Graphics to Medium or Low in Settings).
+Windows and macOS builds are unsigned, so your OS may show a standard warning on first launch.
 
-To run from source, install Godot 4.8 and Git LFS, clone the repo, run `git lfs pull`, open `project.godot`, and hit `F5`. Engineering notes and tests live in [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md).
+You will need a Vulkan capable GPU for Godot 4.8 Forward Plus (else drop your graphics to Low in Settings).
+
+To run from source, install Godot 4.8 and Git LFS, clone the repo, run `git lfs pull`, open `project.godot`, and hit `F5`.
+
+The Engineering notes and tests at [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md).
 
 ## License and credits
 

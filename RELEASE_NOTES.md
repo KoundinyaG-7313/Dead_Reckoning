@@ -14,6 +14,12 @@
 
 This is the biggest update I have shipped for Dead Reckoning so far. I wanted Highway 9 to feel less empty, more tense, and way more physical without shrinking the 64 by 64 km valley.
 
+## The TrailBridge Approach
+
+<p align="center">
+  <img src="Docs/media/trailbridge_approach.jpg" alt="The TrailBridge Approach timber bridge glowing beneath utility lines in Cascade midnight fog" width="100%" />
+</p>
+
 <p align="center">
   <img src="Docs/media/lantern_trail_approach.jpg" alt="Lantern lit trail curving into blue Cascade mist" width="49%" />
   <img src="Docs/media/relay_tower_compound.jpg" alt="Radio relay tower compound in blue night mist" width="49%" />
