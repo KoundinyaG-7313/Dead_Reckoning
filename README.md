@@ -33,10 +33,10 @@
 ## Gameplay preview
 
 <p align="center">
-  <a href="https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/download/v2.0.0/DeadReckoning-v2.0.0-gameplay-preview.mp4">
+  <a href="https://youtu.be/vd1L21Rpl8s">
     <img src="Docs/media/gameplay_preview.gif" alt="Dead Reckoning gameplay preview" width="100%" />
   </a><br />
-  <sub>Click the preview for the full 8m 46s gameplay video (720p, with audio).</sub>
+  <sub>Click the preview to watch the full gameplay video on YouTube.</sub>
 </p>
 
 ## What it is
