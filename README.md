@@ -30,6 +30,15 @@
   <img src="Docs/media/trailbridge_approach.jpg" alt="The TrailBridge Approach timber bridge glowing beneath utility lines in Cascade midnight fog" width="100%" />
 </p>
 
+## Gameplay preview
+
+<p align="center">
+  <a href="https://github.com/KoundinyaG-7313/Dead_Reckoning/releases/download/v2.0.0/DeadReckoning-v2.0.0-gameplay-preview.mp4">
+    <img src="Docs/media/gameplay_preview.gif" alt="Dead Reckoning gameplay preview" width="100%" />
+  </a><br />
+  <sub>Click the preview for the full 8m 46s gameplay video (720p, with audio).</sub>
+</p>
+
 ## What it is
 
 You play as Cpl. D. Vance, only survivor from squad HAMMER 1, who crashed into the highway ridges along the sealed 9th Highway. Preceding the crash, something pale and way too tall stepped into the headlights. Now, the truck is half off the road, your crew is gone, and your pocket radio keeps picking up warnings on 148.42 MHz from an Alder Vane lab buried beneath Station HF 01.
